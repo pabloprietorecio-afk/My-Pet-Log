@@ -4,7 +4,7 @@ import { useEventTypes, useEvents, usePet, usePets } from '../data/hooks'
 import { ageShort, formatNumber } from '../domain/time'
 import { speciesLabel } from '../domain/eventTypes'
 import { Avatar, Sheet, useToast } from './components'
-import { IconBack, IconBulb, IconChart, IconDoc, IconDown, IconGear, IconList, IconNext, IconPill, IconMic, IconPlus, IconToday } from './icons'
+import { IconBack, IconBulb, IconChart, IconDoc, IconDown, IconGear, IconList, IconNext, IconPill, IconMic, IconPlus, IconToday, IconWallet } from './icons'
 import { VoiceSheet } from './VoiceSheet'
 import { rememberPet } from './nav'
 import { Backdrop, type Scene } from './art/Backdrop'
@@ -28,6 +28,7 @@ const SCENE: Record<string, Scene> = {
   ficha: 'form',
   botones: 'form',
   consejos: 'history',
+  gastos: 'history',
 }
 
 /** Subpantallas de detalle: cabecera con «volver» y sin navegación inferior. */
@@ -35,6 +36,7 @@ const SUB: Record<string, string> = {
   ficha: tl('Ficha'),
   botones: tl('Personalizar botones'),
   consejos: tl('Consejos'),
+  gastos: tl('Gastos'),
 }
 
 export function PetShell() {
@@ -90,7 +92,7 @@ export function PetShell() {
           <Link className="icon-btn" to="hoy" replace aria-label={tl('Volver')}>
             <IconBack />
           </Link>
-          <h1>{sub === 'Ficha' ? tl('Ficha de {0}', pet.name) : sub === 'Consejos' ? tl('Consejos para {0}', pet.name) : sub}</h1>
+          <h1>{seg === 'ficha' ? tl('Ficha de {0}', pet.name) : seg === 'consejos' ? tl('Consejos para {0}', pet.name) : seg === 'gastos' ? tl('Gastos de {0}', pet.name) : sub}</h1>
         </header>
       ) : (
         <header className="topbar">
@@ -107,7 +109,10 @@ export function PetShell() {
           <button className="icon-btn mic" onClick={() => setVoice(true)} aria-label={tl('Anotar por voz')}>
             <IconMic />
           </button>
-          <Link className="icon-btn" to="consejos" aria-label={tl('Consejos para {0}', pet.name)}>
+          <Link className="icon-btn" to="gastos" aria-label={tl('Gastos de {0}', pet.name)}>
+            <IconWallet />
+          </Link>
+          <Link className="icon-btn opt" to="consejos" aria-label={tl('Consejos para {0}', pet.name)}>
             <IconBulb />
           </Link>
           <Link className="icon-btn" to="/ajustes" aria-label={tl('Ajustes')}>
@@ -141,7 +146,7 @@ export function PetShell() {
                 <Avatar pet={p} />
                 <span className="txt">
                   <b>{p.name}</b>
-                  <small>{speciesLabel(p.species)}{p.id === pet.id ? ' · ahora' : ''}</small>
+                  <small>{speciesLabel(p.species)}</small>
                 </span>
                 {p.id === pet.id ? <span className="badge due">{tl('Actual')}</span> : <IconNext />}
               </button>
@@ -155,6 +160,26 @@ export function PetShell() {
               <span className="txt">
                 <b>{tl('Ficha de')}{' '}{pet.name}</b>
                 <small>{tl('Datos, salud y veterinario')}</small>
+              </span>
+              <IconNext />
+            </button>
+            <button className="list-item" onClick={() => go(`/pet/${pet.id}/gastos`)}>
+              <span className="ico" aria-hidden="true">
+                <SettingIcon name="wallet" />
+              </span>
+              <span className="txt">
+                <b>{tl('Gastos y facturas')}</b>
+                <small>{tl('Veterinario, comida, seguro… con sus facturas')}</small>
+              </span>
+              <IconNext />
+            </button>
+            <button className="list-item narrow-only" onClick={() => go(`/pet/${pet.id}/consejos`)}>
+              <span className="ico" aria-hidden="true">
+                <SettingIcon name="tips" />
+              </span>
+              <span className="txt">
+                <b>{tl('Consejos para {0}', pet.name)}</b>
+                <small>{tl('Comida, higiene, actividad, hogar y salud')}</small>
               </span>
               <IconNext />
             </button>

@@ -12,6 +12,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WidgetsPlugin.class);
         registerPlugin(ShortcutPlugin.class);
         registerPlugin(QuickVoicePlugin.class);
+        registerPlugin(InvoicePlugin.class);
+        registerPlugin(ShareInPlugin.class);
         super.onCreate(savedInstanceState);
         // Atajo «Anotar por voz» al mantener pulsado el icono (ver VoiceShortcut).
         VoiceShortcut.ensure(this);

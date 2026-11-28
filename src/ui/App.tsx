@@ -30,6 +30,10 @@ import { useTheme } from './theme'
 import { hasChosenLang, tl } from '../i18n'
 import { LanguageScreen } from './screens/Language'
 import { Premium } from './screens/Premium'
+import { Expenses } from './screens/Expenses'
+import { listenShareIn } from '../platform/shareIn'
+import { useToast } from './components'
+import { repo } from '../data/instance'
 import { usePremium } from '../monetize/hooks'
 import { FREE_PETS } from '../monetize/config'
 
@@ -157,6 +161,28 @@ function DeepLinks() {
   return null
 }
 
+/** Factura compartida desde otra app → «Nuevo gasto» de la última mascota abierta (o la única). */
+function ShareIn() {
+  const nav = useNavigate()
+  const toast = useToast()
+  useEffect(
+    () =>
+      listenShareIn(
+        () => {
+          void repo.listPets().then((pets) => {
+            const last = lastPet()
+            const pet = pets.find((p) => p.id === last) ?? pets[0]
+            if (!pet) return toast.show(tl('Crea primero una mascota para guardar sus facturas.'))
+            nav(`/pet/${pet.id}/gastos?factura=1`)
+          })
+        },
+        (msg) => toast.show(msg ?? tl('No se pudo leer el archivo compartido.')),
+      ),
+    [nav, toast],
+  )
+  return null
+}
+
 export function App() {
   useTheme()
   // Primera vez: elegir idioma antes que nada.
@@ -171,6 +197,7 @@ export function App() {
       )}
       <HashRouter>
         <DeepLinks />
+        <ShareIn />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/nueva" element={<NewPet />} />
@@ -190,6 +217,7 @@ export function App() {
             <Route path="ficha" element={<PetFormEdit />} />
             <Route path="botones" element={<Buttons />} />
             <Route path="consejos" element={<Tips />} />
+            <Route path="gastos" element={<Expenses />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

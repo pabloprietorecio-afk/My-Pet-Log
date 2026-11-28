@@ -244,6 +244,18 @@ export const APP_GLYPHS = {
       <circle cx="9" cy="16" r="2.8" fill={W} />
     </>
   ),
+  tips: (
+    <>
+      <path d="M12 3.2a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2v.8h5v-.8c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3.2z" fill={W} />
+      <path d="M9.6 19.3h4.8M10.3 21.2h3.4" stroke={W} strokeWidth="1.8" strokeLinecap="round" />
+    </>
+  ),
+  wallet: (
+    <>
+      <path d="M6.5 3.5h11v17l-2.2-1.4-2.2 1.4-2.2-1.4-2.2 1.4-2.2-1.4z" fill={W} />
+      <path d="M9.2 8.5h5.6M9.2 11.8h5.6M9.2 15.1h3.4" stroke="#2fa58a" strokeWidth="1.7" strokeLinecap="round" />
+    </>
+  ),
 }
 
 export const APP_COLORS: Record<keyof typeof APP_GLYPHS, Pal> = {
@@ -257,6 +269,8 @@ export const APP_COLORS: Record<keyof typeof APP_GLYPHS, Pal> = {
   sliders: ['#b9a2ff', '#8460ef'],
   language: ['#7cc4ff', '#3b7be8'],
   premium: ['#ffd76a', '#f0a500'],
+  wallet: ['#6fe0c0', '#1f9a7c'],
+  tips: ['#ffd36b', '#f2a91a'],
 }
 
 export function SettingIcon({ name, size = 32 }: { name: keyof typeof APP_GLYPHS; size?: number | string }) {

@@ -13,6 +13,8 @@
 
         <!-- AdMob: identificador de la app. Ahora es el de PRUEBA de Google; se cambia por el real al crear la app en AdMob
              (y también ADMOB_TEST/ADMOB en src/monetize/config.ts). -->
+        <!-- Lectura de facturas con ML Kit (modelo de Google Play Services, en el teléfono). -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-6179885431224418~2738625112" />
@@ -25,6 +27,13 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
+            <!-- Facturas compartidas desde WhatsApp, el correo, Archivos…: «Compartir → Mimuko». -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
             <!-- Invitaciones para compartir una mascota: petlog://unirse/<código> (QR o enlace). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -7,6 +7,7 @@ import {
   type DoseLog,
   type Entity,
   type EventType,
+  type Expense,
   type ISODateTime,
   type LogEvent,
   type Pet,
@@ -22,6 +23,7 @@ export class PetLogDB extends Dexie {
   events!: Table<LogEvent, string>
   treatments!: Table<Treatment, string>
   doseLogs!: Table<DoseLog, string>
+  expenses!: Table<Expense, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'petlog', options?: DexieOptions) {
@@ -34,6 +36,8 @@ export class PetLogDB extends Dexie {
       doseLogs: 'id, petId, treatmentId, scheduledAt, [petId+at], updatedAt',
       meta: 'key',
     })
+    // v2: gastos y facturas
+    this.version(2).stores({ expenses: 'id, petId, [petId+date], updatedAt' })
   }
 }
 
@@ -43,6 +47,8 @@ export interface BackupData {
   events: LogEvent[]
   treatments: Treatment[]
   doseLogs: DoseLog[]
+  /** Desde la v2; las copias antiguas no lo traen. */
+  expenses?: Expense[]
 }
 
 export interface MergeResult {
@@ -54,6 +60,18 @@ export interface MergeResult {
 type NewEntity<T extends Entity> = Omit<T, keyof Entity>
 
 const live = <T extends Entity>(x: T) => !x.deletedAt
+
+/** Normaliza un gasto: textos recortados, importe redondeado a céntimos, moneda en mayúsculas. */
+function cleanExpense<T extends Partial<NewEntity<Expense>>>(e: T): T {
+  return {
+    ...e,
+    ...(e.amount !== undefined ? { amount: Math.round(e.amount * 100) / 100 } : {}),
+    ...(e.currency !== undefined ? { currency: e.currency.toUpperCase() } : {}),
+    ...(e.category !== undefined ? { category: e.category.trim() } : {}),
+    ...('vendor' in e ? { vendor: e.vendor?.trim() || undefined } : {}),
+    ...('note' in e ? { note: e.note?.trim() || undefined } : {}),
+  }
+}
 
 export class LocalRepository {
   private listeners = new Set<() => void>()
@@ -193,9 +211,10 @@ export class LocalRepository {
       const mark = { deletedAt: now, updatedAt: now }
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses],
         async () => {
           await this.db.pets.update(id, mark)
+          await this.db.expenses.where('petId').equals(id).modify(mark)
           await this.db.eventTypes.where('petId').equals(id).modify(mark)
           await this.db.events.where('petId').equals(id).modify(mark)
           await this.db.treatments.where('petId').equals(id).modify(mark)
@@ -410,17 +429,51 @@ export class LocalRepository {
     })
   }
 
+  // ── Gastos ───────────────────────────────────────────────────────────────
+
+  async listExpenses(petId: string): Promise<Expense[]> {
+    const rows = await this.db.expenses.where('petId').equals(petId).toArray()
+    return rows.filter(live).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async addExpense(input: NewEntity<Expense>): Promise<Expense> {
+    return this.mutate(async () => {
+      const e = this.stamp<Expense>(cleanExpense(input))
+      await this.db.expenses.add(e)
+      return e
+    })
+  }
+
+  async updateExpense(id: string, patch: Partial<NewEntity<Expense>>): Promise<Expense> {
+    return this.mutate(async () => {
+      const cur = await this.db.expenses.get(id)
+      if (!cur) throw new Error(tl('Gasto no encontrado'))
+      const next: Expense = { ...cur, ...cleanExpense({ ...cur, ...patch }), updatedAt: new Date().toISOString() }
+      for (const k of Object.keys(next) as (keyof Expense)[]) if (next[k] === undefined) delete next[k]
+      await this.db.expenses.put(next)
+      return next
+    })
+  }
+
+  async deleteExpense(id: string): Promise<void> {
+    await this.mutate(async () => {
+      const now = new Date().toISOString()
+      await this.db.expenses.update(id, { deletedAt: now, updatedAt: now })
+    })
+  }
+
   // ── Copia de seguridad ───────────────────────────────────────────────────
 
   async exportAll(): Promise<BackupData> {
-    const [pets, eventTypes, events, treatments, doseLogs] = await Promise.all([
+    const [pets, eventTypes, events, treatments, doseLogs, expenses] = await Promise.all([
       this.db.pets.toArray(),
       this.db.eventTypes.toArray(),
       this.db.events.toArray(),
       this.db.treatments.toArray(),
       this.db.doseLogs.toArray(),
+      this.db.expenses.toArray(),
     ])
-    return { pets, eventTypes, events, treatments, doseLogs }
+    return { pets, eventTypes, events, treatments, doseLogs, expenses }
   }
 
   async countPetsRaw(): Promise<number> {
@@ -437,10 +490,11 @@ export class LocalRepository {
         [this.db.events, data.events],
         [this.db.treatments, data.treatments],
         [this.db.doseLogs, data.doseLogs],
+        [this.db.expenses, data.expenses ?? []],
       ] as const
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses],
         async () => {
           for (const [table, rows] of tables) {
             const t = table as Table<Entity, string>
@@ -468,9 +522,10 @@ export class LocalRepository {
     await this.mutate(async () => {
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses],
         async () => {
           await Promise.all([
+            this.db.expenses.clear(),
             this.db.pets.clear(),
             this.db.eventTypes.clear(),
             this.db.events.clear(),

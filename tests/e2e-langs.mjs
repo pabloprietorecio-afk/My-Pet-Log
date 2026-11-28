@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 const BASE = process.env.PETLOG_URL ?? 'http://localhost:5199/'
 const SHOTS = process.env.SHOTS ?? '/tmp/l10n'
 const LANGS = (process.env.LANGS ?? 'en,fr,de,it,pt').split(',')
-const ROUTES = ['hoy', 'historial', 'medicacion', 'graficas', 'informe', 'ficha', 'botones', 'consejos']
+const ROUTES = ['gastos', 'hoy', 'historial', 'medicacion', 'graficas', 'informe', 'ficha', 'botones', 'consejos']
 // Palabras españolas que no deberían verse en otros idiomas (sí en los ejemplos de voz, que van en español).
 const ES = /\b(Hoy|Historial|Gráficas|Informe|Ajustes|Mascota|Añadir|Registro|Consejos|Tomas)\b/
 

@@ -61,6 +61,16 @@ describe('sincronización entre dos dueños', () => {
     expect(eb.find((e) => e.note === 'tras comer')?.photo).toBe('data:image/jpeg;base64,AAAA')
   })
 
+  it('los gastos, con su factura, llegan al otro dueño', async () => {
+    const { a, b, pet } = await shared()
+    await a.repo.addExpense({ petId: pet.id, date: '2026-11-14', amount: 63.5, currency: 'EUR', category: 'vet', attachment: { name: 'f.pdf', mime: 'application/pdf', data: 'data:application/pdf;base64,JVBE' } })
+    await a.sync.sync()
+    await b.sync.sync()
+    const [e] = await b.repo.listExpenses(pet.id)
+    expect(e).toMatchObject({ amount: 63.5, category: 'vet' })
+    expect(e.attachment?.mime).toBe('application/pdf')
+  })
+
   it('tratamientos, tomas y borrados se propagan; gana la edición más reciente', async () => {
     const { a, b, pet } = await shared()
     const t = await a.repo.createTreatment({ petId: pet.id, name: 'Prednisona', dose: 5, unit: 'mg', mode: 'scheduled', times: ['08:00'], everyDays: 1, startDate: '2026-11-01', graceMinutes: 60 })

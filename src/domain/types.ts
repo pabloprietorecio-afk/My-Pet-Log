@@ -120,6 +120,31 @@ export interface DoseLog extends Entity {
   note?: string
 }
 
+/** Categorías de gasto de serie. Una categoría propia se guarda como texto libre. */
+export type ExpenseCategoryKey = 'vet' | 'medication' | 'food' | 'insurance' | 'grooming' | 'accessories' | 'other'
+
+/** Factura adjunta: imagen reducida o PDF, como data-URL. */
+export interface Attachment {
+  name: string
+  mime: string
+  data: string
+}
+
+/** Gasto de la mascota (con su factura, si la hay). */
+export interface Expense extends Entity {
+  petId: string
+  date: LocalDate
+  /** Importe con IVA, en la moneda indicada. */
+  amount: number
+  /** Código ISO 4217 (EUR, USD…). */
+  currency: string
+  /** Clave de serie (`ExpenseCategoryKey`) o el nombre de una categoría propia. */
+  category: string
+  vendor?: string
+  note?: string
+  attachment?: Attachment
+}
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark'
   /** instant: el toque registra. sheet: abre la hoja de detalle primero. */

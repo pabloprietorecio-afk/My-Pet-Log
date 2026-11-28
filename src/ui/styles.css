@@ -3772,3 +3772,253 @@ html.quick body {
     display: none;
   }
 }
+
+/* ── Gastos y facturas ───────────────────────────────────────────────── */
+.inv-total {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: 0.6rem var(--s3);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.inv-total span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.inv-total small {
+  color: var(--muted);
+  font-weight: 650;
+  font-size: var(--fs-sm, 0.85rem);
+}
+.inv-total b {
+  font-size: 1.6rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.inv-total .muted {
+  text-align: right;
+  font-weight: 650;
+}
+.inv-actions {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+}
+.inv-amt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.inv-amt .clip {
+  font-size: 0.8rem;
+  line-height: 1;
+  margin-top: 2px;
+}
+.inv-stats {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  overflow: hidden;
+}
+.inv-months {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0.6rem 0.6rem 0;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.inv-months .col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.inv-months .bar {
+  width: min(100%, 22px);
+  min-height: 2px;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(180deg, #4bc7a5, #1f9a7c);
+}
+.inv-months .lbl {
+  flex: none;
+  font-size: 0.68rem;
+  color: var(--muted);
+  font-weight: 650;
+  padding: 3px 0 5px;
+  white-space: nowrap;
+}
+.inv-cats-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.inv-cats-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 7.2rem) minmax(0, 1fr) auto 2.6rem;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 1.8rem;
+}
+.inv-cats-bars .name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inv-cats-bars .name i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.inv-cats-bars .track {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.inv-cats-bars .track span {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  min-width: 4px;
+}
+.inv-cats-bars b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.inv-cats-bars small {
+  color: var(--muted);
+  font-weight: 650;
+  text-align: right;
+}
+.inv-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s2);
+}
+.inv-pick .btn {
+  padding-inline: 0.4rem;
+}
+.inv-att {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0.4rem;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.inv-att img,
+.inv-att .inv-pdf {
+  width: 4.2rem;
+  height: 4.2rem;
+  border-radius: var(--r-sm);
+  object-fit: cover;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.inv-att .inv-pdf {
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #d23b2f;
+}
+.inv-att .txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.inv-att .txt b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inv-att .txt small {
+  color: var(--muted);
+  font-weight: 650;
+}
+.inv-row {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-end;
+}
+.inv-row .field {
+  min-width: 0;
+}
+.input.big-num {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.inv-cats .chip svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+}
+
+/* Pantallas estrechas: Gastos y Consejos pasan del encabezado al menú de la mascota (el nombre no se corta). */
+.list-item.narrow-only {
+  display: none;
+}
+@media (max-width: 399px) {
+  .topbar .icon-btn.opt {
+    display: none;
+  }
+  .list-item.narrow-only {
+    display: flex;
+  }
+}
+
+.inv-thumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--r-sm);
+  cursor: zoom-in;
+}
+.inv-full {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.inv-cats-bars .name span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Textos largos (alemán, francés): el botón parte en dos líneas en vez de cortarse. */
+.inv-actions .btn {
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+  padding-inline: 0.75rem;
+}

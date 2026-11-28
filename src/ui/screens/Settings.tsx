@@ -256,7 +256,7 @@ export function Settings() {
       )}
       {panel === 'privacy' && (
         <Sheet title={tl('Privacidad')} onClose={() => setPanel(null)}>
-          <p>{tl('Mimuko no tiene cuentas ni analítica. Tus datos viven en este dispositivo, y los informes solo salen cuando tú los compartes.')}
+          <p>{tl('Mimuko no tiene cuentas ni analítica propia. Tus datos viven en este dispositivo, y los informes solo salen cuando tú los compartes.')}
           </p>
           <p>
             {tl('En la versión gratis aparece un anuncio de Google (AdMob) en Historial, Gráficas y Consejos. Los anuncios no son personalizados y no reciben nada de lo que anotas; Google sí recibe datos técnicos del teléfono (como el identificador de publicidad) para mostrarlos y evitar fraudes. Con Premium no se carga ningún anuncio.')}</p>
@@ -265,6 +265,9 @@ export function Settings() {
           </p>
           <p>
             {tl('Al anotar por voz, el micrófono solo se activa mientras lo usas. El dictado lo hace el reconocimiento de voz de Android: si el teléfono tiene el idioma descargado se hace en el propio móvil; si no, el servicio de voz del teléfono puede usar internet. Mimuko no guarda el audio.')}
+          </p>
+          <p>
+            {tl('Las facturas de Gastos se leen en el propio teléfono (ML Kit de Google): la imagen no sale del móvil. ML Kit envía a Google datos técnicos de uso, como el modelo del teléfono o los errores.')}
           </p>
           <p className="hint">{storage}</p>
         </Sheet>

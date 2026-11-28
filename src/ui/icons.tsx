@@ -31,3 +31,4 @@ export const IconPaw = make(<><circle cx="7" cy="9" r="1.8" /><circle cx="11" cy
 export const IconEyeOpen = make(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><circle cx="12" cy="14" r="2.2" /></>)
 export const IconBulb = make(<><path className="f" d="M9 17.5h6M9.5 21h5M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.3v1.4h5v-1.4c0-.9.4-1.7 1.1-2.3A6 6 0 0 0 12 3z" /><path d="M9 17.5h6M9.5 21h5M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.3v1.4h5v-1.4c0-.9.4-1.7 1.1-2.3A6 6 0 0 0 12 3z" /></>)
 export const IconMic = make(<><rect className="f" x="8.5" y="2.5" width="7" height="12" rx="3.5" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" /></>)
+export const IconWallet = make(<><path className="f" d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" /><path d="M4 9h16M15.5 14h2" /><path d="M7 5 15.5 2.6a1.5 1.5 0 0 1 1.9 1.4V5" /></>)
