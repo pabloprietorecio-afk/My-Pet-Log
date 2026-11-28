@@ -98,7 +98,8 @@ La app Android pide internet (solo para compartir mascotas) y micrófono (solo a
 
 - App creada en Play Console: «PetLog: diario de tu mascota» (pendiente renombrar la ficha a «Mimuko: diario de tu mascota»; el paquete no cambia), paquete `app.petlog.diario`, gratuita, idioma por defecto es-ES.
 - Completado en «Contenido de la aplicación»: política de privacidad (https://pabloprietorecio-afk.github.io/My-Pet-Log/privacidad/), anuncios (sí), acceso a la app, clasificación de contenido IARC (PEGI 3 / ESRB Para todos), público objetivo 18+, seguridad de los datos (lo que recoge el SDK de anuncios: ubicación aproximada por IP, interacciones, fallos y diagnósticos, IDs de dispositivo; cifrado en tránsito; sin cuentas), salud, ID de publicidad.
-- Pendiente: ficha de Play Store (textos en 6 idiomas, icono 512, gráfico destacado y capturas ya preparados con `tests/store-shots.mjs`, `tests/store-art.mjs` y `tests/store-feature.mjs`), subir el AAB firmado a prueba cerrada, producto `petlog_premium` y 12 testers durante 14 días (obligatorio en cuentas personales nuevas antes de producción).
+- Ficha de Play Store traducida (28/11/2026) a en-US, fr-FR, de-DE, it-IT y pt-PT, con gráfico destacado y 6 capturas propias por idioma; textos en `store/ficha-play.json`, guardada como borrador.
+- Pendiente: (antes) ficha de Play Store (textos en 6 idiomas, icono 512, gráfico destacado y capturas ya preparados con `tests/store-shots.mjs`, `tests/store-art.mjs` y `tests/store-feature.mjs`), subir el AAB firmado a prueba cerrada, producto `petlog_premium` y 12 testers durante 14 días (obligatorio en cuentas personales nuevas antes de producción).
 - El AAB de Actions sale sin firmar si faltan los secretos; se firma en local con la clave de subida (jarsigner) antes de subirlo.
 
 ### Empaquetar como app en local (no probado en este entorno)
