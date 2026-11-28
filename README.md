@@ -6,6 +6,8 @@ Privacy-first: sin cuentas, sin anuncios y sin analítica. Los datos viven en el
 
 Diseño y decisiones: [`docs/DISENO.md`](docs/DISENO.md).
 
+Web promocional: https://pabloprietorecio-afk.github.io/My-Pet-Log/ (`docs/index.html`, publicada con GitHub Pages; capturas reales de la app con la mascota ficticia «Luna»).
+
 > **Nombre:** la app se llamaba provisionalmente *PetLog* y desde el 28/11/2026 se llama **Mimuko** (hay muchas apps llamadas PetLog). Solo cambia el nombre que ve el usuario: los identificadores internos siguen con `petlog` a propósito (paquete `app.petlog.diario`, enlaces `petlog://`, base de datos, claves de almacenamiento, formato de copia `petlog-backup`, sal del cifrado, producto `petlog_premium`, secretos `PETLOG_*`). Cambiarlos impediría instalar cada APK encima del anterior, rompería las copias y las invitaciones ya creadas y obligaría a crear otra app en Play Console.
 
 ## Qué hace (implementado y probado)

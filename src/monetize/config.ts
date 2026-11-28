@@ -1,7 +1,7 @@
 /**
  * Identificadores de AdMob y de la compra Premium.
  *
- * Identificadores reales de la cuenta AdMob (app «PetLog», bloque «Banner inferior»). Con ADMOB_TEST = true se
+ * Identificadores reales de la cuenta AdMob (app «Mimuko», bloque «Banner inferior»). Con ADMOB_TEST = true se
  * usan los de PRUEBA que publica Google (https://developers.google.com/admob/android/test-ads), que no generan
  * ingresos. El identificador de la app (~) está también en AndroidManifest.xml (com.google.android.gms.ads.APPLICATION_ID).
  */

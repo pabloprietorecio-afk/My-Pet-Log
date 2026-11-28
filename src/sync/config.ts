@@ -1,7 +1,7 @@
 import type { FirebaseOptions } from 'firebase/app'
 
 /**
- * Identificadores públicos del proyecto Firebase «PetLog» (petloj-72431). No son secretos: la seguridad está
+ * Identificadores públicos del proyecto Firebase «Mimuko» (petloj-72431). No son secretos: la seguridad está
  * en las reglas de firebase/firestore.rules y en el cifrado de extremo a extremo.
  */
 export const FIREBASE_CONFIG: FirebaseOptions | null = {
