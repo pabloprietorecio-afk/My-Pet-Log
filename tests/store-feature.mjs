@@ -33,7 +33,7 @@ for (const [l, [title, sub]] of Object.entries(T)) {
   .p1{right:250px;top:62px;transform:rotate(-5deg)}
   .p2{right:46px;top:28px;transform:rotate(4deg)}
   </style></head><body><div class="glow"></div>
-  <div class="left"><div class="brand"><img src="${icon}"><b>PetLog</b></div><h1>${title}</h1><p>${sub}</p></div>
+  <div class="left"><div class="brand"><img src="${icon}"><b>Mimuko</b></div><h1>${title}</h1><p>${sub}</p></div>
   <div class="ph p1"><img src="${a}"></div><div class="ph p2"><img src="${c}"></div>
   </body></html>`)
   await page.waitForTimeout(600)

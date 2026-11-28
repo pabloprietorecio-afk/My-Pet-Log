@@ -2,7 +2,7 @@
  * Ventana flotante «Anotar por voz» (atajo al mantener pulsado el icono de la app).
  *
  * En Android la abre `QuickVoiceActivity`: una ventana transparente sobre la pantalla de inicio que carga
- * esta misma app en modo «rápido» (solo micro y resultado, sin abrir PetLog). En el navegador se puede
+ * esta misma app en modo «rápido» (solo micro y resultado, sin abrir Mimuko). En el navegador se puede
  * probar con `#/voz-rapida`.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core'
@@ -37,7 +37,7 @@ export async function closeQuickVoice(): Promise<void> {
   location.reload()
 }
 
-/** Abre PetLog completo en una ruta (p. ej. el historial) y cierra la ventana flotante. */
+/** Abre Mimuko completo en una ruta (p. ej. el historial) y cierra la ventana flotante. */
 export async function openFullApp(path: string): Promise<void> {
   if (native()) return Native.openApp({ url: `petlog://abrir${path}` })
   location.hash = `#${path}`

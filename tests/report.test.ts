@@ -97,7 +97,7 @@ describe('informe', () => {
   it('no emite lenguaje de diagnóstico, valoración ni recomendación', () => {
     const html = renderHtml(m)
     const text = reportToText(m)
-    const body = (s: string) => s.split(m.disclaimer).join('').replace(/Generado con PetLog[^\n<]*/g, '')
+    const body = (s: string) => s.split(m.disclaimer).join('').replace(/Generado con Mimuko[^\n<]*/g, '')
     const banned = /(diagnostic|sospech|probablement|recomend|deber[ií]a|empeor|mejor[óo]|grave\b|preocupant|urgente|tratamiento sugerido)/i
     // "mejor" aparece en una nota literal del propietario: se excluye ese texto
     const clean = (s: string) => body(s).replace('Come mejor con comida húmeda', '')

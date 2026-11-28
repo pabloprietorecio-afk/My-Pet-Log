@@ -1,5 +1,5 @@
 /**
- * Intérprete de órdenes de voz en español (sin red, sin IA): convierte lo dictado en acciones de PetLog.
+ * Intérprete de órdenes de voz en español (sin red, sin IA): convierte lo dictado en acciones de Mimuko.
  *
  * Ejemplos: «agua», «vómito leve», «Luna ha comido poco», «le he dado la prednisona», «pesa 4 coma 2 kilos»,
  * «vómito a las 8 y media», «diarrea hace dos horas», «agua y comida», «deshacer», «¿cuántos vómitos lleva hoy?».

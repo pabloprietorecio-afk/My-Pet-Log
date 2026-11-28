@@ -15,6 +15,6 @@ export function reportToText(m: ReportModel): string {
   }
   lines.push('', tl('Resumen del periodo:'))
   for (const s of m.summary) lines.push(`- ${s.label}: ${s.value}`)
-  lines.push('', tl('Generado con PetLog a partir de datos del propietario; no incluye diagnóstico ni recomendaciones.'))
+  lines.push('', tl('Generado con Mimuko a partir de datos del propietario; no incluye diagnóstico ni recomendaciones.'))
   return lines.join('\n')
 }

@@ -1,6 +1,6 @@
 /**
  * Micrófono: en Android, complemento nativo (VoicePlugin.java). En el navegador, la API de voz del navegador si existe.
- * En ningún caso PetLog envía audio a servidores propios: el reconocimiento lo hace el sistema del teléfono.
+ * En ningún caso Mimuko envía audio a servidores propios: el reconocimiento lo hace el sistema del teléfono.
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { locale, tl } from '../i18n'

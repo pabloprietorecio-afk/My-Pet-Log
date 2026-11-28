@@ -1,6 +1,6 @@
 /**
  * Iconos de tipo de registro al estilo de iOS: «squircle» con degradado y glifo blanco.
- * Dibujados a mano para PetLog (sin librerías ni recursos externos).
+ * Dibujados a mano para Mimuko (sin librerías ni recursos externos).
  * Si el usuario cambió el icono de un botón (o es un botón propio), se muestra su emoji
  * dentro del mismo squircle, así todo conserva la misma forma.
  */

@@ -6,7 +6,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.widget.RemoteViews;
 
-/** Widget pequeño: un micrófono que abre PetLog escuchando. */
+/** Widget pequeño: un micrófono que abre Mimuko escuchando. */
 public class VoiceWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {

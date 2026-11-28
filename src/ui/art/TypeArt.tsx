@@ -2,7 +2,7 @@
  * Ilustraciones de los tipos de registro (botones de Hoy, listas, informe en pantalla).
  *
  * Estilo común: objeto con volumen suave, luz desde arriba a la izquierda, brillo especular y sombra de contacto.
- * Caja de 100×100. Dibujadas a mano para PetLog (sin librerías ni recursos externos).
+ * Caja de 100×100. Dibujadas a mano para Mimuko (sin librerías ni recursos externos).
  */
 import { useId, type ReactNode } from 'react'
 import type { EventKey } from '../../domain/types'

@@ -1,5 +1,5 @@
 /**
- * Modelo de datos de PetLog.
+ * Modelo de datos de Mimuko.
  *
  * Preparado para sincronización opcional futura (NO implementada):
  *  - ids UUID generados en el cliente

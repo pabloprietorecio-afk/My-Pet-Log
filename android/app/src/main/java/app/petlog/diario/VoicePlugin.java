@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 /**
- * Dictado y voz para PetLog.
+ * Dictado y voz para Mimuko.
  *
  * Orden de preferencia: reconocimiento en el propio teléfono (Android 12+, si el idioma está descargado), luego el
  * servicio de voz del sistema (puede usar la red, según el teléfono) y, si nada de eso funciona, la ventana de

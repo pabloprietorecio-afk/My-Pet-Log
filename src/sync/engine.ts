@@ -155,7 +155,7 @@ export class SyncEngine {
     }
     if (!petId) {
       await this.backend.leave(hid).catch(() => undefined)
-      throw new SyncError(tl('Esa mascota todavía no tiene datos compartidos. Pide a quien te invitó que abra PetLog con conexión e inténtalo de nuevo.'))
+      throw new SyncError(tl('Esa mascota todavía no tiene datos compartidos. Pide a quien te invitó que abra Mimuko con conexión e inténtalo de nuevo.'))
     }
     const other = await this.linkFor(petId)
     if (other) throw new SyncError(tl('Esta mascota ya está compartida en este móvil con otro código.'))

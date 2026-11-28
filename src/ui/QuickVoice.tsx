@@ -1,5 +1,5 @@
 /**
- * «Anotar por voz» en ventana flotante, sin abrir PetLog (atajo del icono de la app).
+ * «Anotar por voz» en ventana flotante, sin abrir Mimuko (atajo del icono de la app).
  *
  * Dos ventanas sobre la pantalla de inicio: primero la del micrófono (con lo que va entendiendo)
  * y después la del resultado (qué se ha anotado, con Deshacer). La del resultado se cierra sola
@@ -91,7 +91,7 @@ export function QuickVoice() {
       if (code === 'cancelled') return close()
       setErr(
         code === 'permission'
-          ? tl('PetLog necesita permiso de micrófono. Puedes darlo en Ajustes de Android → Aplicaciones → PetLog → Permisos.')
+          ? tl('Mimuko necesita permiso de micrófono. Puedes darlo en Ajustes de Android → Aplicaciones → Mimuko → Permisos.')
           : code === 'unavailable'
             ? tl('Este teléfono no tiene reconocimiento de voz. Puedes escribir la frase.')
             : code === 'network'
@@ -154,7 +154,7 @@ export function QuickVoice() {
       {showMic && (
         <section className="qv-card qv-mic" role="dialog" aria-label={tl('Anotar por voz')} aria-live="polite">
           <header className="qv-head">
-            <span className="qv-brand">{tl('PetLog')}</span>
+            <span className="qv-brand">{tl('Mimuko')}</span>
             {pet && <span className="qv-pet">{tl('Para')}{' '}{pet.name}</span>}
             <button className="qv-x" onClick={close} aria-label={tl('Cerrar')}>
               ×
@@ -177,7 +177,7 @@ export function QuickVoice() {
               {listening && <p className={partial ? '' : 'hint'}>{partial || tl('¿Qué ha pasado?')}</p>}
               {listening && !partial && <p className="qv-example">{tl('Por ejemplo: «vómito leve», «le he dado la pastilla»')}</p>}
               {phase === 'working' && <p>«{heard}»</p>}
-              {phase === 'error' && <p className="qv-err">{pet ? err : tl('Todavía no hay ninguna mascota. Ábrela en PetLog para crearla.')}</p>}
+              {phase === 'error' && <p className="qv-err">{pet ? err : tl('Todavía no hay ninguna mascota. Ábrela en Mimuko para crearla.')}</p>}
               {phase === 'typing' && err && <p className="qv-err">{err}</p>}
             </div>
           </div>
@@ -209,7 +209,7 @@ export function QuickVoice() {
             ) : phase === 'error' || phase === 'typing' ? (
               <>
                 <button className="btn tonal" onClick={() => void openFullApp(pet ? `/pet/${pet.id}/hoy` : '/')}>
-                  {tl('Abrir PetLog')}
+                  {tl('Abrir Mimuko')}
                 </button>
                 {pet && phase === 'error' && (
                   <button className="btn primary" onClick={() => void start()}>
@@ -225,7 +225,7 @@ export function QuickVoice() {
       {phase === 'result' && out && pet && (
         <section className="qv-card qv-res" role="dialog" aria-label={tl('Resultado')} aria-live="polite" onPointerDown={() => setLeft(null)}>
           <header className="qv-head">
-            <span className="qv-brand">{tl('PetLog')}</span>
+            <span className="qv-brand">{tl('Mimuko')}</span>
             <button className="qv-x" onClick={close} aria-label={tl('Cerrar')}>
               ×
             </button>

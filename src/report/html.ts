@@ -129,7 +129,7 @@ export function renderHtml(m: ReportModel, art?: ReportArt): string {
 ${renderCoverHtml(m, art)}
 <div class="sep" aria-hidden="true">${tl('Informe detallado')}</div>
 <main>
-<header class="top"><div class="app">${tl('PetLog · Informe detallado para el veterinario')}</div>
+<header class="top"><div class="app">${tl('Mimuko · Informe detallado para el veterinario')}</div>
 <h1>${esc(p.name)}</h1>
 <div class="sub">${esc(m.period.label)} · ${esc(m.period.fromText)} – ${esc(m.period.toText)}<br>${tl('Generado el {0}', esc(m.generatedAt))}</div></header>
 

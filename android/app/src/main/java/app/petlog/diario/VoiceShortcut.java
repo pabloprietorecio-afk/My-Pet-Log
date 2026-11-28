@@ -11,7 +11,7 @@ import android.os.Build;
 import java.util.Collections;
 
 /**
- * Atajo «Anotar por voz» al mantener pulsado el icono de PetLog. Abre la ventana flotante de voz
+ * Atajo «Anotar por voz» al mantener pulsado el icono de Mimuko. Abre la ventana flotante de voz
  * (QuickVoiceActivity), sin abrir la app.
  *
  * El atajo fijo está en res/xml/shortcuts.xml (meta-data de cada activity-alias del lanzador). Si el sistema no lo ha
