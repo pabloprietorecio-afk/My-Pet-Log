@@ -19,7 +19,6 @@ let sizeSub: PluginListenerHandle | null = null
 
 const native = () => Capacitor.getPlatform() === 'android'
 const setH = (px: number) => document.documentElement.style.setProperty('--ad-h', `${Math.max(0, Math.round(px))}px`)
-const safeBottom = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-bottom')) || 0
 
 /** Inicializa AdMob y pide el consentimiento si hace falta. Devuelve si se pueden pedir anuncios. */
 export function startAds(): Promise<boolean> {
@@ -52,7 +51,9 @@ async function show() {
       adId: ADMOB.banner,
       adSize: BannerAdSize.ADAPTIVE_BANNER,
       position: BannerAdPosition.BOTTOM_CENTER,
-      margin: safeBottom(),
+      // Sin margen propio: el complemento ya separa el banner de la barra de navegación del sistema.
+      // (Antes se sumaba también aquí y el banner subía y tapaba la barra de pestañas de la app.)
+      margin: 0,
       npa: true, // anuncios no personalizados
       isTesting: ADMOB_TEST,
     })
