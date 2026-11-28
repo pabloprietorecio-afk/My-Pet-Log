@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Reglas de PetLog (sincronización entre dueños). Los datos van cifrados en el móvil:
+// Reglas de Mimuko (sincronización entre dueños). Los datos van cifrados en el móvil:
 // el servidor solo guarda texto cifrado y comprueba quién pertenece a cada grupo.
 service cloud.firestore {
   match /databases/{database}/documents {

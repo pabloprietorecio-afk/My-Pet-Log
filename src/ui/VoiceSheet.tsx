@@ -90,7 +90,7 @@ export function VoiceSheet({
       if (code === 'cancelled') return setPhase((p) => (p === 'help' ? p : 'idle'))
       setErr(
         code === 'permission'
-          ? tl('PetLog necesita permiso de micrófono. Puedes darlo en los ajustes de Android → Aplicaciones → PetLog → Permisos.')
+          ? tl('Mimuko necesita permiso de micrófono. Puedes darlo en los ajustes de Android → Aplicaciones → Mimuko → Permisos.')
           : code === 'unavailable'
             ? tl('Este teléfono no tiene reconocimiento de voz. Puedes escribir la frase abajo.')
             : code === 'network'

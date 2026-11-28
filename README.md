@@ -1,10 +1,12 @@
-# PetLog
+# Mimuko
 
 Diario y historial médico para perros, gatos, conejos, hámsteres y otros roedores, pájaros y serpientes u otros reptiles. *Un toque para registrar. Cinco segundos para enseñárselo al veterinario.*
 
 Privacy-first: sin cuentas, sin anuncios y sin analítica. Los datos viven en el dispositivo. Solo si compartes una mascota con otros dueños, sus datos viajan **cifrados de extremo a extremo** por Firebase.
 
 Diseño y decisiones: [`docs/DISENO.md`](docs/DISENO.md).
+
+> **Nombre:** la app se llamaba provisionalmente *PetLog* y desde el 28/11/2026 se llama **Mimuko** (hay muchas apps llamadas PetLog). Solo cambia el nombre que ve el usuario: los identificadores internos siguen con `petlog` a propósito (paquete `app.petlog.diario`, enlaces `petlog://`, base de datos, claves de almacenamiento, formato de copia `petlog-backup`, sal del cifrado, producto `petlog_premium`, secretos `PETLOG_*`). Cambiarlos impediría instalar cada APK encima del anterior, rompería las copias y las invitaciones ya creadas y obligaría a crear otra app en Play Console.
 
 ## Qué hace (implementado y probado)
 
@@ -31,7 +33,7 @@ Diseño y decisiones: [`docs/DISENO.md`](docs/DISENO.md).
 - Copia de seguridad/restauración en JSON (combina por «gana el más reciente»), tema claro/oscuro/automático.
 - **Idiomas:** español, inglés, francés, alemán, italiano y portugués. La primera vez sale una pantalla para elegir idioma (luego, en Ajustes → Idioma). Las traducciones están en `src/i18n/<idioma>.ts` con el texto español como clave (`tl('…')`); `tests/i18n.test.ts` falla si falta algún texto o si no coinciden los huecos `{0}`, y `tests/e2e-langs.mjs` recorre las pantallas en cada idioma (sin scroll, sin textos desbordados ni restos en español). Textos nativos de Android en `res/values-<idioma>`. Los **comandos de voz solo entienden español** (la app lo avisa); la confirmación hablada usa el idioma de la app.
 - **Anuncios (AdMob):** un banner adaptativo abajo en Historial, Gráficas y Consejos, nunca en Hoy, Informe ni al registrar. No personalizados (`npa`), con el mensaje de consentimiento de Google (UMP) para el EEE/Reino Unido/Suiza creado en AdMob («PetLog - consentimiento RGPD») y la opción de cambiarlo en Ajustes. Identificadores reales de la cuenta en `src/monetize/config.ts` y en el manifiesto. Solo compilado: **no se ha visto un anuncio real en un teléfono**, y AdMob limita los anuncios hasta que la app esté publicada y vinculada a Play.
-- **PetLog Premium:** compra única `petlog_premium` (Google Play Billing, `capacitor-plugin-cdv-purchase`) que quita los anuncios y el límite de 2 mascotas. Con «Ya lo compré: restaurar». **El producto aún no está creado en Play Console** (Play solo deja crearlo tras subir una versión con el permiso de facturación), así que la compra no se ha probado.
+- **Mimuko Premium:** compra única `petlog_premium` (Google Play Billing, `capacitor-plugin-cdv-purchase`) que quita los anuncios y el límite de 2 mascotas. Con «Ya lo compré: restaurar». **El producto aún no está creado en Play Console** (Play solo deja crearlo tras subir una versión con el permiso de facturación), así que la compra no se ha probado.
 
 ## Arquitectura
 
@@ -78,11 +80,11 @@ Sin esos secretos el APK se firma con una clave de depuración: se instala, pero
 
 #### Firmar un APK compilado sin secretos
 
-Si los secretos no están configurados, el APK de Actions sale con una firma de prueba (se publica como versión preliminar «firma de prueba») y **no debe instalarse encima**. Para convertirlo en una actualización válida se firma con la clave de PetLog en local, sin Android SDK:
+Si los secretos no están configurados, el APK de Actions sale con una firma de prueba (se publica como versión preliminar «firma de prueba») y **no debe instalarse encima**. Para convertirlo en una actualización válida se firma con la clave de Mimuko en local, sin Android SDK:
 
 ```bash
 pip install cryptography
-PETLOG_KEYSTORE_PASSWORD='…' python3 scripts/sign_apk.py PetLog-0.3.N-firma-de-prueba.apk PetLog-0.3.N.apk petlog-release.keystore petlog
+PETLOG_KEYSTORE_PASSWORD='…' python3 scripts/sign_apk.py Mimuko-0.3.N-firma-de-prueba.apk Mimuko-0.3.N.apk petlog-release.keystore petlog
 ```
 
 El script aplica el esquema de firma APK v2 (RSA + SHA-256), sustituye la firma anterior y no toca el contenido ni la alineación del ZIP. Comprobado con `apksigtool verify`. Mientras se firme siempre con la misma clave y el número de versión suba, Android instala cada APK encima del anterior conservando los datos.
@@ -91,7 +93,7 @@ La app Android pide internet (solo para compartir mascotas) y micrófono (solo a
 
 ### Google Play (estado a 28/11/2026)
 
-- App creada en Play Console: «PetLog: diario de tu mascota», paquete `app.petlog.diario`, gratuita, idioma por defecto es-ES.
+- App creada en Play Console: «PetLog: diario de tu mascota» (pendiente renombrar la ficha a «Mimuko: diario de tu mascota»; el paquete no cambia), paquete `app.petlog.diario`, gratuita, idioma por defecto es-ES.
 - Completado en «Contenido de la aplicación»: política de privacidad (https://pabloprietorecio-afk.github.io/My-Pet-Log/privacidad/), anuncios (sí), acceso a la app, clasificación de contenido IARC (PEGI 3 / ESRB Para todos), público objetivo 18+, seguridad de los datos (lo que recoge el SDK de anuncios: ubicación aproximada por IP, interacciones, fallos y diagnósticos, IDs de dispositivo; cifrado en tránsito; sin cuentas), salud, ID de publicidad.
 - Pendiente: ficha de Play Store (textos en 6 idiomas, icono 512, gráfico destacado y capturas ya preparados con `tests/store-shots.mjs`, `tests/store-art.mjs` y `tests/store-feature.mjs`), subir el AAB firmado a prueba cerrada, producto `petlog_premium` y 12 testers durante 14 días (obligatorio en cuentas personales nuevas antes de producción).
 - El AAB de Actions sale sin firmar si faltan los secretos; se firma en local con la clave de subida (jarsigner) antes de subirlo.

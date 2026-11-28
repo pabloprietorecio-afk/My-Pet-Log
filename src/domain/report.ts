@@ -62,7 +62,7 @@ export function makePeriod(
 }
 
 export const DISCLAIMER =
-  tl('Informe generado por PetLog a partir de los datos que ha introducido el propietario. ') +
+  tl('Informe generado por Mimuko a partir de los datos que ha introducido el propietario. ') +
   tl('Es una organización de esos datos: no contiene diagnósticos, interpretaciones ni recomendaciones médicas, ') +
   tl('y su exactitud depende de lo registrado.')
 

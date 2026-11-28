@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'app.petlog.diario',
-  appName: 'PetLog',
+  appName: 'Mimuko',
   webDir: 'dist',
   server: { androidScheme: 'https' },
   plugins: {

@@ -23,9 +23,9 @@ function ago(iso?: string): string {
 
 function inviteText(pet: Pet, code: string): string {
   return [
-    tl('Te invito a llevar el diario de {0} conmigo en PetLog.', pet.name),
+    tl('Te invito a llevar el diario de {0} conmigo en Mimuko.', pet.name),
     '',
-    tl('En PetLog: Ajustes → Compartir con otros dueños → «Unirme con un código», y pega este código:'),
+    tl('En Mimuko: Ajustes → Compartir con otros dueños → «Unirme con un código», y pega este código:'),
     '',
     code,
     '',
@@ -136,7 +136,7 @@ export function Share() {
         </p>
         {!configured && (
           <p className="status err" role="status">
-            {tl('Falta conectar el servidor de PetLog. En cuanto esté, podrás compartir desde aquí.')}
+            {tl('Falta conectar el servidor de Mimuko. En cuanto esté, podrás compartir desde aquí.')}
           </p>
         )}
         <div className="share-list">
@@ -222,14 +222,14 @@ function InviteSheet({ pet, link, onClose, onChange }: { pet: Pet; link: ShareLi
       <div className="invite">
         <div className="qr" role="img" aria-label={tl('Código QR de la invitación')} dangerouslySetInnerHTML={{ __html: qr }} />
         <p className="hint">
-          {tl('Escanéalo con la cámara del otro móvil (con PetLog instalado), o envíale la invitación.')}
+          {tl('Escanéalo con la cámara del otro móvil (con Mimuko instalado), o envíale la invitación.')}
           {members !== null && (members === 1 ? ' Por ahora solo la tienes tú.' : tl(' Ahora la comparten {0} dueños.', members))}
         </p>
         <div className="invite-actions">
           <button
             className="btn primary"
             onClick={async () => {
-              const r = await shareText(tl('Diario de {0} en PetLog', pet.name), inviteText(pet, code))
+              const r = await shareText(tl('Diario de {0} en Mimuko', pet.name), inviteText(pet, code))
               if (r === 'copied') toast.show(tl('Invitación copiada'))
             }}
           >

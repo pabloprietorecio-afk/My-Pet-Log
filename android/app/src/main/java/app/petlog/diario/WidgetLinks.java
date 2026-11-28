@@ -5,7 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 
-/** Enlaces que abren PetLog desde el widget, el atajo y los ajustes rápidos. */
+/** Enlaces que abren Mimuko desde el widget, el atajo y los ajustes rápidos. */
 final class WidgetLinks {
     private WidgetLinks() { }
 

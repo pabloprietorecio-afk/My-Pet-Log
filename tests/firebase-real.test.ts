@@ -1,5 +1,5 @@
 /**
- * Prueba contra el proyecto Firebase REAL de PetLog (no emuladores). Solo se ejecuta con PETLOG_REAL=1
+ * Prueba contra el proyecto Firebase REAL de Mimuko (no emuladores). Solo se ejecuta con PETLOG_REAL=1
  * (flujo «Firebase (proyecto real)» en GitHub Actions). Deja en el servidor solo datos cifrados de prueba
  * y saca a los dispositivos de prueba del grupo al terminar.
  */

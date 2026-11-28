@@ -1,4 +1,4 @@
-// Reglas de Firestore de PetLog contra el emulador (las lanza `npm test` en este directorio).
+// Reglas de Firestore de Mimuko contra el emulador (las lanza `npm test` en este directorio).
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

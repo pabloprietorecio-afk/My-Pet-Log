@@ -64,7 +64,7 @@ export function Settings() {
     try {
       const file = await createBackup(repo)
       const blob = new Blob([serializeBackup(file)], { type: 'application/json' })
-      await saveFile(blob, backupFileName(), tl('Copia de seguridad de PetLog'))
+      await saveFile(blob, backupFileName(), tl('Copia de seguridad de Mimuko'))
       setMsg({ ok: true, text: tl('Copia generada. Guárdala en un lugar seguro: contiene datos privados.') })
     } catch (e) {
       setMsg({ ok: false, text: tl('No se pudo crear la copia: {0}', e instanceof Error ? e.message : 'error') })
@@ -135,7 +135,7 @@ export function Settings() {
         <div className="list">
           <Item
             ico={<SettingIcon name="premium" />}
-            title={tl('PetLog Premium')}
+            title={tl('Mimuko Premium')}
             sub={premium.premium ? tl('Activado. ¡Gracias!') : tl('Sin anuncios y sin límite de mascotas')}
             onClick={() => nav('/premium')}
           />
@@ -162,7 +162,7 @@ export function Settings() {
           />
         </div>
         <p className="hint about">
-          {tl('PetLog')}{' '}{__APP_VERSION__} {tl('· organiza lo que registras; no sustituye al veterinario')}
+          {tl('Mimuko')}{' '}{__APP_VERSION__} {tl('· organiza lo que registras; no sustituye al veterinario')}
         </p>
       </main>
 
@@ -256,7 +256,7 @@ export function Settings() {
       )}
       {panel === 'privacy' && (
         <Sheet title={tl('Privacidad')} onClose={() => setPanel(null)}>
-          <p>{tl('PetLog no tiene cuentas ni analítica. Tus datos viven en este dispositivo, y los informes solo salen cuando tú los compartes.')}
+          <p>{tl('Mimuko no tiene cuentas ni analítica. Tus datos viven en este dispositivo, y los informes solo salen cuando tú los compartes.')}
           </p>
           <p>
             {tl('En la versión gratis aparece un anuncio de Google (AdMob) en Historial, Gráficas y Consejos. Los anuncios no son personalizados y no reciben nada de lo que anotas; Google sí recibe datos técnicos del teléfono (como el identificador de publicidad) para mostrarlos y evitar fraudes. Con Premium no se carga ningún anuncio.')}</p>
@@ -264,7 +264,7 @@ export function Settings() {
             {tl('Solo si compartes una mascota con otros dueños, sus datos se envían a un servidor de Google (Firebase) para que los demás los reciban. Van')}{' '}<b>{tl('cifrados en tu móvil')}</b> {tl('con una clave que solo está en la invitación: el servidor no puede leerlos.')}
           </p>
           <p>
-            {tl('Al anotar por voz, el micrófono solo se activa mientras lo usas. El dictado lo hace el reconocimiento de voz de Android: si el teléfono tiene el idioma descargado se hace en el propio móvil; si no, el servicio de voz del teléfono puede usar internet. PetLog no guarda el audio.')}
+            {tl('Al anotar por voz, el micrófono solo se activa mientras lo usas. El dictado lo hace el reconocimiento de voz de Android: si el teléfono tiene el idioma descargado se hace en el propio móvil; si no, el servicio de voz del teléfono puede usar internet. Mimuko no guarda el audio.')}
           </p>
           <p className="hint">{storage}</p>
         </Sheet>

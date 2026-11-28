@@ -155,7 +155,7 @@ async function drawSvg(w: Writer, svg: string, width: number) {
  */
 export async function renderPdf(m: ReportModel, art?: ReportArt): Promise<Blob> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
-  doc.setProperties({ title: pdfSafe(tl('Informe de {0}', m.pet.name)), subject: tl('Informe para el veterinario'), creator: 'PetLog' })
+  doc.setProperties({ title: pdfSafe(tl('Informe de {0}', m.pet.name)), subject: tl('Informe para el veterinario'), creator: 'Mimuko' })
   const w = new Writer(doc)
   const p = m.pet
 
@@ -166,7 +166,7 @@ export async function renderPdf(m: ReportModel, art?: ReportArt): Promise<Blob> 
   doc.setFillColor(...BRAND)
   doc.rect(0, 0, PAGE_W, 3, 'F')
   w.y = 10
-  w.text(tl('PetLog · Informe detallado para el veterinario'), { size: 9, color: MUTED, gap: 0 })
+  w.text(tl('Mimuko · Informe detallado para el veterinario'), { size: 9, color: MUTED, gap: 0 })
   w.text(p.name, { size: 22, style: 'bold', gap: 1 })
   w.text(`${m.period.label} (${m.period.fromText} - ${m.period.toText})`, { size: 10, color: MUTED, gap: 0 })
   w.text(tl('Generado el {0}', m.generatedAt), { size: 9, color: MUTED, gap: 2 })
@@ -332,7 +332,7 @@ export async function renderPdf(m: ReportModel, art?: ReportArt): Promise<Blob> 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(...MUTED)
-    doc.text(pdfSafe(tl('PetLog · {0} · {1}', p.name, m.period.label)), M, PAGE_H - 8)
+    doc.text(pdfSafe(tl('Mimuko · {0} · {1}', p.name, m.period.label)), M, PAGE_H - 8)
     doc.text(tl('Página {0} de {1}', i, n), PAGE_W - M, PAGE_H - 8, { align: 'right' })
   }
   return doc.output('blob')

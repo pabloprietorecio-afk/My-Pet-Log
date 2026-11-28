@@ -1,4 +1,4 @@
-# PetLog · Documento de diseño
+# Mimuko · Documento de diseño
 
 > "Un toque para registrar. Cinco segundos para enseñárselo al veterinario."
 

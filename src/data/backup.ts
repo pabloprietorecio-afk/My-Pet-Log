@@ -50,13 +50,13 @@ export function parseBackup(text: string): BackupFile {
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new BackupError(tl('El archivo no es una copia de PetLog (no se puede leer).'))
+    throw new BackupError(tl('El archivo no es una copia de Mimuko (no se puede leer).'))
   }
   if (!isObj(raw) || raw.format !== BACKUP_FORMAT) {
-    throw new BackupError(tl('El archivo no es una copia de PetLog.'))
+    throw new BackupError(tl('El archivo no es una copia de Mimuko.'))
   }
   if (typeof raw.schemaVersion !== 'number' || raw.schemaVersion > SCHEMA_VERSION) {
-    throw new BackupError(tl('La copia es de una versión más nueva de PetLog. Actualiza la app para restaurarla.'))
+    throw new BackupError(tl('La copia es de una versión más nueva de Mimuko. Actualiza la app para restaurarla.'))
   }
   const data = raw.data
   if (!isObj(data)) throw new BackupError(tl('La copia no es válida: faltan los datos.'))
@@ -75,5 +75,5 @@ export async function restoreBackup(repo: LocalRepository, text: string): Promis
 
 export function backupFileName(now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0')
-  return `petlog-copia-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`
+  return `mimuko-copia-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`
 }

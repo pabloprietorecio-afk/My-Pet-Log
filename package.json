@@ -1,7 +1,7 @@
 {
   "name": "petlog",
   "version": "0.1.0",
-  "description": "PetLog: diario y historial médico para perros y gatos (privacy-first, local)",
+  "description": "Mimuko: diario y historial médico para perros y gatos (privacy-first, local)",
   "main": "index.js",
   "scripts": {
     "test": "vitest run",

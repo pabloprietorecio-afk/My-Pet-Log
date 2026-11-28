@@ -7,11 +7,11 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 /**
- * «Anotar por voz» en ventana flotante: lo abre el atajo al mantener pulsado el icono de PetLog.
+ * «Anotar por voz» en ventana flotante: lo abre el atajo al mantener pulsado el icono de Mimuko.
  *
  * Es una actividad transparente, en su propia tarea y fuera de «Recientes», que carga la misma app web en modo
  * rápido (QuickVoicePlugin.isQuick → true): solo el micrófono y el resultado, sobre la pantalla en la que estaba
- * el usuario. Guarda en la misma base de datos que PetLog. Se cierra sola al terminar o con «atrás».
+ * el usuario. Guarda en la misma base de datos que Mimuko. Se cierra sola al terminar o con «atrás».
  */
 public class QuickVoiceActivity extends BridgeActivity {
     @Override

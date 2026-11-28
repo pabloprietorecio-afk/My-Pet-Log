@@ -32,7 +32,7 @@ describe('cifrado', () => {
   })
   it('lee el código suelto o dentro de un mensaje', () => {
     const code = makeCode({ hid: 'h'.repeat(22), invite: 'i'.repeat(22), key: 'k'.repeat(43) })
-    expect(parseCode(`Únete a Luna en PetLog: petlog://unirse/${code} ¡gracias!`)).toEqual({ hid: 'h'.repeat(22), invite: 'i'.repeat(22), key: 'k'.repeat(43) })
+    expect(parseCode(`Únete a Luna en Mimuko: petlog://unirse/${code} ¡gracias!`)).toEqual({ hid: 'h'.repeat(22), invite: 'i'.repeat(22), key: 'k'.repeat(43) })
     expect(() => parseCode('hola')).toThrow(/no es válido/)
   })
 })

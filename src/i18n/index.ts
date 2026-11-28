@@ -1,5 +1,5 @@
 /**
- * Traducciones de PetLog.
+ * Traducciones de Mimuko.
  *
  * El texto en español es la clave: `tl('Personalizar')`. Cada idioma tiene un diccionario español → idioma
  * en `src/i18n/<código>.ts`, que se carga antes de pintar la app. Si falta una traducción se muestra el español.

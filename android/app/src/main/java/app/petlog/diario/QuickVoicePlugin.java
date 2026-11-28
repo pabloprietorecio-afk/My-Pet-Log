@@ -28,7 +28,7 @@ public class QuickVoicePlugin extends Plugin {
         if (a instanceof QuickVoiceActivity) a.runOnUiThread(a::finish);
     }
 
-    /** Abre PetLog completo en un enlace petlog://abrir/… y cierra la ventana flotante. */
+    /** Abre Mimuko completo en un enlace petlog://abrir/… y cierra la ventana flotante. */
     @PluginMethod
     public void openApp(PluginCall call) {
         String url = call.getString("url", "petlog://abrir/");

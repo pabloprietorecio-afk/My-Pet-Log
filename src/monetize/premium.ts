@@ -1,5 +1,5 @@
 /**
- * PetLog Premium: compra única en Google Play (complemento capacitor-plugin-cdv-purchase, Play Billing 9).
+ * Mimuko Premium: compra única en Google Play (complemento capacitor-plugin-cdv-purchase, Play Billing 9).
  * Quita los anuncios y el límite de mascotas. Sin servidor propio: la compra la confirma Google Play en el teléfono.
  *
  * El estado se guarda en localStorage para arrancar sin esperar a la tienda; la tienda lo corrige al iniciar.

@@ -68,7 +68,7 @@ function Home() {
     <div className="app">
       <Backdrop scene="home" />
       <header className="topbar">
-        <h1 style={{ paddingLeft: 'var(--s2)' }}>{tl('PetLog')}</h1>
+        <h1 style={{ paddingLeft: 'var(--s2)' }}>{tl('Mimuko')}</h1>
         <Link to="/ajustes" className="icon-btn" aria-label={tl('Ajustes')}>
           <IconGear />
         </Link>

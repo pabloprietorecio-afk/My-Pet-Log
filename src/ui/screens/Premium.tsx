@@ -1,5 +1,5 @@
 /**
- * PetLog Premium: compra única que quita los anuncios y el límite de mascotas.
+ * Mimuko Premium: compra única que quita los anuncios y el límite de mascotas.
  * El precio lo da Google Play en la moneda de cada usuario; sin Google Play se explica y no se ofrece comprar.
  */
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -28,7 +28,7 @@ export function Premium() {
         <button className="icon-btn" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} aria-label={tl('Volver')}>
           <IconBack />
         </button>
-        <h1>{tl('PetLog Premium')}</h1>
+        <h1>{tl('Mimuko Premium')}</h1>
       </header>
       <main className="screen premium">
         <div className="prem-hero">
@@ -36,7 +36,7 @@ export function Premium() {
             <SettingIcon name="premium" size="100%" />
           </span>
           {s.premium ? (
-            <p className="prem-lead">{tl('Tienes PetLog Premium. ¡Gracias por apoyar la app!')}</p>
+            <p className="prem-lead">{tl('Tienes Mimuko Premium. ¡Gracias por apoyar la app!')}</p>
           ) : forPets ? (
             <p className="prem-lead">{tl('La versión gratis permite {0} mascotas. Con Premium puedes añadir todas las que quieras.', FREE_PETS)}</p>
           ) : (
@@ -59,7 +59,7 @@ export function Premium() {
         <div className="prem-cta">
           {s.premium ? (
             <button className="btn primary block" onClick={() => nav('/')}>
-              {tl('Volver a PetLog')}
+              {tl('Volver a Mimuko')}
             </button>
           ) : (
             <>
