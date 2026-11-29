@@ -938,6 +938,12 @@ const d: Record<string, string> = {
  "Mimuko no tiene cuentas ni analítica propia. Tus datos viven en este dispositivo, y los informes solo salen cuando tú los compartes.": "O Mimuko não tem contas nem análise própria. Os seus dados ficam neste dispositivo e os relatórios só saem quando os partilha.",
  "Las facturas de Gastos se leen en el propio teléfono (ML Kit de Google): la imagen no sale del móvil. ML Kit envía a Google datos técnicos de uso, como el modelo del teléfono o los errores.": "As faturas das Despesas são lidas no próprio telemóvel (ML Kit da Google): a imagem não sai do telemóvel. O ML Kit envia à Google dados técnicos de utilização, como o modelo do telemóvel ou os erros.",
  "Resumen por categoría, lista de gastos y, detrás, la factura adjunta.": "Resumo por categoria, lista de despesas e, a seguir, a fatura anexada.",
- "Resumen por categoría y lista de gastos. Estos gastos no tienen factura adjunta.": "Resumo por categoria e lista de despesas. Estas despesas não têm fatura anexada."
+ "Resumen por categoría y lista de gastos. Estos gastos no tienen factura adjunta.": "Resumo por categoria e lista de despesas. Estas despesas não têm fatura anexada.",
+ "Dictar por voz": "Ditar por voz",
+ "Parar el dictado": "Parar o ditado",
+ "No te he oído. Toca el micro y habla.": "Não o ouvi. Toque no microfone e fale.",
+ "Mimuko necesita permiso para usar el micrófono.": "O Mimuko precisa de autorização para usar o microfone.",
+ "El dictado necesita conexión en este teléfono.": "O ditado precisa de ligação neste telemóvel.",
+ "No se pudo usar el dictado.": "Não foi possível usar o ditado."
 }
 export default d

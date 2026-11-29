@@ -12,6 +12,7 @@ import { SPECIES, SPECIES_ORDER } from '../../domain/eventTypes'
 const SHORT: Record<Species, string> = { dog: tl('Perro'), cat: tl('Gato'), rabbit: tl('Conejo'), rodent: tl('Hámster'), bird: tl('Pájaro'), reptile: tl('Serpiente') }
 import { rememberPet } from '../nav'
 import { useUsableHeight } from '../layout'
+import { DictateField } from '../DictateField'
 import { tl } from '../../i18n'
 
 type Part = 'data' | 'health' | 'vet'
@@ -222,7 +223,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
               <label htmlFor="p-notes" className="lbl">
                 {tl('Notas generales')}
               </label>
-              <textarea id="p-notes" className="input grow" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tl('Lo que quieras que conste en el informe')} />
+              <DictateField id="p-notes" multiline grow value={notes} onChange={setNotes} placeholder={tl('Lo que quieras que conste en el informe')} />
             </div>
           </>
         )}

@@ -34,6 +34,8 @@ const WebSR = (): (new () => WebRec) | undefined =>
   typeof window === 'undefined' ? undefined : ((window as unknown as Record<string, unknown>).SpeechRecognition ?? (window as unknown as Record<string, unknown>).webkitSpeechRecognition) as never
 
 export interface ListenHandlers {
+  /** Idioma del reconocimiento. Por defecto español (los comandos solo se entienden en español). */
+  lang?: string
   onPartial?: (text: string) => void
   onLevel?: (level: number) => void
   onState?: (state: string) => void
@@ -70,7 +72,7 @@ export async function listen(h: ListenHandlers = {}): Promise<string> {
       Native.addListener('state', (e) => h.onState?.(e.state)),
     ])
     try {
-      const r = await Native.start({ lang: 'es-ES' })
+      const r = await Native.start({ lang: h.lang ?? 'es-ES' })
       return r.text ?? ''
     } catch (e) {
       const code = (e as { code?: string }).code
@@ -85,7 +87,7 @@ export async function listen(h: ListenHandlers = {}): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new SR()
     webCurrent = r
-    r.lang = 'es-ES'
+    r.lang = h.lang ?? 'es-ES'
     r.interimResults = true
     r.maxAlternatives = 1
     let text = ''
@@ -106,7 +108,41 @@ export async function listen(h: ListenHandlers = {}): Promise<string> {
     }
     h.onState?.('listening')
     r.start()
+    if (h.onLevel) void webLevel(r, h.onLevel)
   })
+}
+
+/** En el navegador, Web Speech no da el volumen: se mide aparte con el micrófono mientras dura el dictado. */
+async function webLevel(r: WebRec, onLevel: (v: number) => void): Promise<void> {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    const ctx = new AudioContext()
+    const an = ctx.createAnalyser()
+    an.fftSize = 1024
+    ctx.createMediaStreamSource(stream).connect(an)
+    const buf = new Float32Array(an.fftSize)
+    let floor = -1
+    const tick = setInterval(() => {
+      an.getFloatTimeDomainData(buf)
+      let sum = 0
+      for (const v of buf) sum += v * v
+      const rms = Math.sqrt(sum / buf.length)
+      if (floor < 0 || rms < floor) floor = rms
+      floor = floor * 0.995 + rms * 0.005
+      const threshold = Math.max(0.01, floor * 2.2)
+      onLevel(rms < threshold ? 0 : Math.max(0.12, Math.min(1, (20 * Math.log10(rms / threshold)) / 26)))
+    }, 100)
+    const prevEnd = r.onend
+    r.onend = () => {
+      clearInterval(tick)
+      stream.getTracks().forEach((t) => t.stop())
+      void ctx.close()
+      onLevel(0)
+      prevEnd?.()
+    }
+  } catch {
+    /* sin permiso de micrófono para medir: la onda se queda quieta */
+  }
 }
 
 export async function stopListening(): Promise<void> {

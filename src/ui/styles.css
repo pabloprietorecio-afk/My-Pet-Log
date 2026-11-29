@@ -4022,3 +4022,106 @@ html.quick body {
   line-height: 1.15;
   padding-inline: 0.75rem;
 }
+
+/* Dictado en los campos de nota (onda como en A Chess Way) */
+.dictate {
+  position: relative;
+}
+.dictate .input.with-mic {
+  padding-right: 3.4rem;
+}
+.dictate.on .input {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.dictate-mic {
+  position: absolute;
+  right: 0.4rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+  cursor: pointer;
+}
+.dictate.multi .dictate-mic {
+  top: auto;
+  bottom: 0.4rem;
+  transform: none;
+}
+.dictate-mic svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.dictate.on .dictate-mic {
+  background: var(--primary);
+  color: var(--surface);
+}
+.dictate-stop {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  background: currentColor;
+}
+.vwave {
+  --bar: 5px;
+  --gap: 5px;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  pointer-events: none;
+}
+.vwave > span {
+  --v: 0;
+  width: var(--bar);
+  min-height: var(--bar);
+  height: calc(var(--bar) + (var(--wave-h, 2.6rem) - var(--bar)) * var(--v));
+  border-radius: 99px;
+  background: var(--primary);
+  opacity: 0.45;
+}
+.dictate-wave {
+  position: absolute;
+  inset: 0 3.4rem 0 0;
+  justify-content: center;
+  --wave-h: 3rem;
+}
+.dictate-wave.compact {
+  inset: auto 3.4rem 0.4rem auto;
+  height: 2.6rem;
+  --bar: 4px;
+  --gap: 4px;
+  --wave-h: 1.8rem;
+  padding-left: 0.5rem;
+  background: linear-gradient(90deg, transparent, var(--surface) 0.5rem);
+}
+.dictate:not(.multi) .dictate-wave.compact {
+  bottom: 50%;
+  transform: translateY(50%);
+}
+.dictate-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.dictate-hint.err {
+  color: var(--danger, #b3261e);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vwave > span {
+    transition: none;
+  }
+}
+
+.form-area .dictate.grow {
+  display: flex;
+  flex-direction: column;
+}
+.form-area .dictate.grow .input {
+  flex: 1;
+}

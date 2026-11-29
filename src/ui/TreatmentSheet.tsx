@@ -5,6 +5,7 @@ import type { ScheduleMode, Treatment } from '../domain/types'
 import { addDays, formatNumber, isValidTime, toLocalDate } from '../domain/time'
 import { Field, Seg, Sheet, confirmDialog, useToast } from './components'
 import { IconTrash } from './icons'
+import { DictateField } from './DictateField'
 import { tl } from '../i18n'
 
 const EVERY: { value: number; label: string }[] = [
@@ -182,7 +183,7 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
         <label htmlFor="tr-notes" className="lbl">
           {tl('Notas (opcional)')}
         </label>
-        <input id="tr-notes" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tl('p. ej. con comida')} />
+        <DictateField id="tr-notes" value={notes} onChange={setNotes} placeholder={tl('p. ej. con comida')} />
       </div>
       {error && (
         <p className="error" role="alert">

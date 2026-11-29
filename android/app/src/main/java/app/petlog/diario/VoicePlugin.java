@@ -116,7 +116,9 @@ public class VoicePlugin extends Plugin {
             @Override public void onBeginningOfSpeech() { }
             @Override public void onRmsChanged(float rmsdB) {
                 JSObject o = new JSObject();
-                o.put("level", Math.max(0f, Math.min(1f, (rmsdB + 2f) / 12f)));
+                // Como en A Chess Way: el reconocedor de Google va de unos −2 dB (silencio) a 10 dB. Por debajo de 2,
+                // 0 (la onda se queda quieta: si no te oye, no se mueve); encima, de 0,12 a 1.
+                o.put("level", rmsdB <= 2f ? 0f : Math.max(0.12f, Math.min(1f, (rmsdB - 2f) / 8f)));
                 notifyListeners("level", o);
             }
             @Override public void onBufferReceived(byte[] buffer) { }

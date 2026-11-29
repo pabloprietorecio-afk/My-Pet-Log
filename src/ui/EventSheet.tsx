@@ -7,6 +7,7 @@ import { fileToSmallDataUrl, pickImage } from '../platform/photo'
 import { Field, Sheet, confirmDialog } from './components'
 import { IconTrash } from './icons'
 import { TypeIcon } from './art/TypeIcon'
+import { DictateField } from './DictateField'
 import { lowerName, tl } from '../i18n'
 
 const parseNum = (s: string): number | undefined => {
@@ -141,13 +142,13 @@ export function EventSheet({
           {type.key === 'vet' ? tl('Motivo o resultado') : isSymptom ? tl('Descripción') : tl('Nota')}
           {type.key === 'other' || isSymptom ? '' : ' (opcional)'}
         </label>
-        <textarea
+        <DictateField
           id="ev-note"
-          className="input"
+          multiline
           rows={2}
           style={{ minHeight: type.input === 'text' ? '5rem' : '3.25rem' }}
           value={note}
-          onChange={(e) => setNote(e.target.value)}
+          onChange={setNote}
           autoFocus={type.input === 'text'}
           placeholder={isSymptom ? tl('Elige arriba o escribe, p. ej. «se rasca la oreja»') : type.key === 'other' ? tl('Qué ha pasado') : ''}
         />

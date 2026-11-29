@@ -19,6 +19,7 @@ import { openPicker } from '../platform/photo'
 import { Field, Sheet, confirmDialog } from './components'
 import { CategoryIcon } from './CategoryIcon'
 import { IconPlus, IconTrash } from './icons'
+import { DictateField } from './DictateField'
 import { tl } from '../i18n'
 
 type Reading = 'idle' | 'reading' | 'filled' | 'nothing'
@@ -293,7 +294,7 @@ export function ExpenseSheet({
         <label htmlFor="ex-note" className="lbl">
           {tl('Nota (opcional)')}
         </label>
-        <input id="ex-note" className="input" value={note} maxLength={200} placeholder={tl('p. ej. Vacuna anual')} onChange={(e) => setNote(e.target.value)} />
+        <DictateField id="ex-note" value={note} maxLength={200} placeholder={tl('p. ej. Vacuna anual')} onChange={setNote} />
       </div>
       {error && (
         <p className="error" role="alert">
