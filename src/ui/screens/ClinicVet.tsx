@@ -13,6 +13,18 @@ import {Avatar,Sheet} from '../components'
 import {IconBack,IconPlus} from '../icons'
 import {tl} from '../../i18n'
 type Case=Awaited<ReturnType<ReturnType<typeof vetAccess>['read']>>
+function registrationError(error:unknown){
+ const messages:Record<string,string>={
+  'auth/email-already-in-use':'Ya existe una cuenta con ese correo. Utiliza su contraseña y continúa con el perfil.',
+  'auth/invalid-email':'Revisa el formato del correo.',
+  'auth/invalid-credential':'El correo y la contraseña no coinciden con una cuenta.',
+  'auth/operation-not-allowed':'El alta por correo está desactivada en Firebase.',
+  'auth/network-request-failed':'No se pudo conectar. Comprueba tu conexión.',
+  'permission-denied':'Firebase ha denegado la operación. Comprueba que las reglas del alta profesional están desplegadas.'
+ }
+ if(error && typeof error==='object' && 'code' in error)return messages[String(error.code)]??'No se pudo completar el alta. Inténtalo de nuevo.'
+ return error instanceof Error?error.message:'No se pudo completar el alta.'
+}
 export function ClinicVet(){
  const [identity,setIdentity]=useState<VetIdentity|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState(''),[grant,setGrant]=useState<GrantRef|null>(null),[data,setData]=useState<Case|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(false),[note,setNote]=useState<ClinicalConsultation|null>(null)
  const [alias,setAlias]=useState(''),[name,setName]=useState(''),[clinic,setClinic]=useState(''),[setup,setSetup]=useState(false),[message,setMessage]=useState('')
@@ -22,7 +34,7 @@ export function ClinicVet(){
  async function run(work:()=>Promise<void>){
   if(working.current)return
   working.current=true;setBusy(true);setError('')
-  try{await work()}catch(e){if(mounted.current)setError(setup&&!identity?'Comprueba el correo y la contraseña. Para guardar el perfil, verifica el correo y elige un alias disponible.':tl('Acceso clínico no disponible o revocado.'))}finally{working.current=false;if(mounted.current)setBusy(false)}
+  try{await work()}catch(e){if(mounted.current)setError(setup&&!identity?registrationError(e):tl('Acceso clínico no disponible o revocado.'))}finally{working.current=false;if(mounted.current)setBusy(false)}
  }
  async function load(g:GrantRef){
   const n=++generation.current
@@ -68,12 +80,14 @@ export function ClinicVet(){
  return <div className="app clinical-app"><header className="topbar"><Link to="/profesional" className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><h1>{tl('Acceso profesional')}</h1></header><main className="screen"><div className="health-scroll">
  {!CLINIC_ENABLED?<section className="health-card"><p>{tl('El acceso en directo aún no está habilitado. Puedes compartir el PDF o una copia clínica cifrada.')}</p></section>:!identity?<section className="health-card"><h2>{tl('Identificación profesional')}</h2><p className="hint">{'Entra con tu correo. Tu alias permite al dueño encontrarte.'}</p><label className="field"><span className="lbl">{tl('Correo')}</span><input type="email" autoComplete="username" className="input" value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Contraseña')}</span><input type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="btn primary" disabled={busy||!email.trim()||!password} onClick={()=>void run(async()=>{try{setIdentity(await vetAccess().login(email,password))}finally{setPassword('')}})}>{tl('Iniciar sesión')}</button>
  <button className="btn" onClick={()=>setSetup(!setup)}>Alta profesional</button>
- {setup&&<><button className="btn" disabled={busy||!email.trim()||password.length<12} onClick={()=>void run(async()=>{await vetAccess().registerProfessional(email,password);setMessage('Confirma el correo y después guarda tu perfil.')})}>Crear cuenta y verificar correo</button>
+ {setup&&<><p className="hint">Para crear una cuenta nueva, introduce tu correo y una contraseña de al menos 12 caracteres.</p><button className="btn" disabled={busy||!email.trim()||password.length<12} onClick={()=>void run(async()=>{await vetAccess().registerProfessional(email,password);setMessage('Confirma el correo y después guarda tu perfil.')})}>Crear cuenta y verificar correo</button>
+ {message&&<p role="status">{message}</p>}
+ <p className="hint">Si ya has verificado el correo, completa estos datos con la contraseña de tu cuenta.</p>
  <label>Alias profesional<input className="input" value={alias} onChange={e=>setAlias(e.target.value)} placeholder="Una palabra o frase"/></label>
  <label>Nombre profesional<input className="input" value={name} maxLength={120} onChange={e=>setName(e.target.value)}/></label>
  <label>Clínica<input className="input" value={clinic} maxLength={120} onChange={e=>setClinic(e.target.value)}/></label>
- <button className="btn primary" disabled={busy||!alias.trim()||!name.trim()||!clinic.trim()} onClick={()=>void run(async()=>{setIdentity(await vetAccess().claimAlias(email,password,alias,name,clinic));setPassword('')})}>Guardar perfil con mi correo verificado</button>
- {message&&<p role="status">{message}</p>}</>}</section>:<>
+ <button className="btn primary" disabled={busy||!email.trim()||!password||!alias.trim()||!name.trim()||!clinic.trim()} onClick={()=>void run(async()=>{setIdentity(await vetAccess().claimAlias(email,password,alias,name,clinic));setPassword('')})}>Guardar perfil</button>
+ </>}</section>:<>
  <section className="health-card clinical-hero"><h2>{identity.name}</h2><p>{identity.clinic}</p><small>{identity.alias?'Alias profesional':tl('Identificador del veterinario')}</small><p className="health-note">{identity.alias??identity.uid}</p><div className="two"><button className="btn" onClick={()=>void copyText(identity.alias??identity.uid)}>{tl('Copiar texto')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{clear();await vetAccess().logout();setIdentity(null)})}>{tl('Cerrar sesión')}</button></div></section>
  {!current?<section className="health-card"><h2>{tl('Abrir historia clínica')}</h2><label className="field"><span className="lbl">{tl('Código clínico')}</span><textarea rows={3} className="input" value={code} onChange={e=>setCode(e.target.value)}/></label><button className="btn primary" disabled={busy||!code.trim()} onClick={()=>void run(async()=>{await load(parseGrantCode(code));setCode('')})}>{tl('Abrir historia clínica')}</button><p className="hint">{tl('Por privacidad, no se guarda una copia remota descifrada en el dispositivo.')}</p></section>:<>
  <div className="two"><button className="btn" disabled={busy} onClick={clear}>{tl('Cerrar historia clínica')}</button><button className="btn" disabled={busy} onClick={()=>grant&&void run(()=>load(grant))}>{tl('Actualizar')}</button></div>

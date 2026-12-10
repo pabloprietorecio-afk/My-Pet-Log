@@ -93,8 +93,12 @@ export class ClinicalAccess {
  async claimAlias(email:string,password:string,alias:string,name:string,clinic:string){
   if(this.role!=='vet'||!name.trim()||!clinic.trim())throw deny()
   const key=professionalAlias(alias)
-  await signInWithEmailAndPassword(this.auth,email.trim(),password)
+  const {user}=await signInWithEmailAndPassword(this.auth,email.trim(),password)
+  if(!user.emailVerified)throw Error('Abre el enlace de verificación enviado a tu correo antes de guardar el perfil.')
   const uid=await this.uid()
+  const existing=await getDoc(doc(this.db,'professionalProfiles',uid))
+  if(existing.exists())return existing.data() as VetIdentity
+  if((await getDoc(doc(this.db,'professionalAliases',key))).exists())throw Error('Ese alias ya está en uso. Elige otro.')
   const profile={uid,alias:key,name:name.trim(),clinic:clinic.trim()}
   const batch=writeBatch(this.db)
   batch.set(doc(this.db,'professionalAliases',key),profile)
