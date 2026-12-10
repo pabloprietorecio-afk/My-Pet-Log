@@ -1,3 +1,4 @@
+import {toLocalDate,toInputDateTime} from '../domain/time'
 import {repo} from './instance'
 import type {ClinicalConsultation,OwnerGrant} from '../clinic/access'
 
@@ -8,6 +9,22 @@ export async function receiveAppointments(grant:OwnerGrant,notes:ClinicalConsult
    const pet=await db.pets.get(grant.petId)
    if(!pet||pet.deletedAt)return
    for(const n of notes){
+     const at=new Date(n.at)
+     if(Number.isFinite(at.getTime())){
+       const visitId='vet-visit-'+grant.id+'-'+n.id
+       const sourceKey='source:'+visitId
+       const detail=[n.name,n.clinic,n.findings,n.assessment,n.plan].filter(Boolean).join(' · ')
+       const signature=JSON.stringify([n.at,n.reason,detail])
+       if((await db.meta.get(sourceKey))?.value!==signature){
+         const old=await db.healthItems.get(visitId),now=new Date().toISOString()
+         await db.healthItems.put({...old,id:visitId,petId:grant.petId,kind:'visit',title:n.reason,
+           date:toLocalDate(at),time:toInputDateTime(n.at).slice(11,16),
+           completedAt:at.getTime()<=Date.now()?n.at:undefined,note:detail,source:'document',
+           createdAt:old?.createdAt??now,updatedAt:now,deletedAt:null})
+         await db.meta.put({key:sourceKey,value:signature})
+         changed=true
+       }
+     }
      const id='vet-appointment-'+grant.id+'-'+n.id
      const key='source:'+id
      const previous=await db.meta.get(key)
