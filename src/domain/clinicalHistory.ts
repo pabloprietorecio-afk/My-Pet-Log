@@ -1,7 +1,7 @@
 import type {DoseLog,EventType,HealthItem,LogEvent,Treatment} from './types'
 import {describeEvent,presetIsSymptom} from './eventTypes'
 import {clinicalItem,healthLabel,healthEmoji,preventionDetail} from './health'
-import {doseText,recordedDose,duplicateDoseKeys,slotKey} from './schedule'
+import {doseText,recordedDose,duplicateDoseKeys,slotKey,reconciliationLabels} from './schedule'
 import {parseLocalDate,toLocalDate,withTime,addDays,startOfLocalDay,endOfLocalDay} from './time'
 import {tl} from '../i18n'
 export type HistoryScale='day'|'week'|'month'|'quarter'|'year'|'life'
@@ -22,6 +22,7 @@ export function clinicalHistory(petId:string,types:EventType[],events:LogEvent[]
  const entries:ClinicalEntry[]=[]
  const localLogs=logs.filter(l=>l.petId===petId&&!l.deletedAt)
  const conflicts=duplicateDoseKeys(localLogs)
+ const reconciled=reconciliationLabels(localLogs)
  for(const e of events){
    if(e.deletedAt||e.petId!==petId)continue
    const t=tt.get(e.typeId)
@@ -34,13 +35,14 @@ export function clinicalHistory(petId:string,types:EventType[],events:LogEvent[]
  for(const l of localLogs){
    const t=l.treatmentId?tx.get(l.treatmentId):undefined,d=recordedDose(l,t)
    const conflict=!!l.treatmentId&&!!l.scheduledAt&&conflicts.has(slotKey(l.treatmentId,l.scheduledAt))
-   entries.push({id:'dose:'+l.id,at:l.at,title:d.name,detail:[d.dose,l.status==='given'?tl('Administrada'):tl('Omitida'),conflict?tl('Posible duplicado: revisar historial'):undefined,l.note].filter(Boolean).join(' · '),category:'medicine',icon:'💊',milestone:conflict,source:'owner'})
+   entries.push({id:'dose:'+l.id,at:l.at,title:d.name,detail:[d.dose,l.status==='given'?tl('Administrada'):tl('Omitida'),conflict?tl('Posible duplicado: revisar historial'):reconciled.get(l.id)==='duplicate'?tl('Registro duplicado conciliado'):reconciled.get(l.id)==='selected'?tl('Referencia conciliada'):undefined,l.note].filter(Boolean).join(' · '),category:'medicine',icon:'💊',milestone:conflict,source:'owner'})
  }
  for(const t of tx.values()){
    if(t.deletedAt)continue
-   const add=(date:string,title:string,id:string)=>entries.push({id,at:withTime(parseLocalDate(date),'12:00').toISOString(),title,detail:t.name+' · '+doseText(t),category:'medicine',icon:'💊',milestone:true,dateOnly:true,source:'owner'})
-   if(t.startDate<=toLocalDate(now))add(t.startDate,tl('Inicio de tratamiento'),'start:'+t.id)
-   if(t.endDate&&t.endDate<toLocalDate(now))add(t.endDate,tl('Fin de tratamiento'),'end:'+t.id)
+   const add=(date:string,title:string,id:string,exact?:string)=>entries.push({id,at:exact??withTime(parseLocalDate(date),'12:00').toISOString(),title,detail:t.name+' · '+doseText(t),category:'medicine',icon:'💊',milestone:true,dateOnly:!exact,source:'owner'})
+   if(t.startDate<=toLocalDate(now))add(t.startDate,t.revisionOf?tl('Cambio de pauta'):tl('Inicio de tratamiento'),'start:'+t.id,t.effectiveFrom)
+   if(t.effectiveUntil)add(t.startDate,tl('Fin de tratamiento'),'end:'+t.id,t.effectiveUntil)
+   else if(t.endDate&&t.endDate<toLocalDate(now))add(t.endDate,tl('Fin de tratamiento'),'end:'+t.id)
  }
  for(const h of health){
    if(h.petId!==petId||!clinicalItem(h)||!h.completedAt)continue

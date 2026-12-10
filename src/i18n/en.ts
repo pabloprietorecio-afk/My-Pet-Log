@@ -1092,6 +1092,17 @@ const d: Record<string, string> = {
  "Llamar al veterinario": "Call the vet",
  "Personalizar informe": "Customise report",
  "Incluir fotografías": "Include photos",
- "Incluir contacto veterinario": "Include veterinary contact"
+ "Incluir contacto veterinario": "Include veterinary contact",
+ "La nueva pauta empieza ahora; el historial anterior se conserva.": "The new regimen starts now; the previous history is preserved.",
+ "Finalizar tratamiento ahora": "Finish treatment now",
+ "Revisar duplicado": "Review duplicate",
+ "Pauta archivada: el historial se conserva.": "Archived regimen: history is preserved.",
+ "Concilia solo si sabes que son registros de una misma toma. Si hubo dos administraciones reales o tienes dudas, conserva el aviso y consulta al veterinario.": "Only reconcile if you know these are records of the same dose. If two doses were actually administered or you are unsure, keep the warning and consult the vet.",
+ "¿Confirmas que estos registros representan una sola toma? Se conservarán todos en el historial.": "Do you confirm that these records represent a single dose? All will remain in the history.",
+ "Conservar como referencia": "Keep as reference",
+ "El registro cambió. Cierra y vuelve a revisar.": "The record changed. Close and review again.",
+ "Registro duplicado conciliado": "Reconciled duplicate record",
+ "Referencia conciliada": "Reconciled reference",
+ "Cambio de pauta": "Regimen change"
 }
 export default d

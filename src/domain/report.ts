@@ -7,7 +7,7 @@ import type { HealthItem } from './types'
  * No diagnostica, no interpreta y no recomienda. Los textos fijos son neutros.
  */
 import { SPECIES, describeEvent, levelOptions } from './eventTypes'
-import { adherence, doseState, doseText, isTreatmentActive, scheduleText, recordedDose, duplicateDoseKeys, slotKey } from './schedule'
+import { adherence, doseState, doseText, isTreatmentActive, scheduleText, recordedDose, duplicateDoseKeys, slotKey, reconciliationLabels } from './schedule'
 import { countPerDay, countPerWeek, daysWithRecords, frequencyByType, levelAveragePerDay, valueSeries } from './stats'
 import type { DoseLog, EventKey, EventType, LocalDate, LogEvent, Pet, Species, Treatment } from './types'
 import {
@@ -221,6 +221,7 @@ export function buildReport(input: ReportInput): ReportModel {
     items.push({ at: e.at, time: formatTime(e.at), emoji: t.emoji, label: t.label, detail, kind: 'event' })
   }
   const conflicts = duplicateDoseKeys(allLogs)
+  const reconciled=reconciliationLabels(allLogs)
   for (const l of logs) {
     const t = l.treatmentId ? treatmentById.get(l.treatmentId) : undefined
     const { name, dose } = recordedDose(l, t)
@@ -230,6 +231,8 @@ export function buildReport(input: ReportInput): ReportModel {
       if (st === 'late') state = tl('administrada con retraso (prevista {0})', formatTime(l.scheduledAt))
     }
     if (l.treatmentId && l.scheduledAt && conflicts.has(slotKey(l.treatmentId, l.scheduledAt))) state += ` · ${tl('Posible duplicado: revisar historial')}`
+    if(reconciled.get(l.id)==='duplicate')state+=` · ${tl('Registro duplicado conciliado')}`
+    if(reconciled.get(l.id)==='selected')state+=` · ${tl('Referencia conciliada')}`
     const note = l.note ? ` · ${short(l.note, 80)}` : ''
     items.push({
       at: l.at,
@@ -265,9 +268,7 @@ export function buildReport(input: ReportInput): ReportModel {
       name: r.treatment.name,
       dose: doseText(r.treatment),
       schedule: scheduleText(r.treatment),
-      period: r.treatment.endDate
-        ? `${formatDateShort(r.treatment.startDate)} – ${formatDateShort(r.treatment.endDate)}`
-        : `desde ${formatDateShort(r.treatment.startDate)}`,
+      period: [r.treatment.effectiveFrom?formatDateTime(r.treatment.effectiveFrom):formatDateShort(r.treatment.startDate),r.treatment.effectiveUntil?formatDateTime(r.treatment.effectiveUntil):r.treatment.endDate?formatDateShort(r.treatment.endDate):'…'].join(' – '),
       planned: r.planned,
       given: r.given,
       late: r.late,
@@ -285,7 +286,7 @@ export function buildReport(input: ReportInput): ReportModel {
       name: t.name,
       dose: doseText(t),
       schedule: scheduleText(t),
-      since: formatDateShort(t.startDate),
+      since: t.effectiveFrom?formatDateTime(t.effectiveFrom):formatDateShort(t.startDate),
       until: t.endDate ? formatDateShort(t.endDate) : undefined,
       notes: t.notes,
     }))

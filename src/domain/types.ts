@@ -106,6 +106,12 @@ export interface Treatment extends Entity {
   /** Margen (min) alrededor de la hora para considerar la toma "a tiempo". */
   graceMinutes: number
   notes?: string
+  /** Vigencia exacta de cada revisión, sin reescribir tomas anteriores. Fin exclusivo. */
+  effectiveFrom?: ISODateTime
+  effectiveUntil?: ISODateTime
+  revisionOf?: string
+  retainedSlots?: ISODateTime[]
+  excludedSlots?: ISODateTime[]
 }
 
 export type DoseStatus = 'given' | 'skipped'
@@ -124,6 +130,8 @@ export interface DoseLog extends Entity {
   recordedBy?: string
   /** Cantidad que el cuidador declaró haber administrado, si la especificó. No modifica la pauta. */
   reportedDose?: { dose: number; unit: string }
+  /** Conciliación de registros duplicados, no eliminación de las observaciones originales. */
+  reconciliation?: { id: string; selectedId: string; members: string[]; at: ISODateTime; by: string }
   /** Toma suelta, sin tratamiento asociado. */
   adHoc?: { name: string; dose?: number; unit?: string }
   note?: string

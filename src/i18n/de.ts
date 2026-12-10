@@ -1092,6 +1092,17 @@ const d: Record<string, string> = {
  "Llamar al veterinario": "Tierarzt anrufen",
  "Personalizar informe": "Bericht anpassen",
  "Incluir fotografías": "Fotos einfügen",
- "Incluir contacto veterinario": "Tierarztkontakt einfügen"
+ "Incluir contacto veterinario": "Tierarztkontakt einfügen",
+ "La nueva pauta empieza ahora; el historial anterior se conserva.": "Die neue Dosierung beginnt jetzt; der bisherige Verlauf bleibt erhalten.",
+ "Finalizar tratamiento ahora": "Behandlung jetzt beenden",
+ "Revisar duplicado": "Duplikat prüfen",
+ "Pauta archivada: el historial se conserva.": "Archivierte Dosierung: Der Verlauf bleibt erhalten.",
+ "Concilia solo si sabes que son registros de una misma toma. Si hubo dos administraciones reales o tienes dudas, conserva el aviso y consulta al veterinario.": "Gleichen Sie nur Einträge ab, die sicher dieselbe Gabe betreffen. Bei zwei tatsächlichen Gaben oder Unsicherheit lassen Sie die Warnung bestehen und fragen Sie den Tierarzt.",
+ "¿Confirmas que estos registros representan una sola toma? Se conservarán todos en el historial.": "Bestätigen Sie, dass diese Einträge eine einzige Gabe darstellen? Alle bleiben im Verlauf erhalten.",
+ "Conservar como referencia": "Als Referenz behalten",
+ "El registro cambió. Cierra y vuelve a revisar.": "Der Eintrag hat sich geändert. Schließen und erneut prüfen.",
+ "Registro duplicado conciliado": "Abgeglichenes Duplikat",
+ "Referencia conciliada": "Abgeglichene Referenz",
+ "Cambio de pauta": "Dosierungsänderung"
 }
 export default d

@@ -9,7 +9,7 @@ const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFac
 const errors=[]
 page.on('pageerror',e=>errors.push(String(e)))
 await page.addInitScript(()=>localStorage.setItem('petlog-lang','es'))
-const snap=async name=>page.screenshot({path:out+name+'.png'})
+const snap=async name=>page.screenshot({path:out+name+'.png',animations:'disabled'})
 try {
  await page.goto(base)
  await page.waitForFunction(()=>window.__petlog?.repo)

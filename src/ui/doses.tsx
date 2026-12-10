@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { repo } from '../data/instance'
 import {
   doseState,
@@ -6,14 +7,15 @@ import {
   duplicateDoseKeys,
   recordedDose,
   indexLogs,
+  reconciledId,
   slotKey,
   slotsInRange,
   type DoseState,
   type Slot,
 } from '../domain/schedule'
 import type { DoseLog, Treatment } from '../domain/types'
-import { endOfLocalDay, formatTime, startOfLocalDay } from '../domain/time'
-import { useToast } from './components'
+import { endOfLocalDay, formatDateTime, formatTime, startOfLocalDay } from '../domain/time'
+import { Sheet, confirmDialog, useToast } from './components'
 import { IconCheck } from './icons'
 import { tl } from '../i18n'
 
@@ -98,6 +100,8 @@ export function useDoseActions(petId: string) {
 
 export function DoseList({ petId, items, now }: { petId: string; items: SlotItem[]; now: Date }) {
   const act = useDoseActions(petId)
+  const [review,setReview]=useState<SlotItem|null>(null)
+  const [records,setRecords]=useState<DoseLog[]>([])
   return (
     <div className="list">
       {items.map((it) => {
@@ -117,8 +121,8 @@ export function DoseList({ petId, items, now }: { petId: string; items: SlotItem
               </span>
             </div>
             <div className="actions">
-              {done ? (
-                <button disabled={it.conflict} className="link-btn" onClick={() => act.remove(it.log!)} aria-label={tl('Deshacer {0} de las {1}', it.treatment.name, formatTime(it.slot.at))}>
+              {it.conflict ? <button className="btn sm" onClick={async()=>{setRecords(await repo.listDoseLogs(petId));setReview(it)}}>{tl('Revisar duplicado')}</button> : done ? (
+                <button disabled={!!it.log?.reconciliation} className="link-btn" onClick={() => act.remove(it.log!)} aria-label={tl('Deshacer {0} de las {1}', it.treatment.name, formatTime(it.slot.at))}>
                   {tl('Deshacer')}
                 </button>
               ) : (
@@ -138,6 +142,26 @@ export function DoseList({ petId, items, now }: { petId: string; items: SlotItem
           </div>
         )
       })}
+      {review&&<DoseConflictReview petId={petId} item={review} logs={records} onClose={()=>setReview(null)}/>}
     </div>
   )
+}
+
+/** La conciliación es explícita y no elimina los registros de los cuidadores. */
+export function DoseConflictReview({petId,item,logs,onClose}:{petId:string;item:SlotItem;logs:DoseLog[];onClose:()=>void}){
+  const [error,setError]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const rows=logs.filter(l=>!l.deletedAt&&l.treatmentId===item.treatment.id&&l.scheduledAt===item.slot.scheduledAt)
+  const selected=reconciledId(rows)
+  return <Sheet title={tl('Revisar duplicado')} onClose={onClose}>
+    <p>{item.treatment.name} · {formatDateTime(item.slot.scheduledAt)}</p>
+    <p className="muted">{tl('Concilia solo si sabes que son registros de una misma toma. Si hubo dos administraciones reales o tienes dudas, conserva el aviso y consulta al veterinario.')}</p>
+    {rows.map(l=><div key={l.id} className="list-item"><span className="txt"><b>{l.status==='given'?tl('Administrada'):tl('Omitida')} · {formatDateTime(l.at)}</b><small>{recordedDose(l,item.treatment).dose}{l.recordedBy?' · '+l.recordedBy.slice(0,8):''}</small></span><button className="btn sm" disabled={busy||!!selected} onClick={async()=>{
+      if(!await confirmDialog(tl('¿Confirmas que estos registros representan una sola toma? Se conservarán todos en el historial.')))return
+      setBusy(true);setError(false)
+      try{await repo.reconcileDoseConflict(petId,item.treatment.id,item.slot.scheduledAt,l.id,rows.map(r=>r.id));onClose()}
+      catch{setError(true);setBusy(false)}
+    }}>{tl('Conservar como referencia')}</button></div>)}
+    {error&&<p className="error" role="alert">{tl('El registro cambió. Cierra y vuelve a revisar.')}</p>}
+  </Sheet>
 }

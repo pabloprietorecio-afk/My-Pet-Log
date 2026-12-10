@@ -3,7 +3,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { repo } from '../../data/instance'
 import { useDoseLogs, useEventTypes, useEvents, useNow, useSettings, useTreatments } from '../../data/hooks'
 import { levelOptions, levelQuestion, tapBehavior } from '../../domain/eventTypes'
-import { doseStateLabel, doseText, isTreatmentActive } from '../../domain/schedule'
+import { doseStateLabel, doseText, isTreatmentActive, reconciliationLabels } from '../../domain/schedule'
 import type { EventType, LogEvent, Pet } from '../../domain/types'
 import { endOfLocalDay, formatTime, startOfLocalDay } from '../../domain/time'
 import { Empty, Sheet, useToast } from '../components'
@@ -134,13 +134,13 @@ export function Today() {
   const compact = useUsableHeight() < 560
 
   const visible = (types ?? []).filter((t) => !t.hidden)
-  const active = (treatments ?? []).filter((t) => isTreatmentActive(t, now))
   const slotLogs = useDoseLogs(pet.id)
-  const slots = todaySlots(active, slotLogs ?? [], now)
+  const slots = todaySlots(treatments ?? [], slotLogs ?? [], now).filter(s=>!!s.log||isTreatmentActive(s.treatment,now))
   const pending = slots.filter((x) => x.state === 'due' || x.state === 'overdue').length
   const doneSlots = slots.filter((x) => x.state === 'given' || x.state === 'late' || x.state === 'skipped').length
   const focus = focusSlot(slots)
-  const givenToday = (logs ?? []).filter((l) => l.status === 'given').length
+  const reconciled=reconciliationLabels(slotLogs??[])
+  const givenToday = (logs ?? []).filter((l) => l.status === 'given' && reconciled.get(l.id)!=='duplicate').length
 
   const count = (t: EventType) => (t.key === 'medication' ? givenToday : (events ?? []).filter((e) => e.typeId === t.id).length)
 
