@@ -4125,3 +4125,27 @@ html.quick body {
 .form-area .dictate.grow .input {
   flex: 1;
 }
+
+/* Mimuko 2: superficies serenas, jerarquía clara y contenido que crece sin reducir los controles. */
+.app > .backdrop {opacity:.25;pointer-events:none}
+.app > .backdrop * {animation:none !important}
+.app > .topbar,.app > .tabbar {background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+.today-links {display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.today-links .btn {min-height:48px;line-height:1.15;white-space:normal;text-align:center;padding:6px 8px}
+.health-scroll {flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:12px;padding:2px 2px 12px;overscroll-behavior:contain}
+.health-scroll > * {flex:none}
+.health-card {background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.health-card h2 {font-size:1.13rem}.health-card h3 {font-size:1.05rem}
+.health-card small,.clinical-line small {color:var(--muted);display:block}
+.health-row {display:flex;align-items:center;gap:12px;min-width:0}
+.health-grow {flex:1;min-width:0;overflow-wrap:anywhere}
+.health-glyph {display:grid;place-items:center;min-width:42px;height:42px;border-radius:12px;background:var(--primary-soft);font-size:1.3rem}
+.health-note {white-space:pre-wrap;overflow-wrap:anywhere}
+.health-check {display:flex;align-items:center;gap:12px;min-height:48px}
+.health-check input {width:22px;height:22px;accent-color:var(--primary)}
+.clinical-app {background:var(--bg)}
+.clinical-hero {background:var(--primary-soft)}
+.clinical-hero .avatar {width:64px;height:64px}
+.clinical-line {padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.clinical-screen .btn,.health-card .btn {min-height:48px}
+@media (max-width:360px) {.today-links .btn {font-size:.82rem}}

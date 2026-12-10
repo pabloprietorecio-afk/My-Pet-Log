@@ -31,6 +31,8 @@ import { hasChosenLang, tl } from '../i18n'
 import { LanguageScreen } from './screens/Language'
 import { Premium } from './screens/Premium'
 import { Expenses } from './screens/Expenses'
+import { Agenda } from './screens/Agenda'
+import { Consult } from './screens/Consult'
 import { listenShareIn } from '../platform/shareIn'
 import { useToast } from './components'
 import { repo } from '../data/instance'
@@ -204,6 +206,7 @@ export function App() {
           <Route path="/ajustes" element={<Settings />} />
           <Route path="/compartir" element={<Share />} />
           <Route path="/premium" element={<Premium />} />
+          <Route path="/consulta/:petId" element={<Consult />} />
           {import.meta.env.DEV && <Route path="/galeria" element={<Gallery />} />}
           {import.meta.env.DEV && <Route path="/arte" element={<ArtGallery />} />}
           {import.meta.env.DEV && <Route path="/icono" element={<IconStudio />} />}
@@ -218,6 +221,7 @@ export function App() {
             <Route path="botones" element={<Buttons />} />
             <Route path="consejos" element={<Tips />} />
             <Route path="gastos" element={<Expenses />} />
+            <Route path="agenda" element={<Agenda />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

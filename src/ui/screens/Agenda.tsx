@@ -1,0 +1,97 @@
+import { useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import { useHealthItems } from '../../data/hooks'
+import { repo } from '../../data/instance'
+import { HEALTH_KINDS, healthEmoji, healthLabel } from '../../domain/health'
+import type { Attachment, HealthItem, HealthKind, Pet } from '../../domain/types'
+import { formatDateShort, formatDateTime, toLocalDate } from '../../domain/time'
+import { attachmentBlob, fileToAttachment, recognizeText } from '../../platform/invoice'
+import { shareFile } from '../../platform/files'
+import { openPicker } from '../../platform/photo'
+import { Seg, Sheet, confirmDialog } from '../components'
+import { IconPlus } from '../icons'
+import { tl } from '../../i18n'
+
+function HealthEditor({pet,item,onClose}:{pet:Pet;item?:HealthItem;onClose:()=>void}) {
+  const [kind,setKind]=useState<HealthKind>(item?.kind ?? 'vaccine')
+  const [title,setTitle]=useState(item?.title ?? '')
+  const [date,setDate]=useState(item?.date ?? toLocalDate(new Date()))
+  const [time,setTime]=useState(item?.time ?? '09:00')
+  const [nextDate,setNextDate]=useState(item?.nextDate ?? '')
+  const [note,setNote]=useState(item?.note ?? '')
+  const [completed,setCompleted]=useState(!!item?.completedAt)
+  const [att,setAtt]=useState<Attachment|undefined>(item?.attachment)
+  const [ocr,setOcr]=useState(item?.extractedText ?? '')
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const [readBusy,setReadBusy]=useState(false)
+  async function pick(camera:boolean) {
+    try {
+      const file=await openPicker(camera,camera?'image/*':'image/*,application/pdf')
+      if (!file) return
+      setAtt(await fileToAttachment(file))
+      setOcr('')
+    } catch {setError(tl('No se pudo leer ese archivo.'))}
+  }
+  async function read() {
+    if(!att)return
+    setReadBusy(true)
+    try {const value=await recognizeText(att);setOcr(value.slice(0,10000));if(!value)setError(tl('No se pudo extraer texto del documento.'))}
+    finally{setReadBusy(false)}
+  }
+  async function save(){
+    const at=new Date(date+'T'+(time||'12:00')+':00')
+    if(!title.trim() || !date || !Number.isFinite(at.getTime()) || (nextDate && nextDate<=date) || (!item&&completed&&at>new Date())) {setError(tl('Revisa el nombre y las fechas.'));return}
+    setBusy(true);setError('')
+    try {
+      const data={petId:pet.id,kind,title:title.trim(),date,time:time||undefined,nextDate:nextDate||undefined,note:note.trim()||undefined,
+        completedAt:item?.completedAt ?? (completed ? at.toISOString():undefined),attachment:att,extractedText:ocr||undefined,source:att?'document' as const:'owner' as const}
+      if(item)await repo.updateHealthItem(item.id,data)
+      else await repo.addHealthItem(data)
+      onClose()
+    } catch {setError(tl('No se pudo guardar.'));setBusy(false)}
+  }
+  return <Sheet title={item?tl('Editar registro'):tl('Nuevo cuidado o documento')} onClose={onClose} foot={<button disabled={busy||readBusy} className="btn primary block" onClick={()=>void save()}>{tl('Guardar')}</button>}>
+    <label className="field"><span className="lbl">{tl('Categoría')}</span><select className="input" value={kind} onChange={e=>setKind(e.target.value as HealthKind)}>{HEALTH_KINDS.map(k=><option key={k} value={k}>{healthLabel(k)}</option>)}</select></label>
+    <label className="field"><span className="lbl">{tl('Nombre')}</span><input className="input" maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+    {!item && <label className="health-check"><input type="checkbox" checked={completed} onChange={e=>setCompleted(e.target.checked)}/>{tl('Ya realizado')}</label>}
+    <div className="two"><label className="field"><span className="lbl">{tl('Fecha')}</span><input type="date" className="input" value={date} onChange={e=>setDate(e.target.value)}/></label>
+    <label className="field"><span className="lbl">{tl('Hora')}</span><input type="time" className="input" value={time} onChange={e=>setTime(e.target.value)}/></label></div>
+    {!completed && !item?.completedAt && <label className="field"><span className="lbl">{tl('Próxima fecha indicada por el veterinario (opcional)')}</span><input className="input" type="date" min={date} value={nextDate} onChange={e=>setNextDate(e.target.value)}/><small>{tl('No se calculan pautas ni calendarios médicos automáticamente.')}</small></label>}
+    <label className="field"><span className="lbl">{tl('Notas')}</span><textarea rows={3} className="input" maxLength={5000} value={note} onChange={e=>setNote(e.target.value)}/></label>
+    <div className="two"><button className="btn" onClick={()=>void pick(true)}>{tl('Hacer foto')}</button><button className="btn" onClick={()=>void pick(false)}>{tl('Adjuntar PDF o foto')}</button></div>
+    {att&&<><p className="hint">{att.name}</p><div className="two"><button className="btn" onClick={()=>void shareFile(attachmentBlob(att),att.name,att.name).catch(()=>setError(tl('No se pudo leer ese archivo.')))}>{tl('Compartir')}</button><button className="btn" onClick={()=>{setAtt(undefined);setOcr('')}}>{tl('Quitar adjunto')}</button></div>
+      <button className="btn" disabled={readBusy} onClick={()=>void read()}>{tl('Extraer texto (OCR)')}</button></>}
+    {ocr&&<label className="field"><span className="lbl">{tl('Texto OCR sin verificar')}</span><textarea rows={5} className="input" value={ocr} readOnly/><small>{tl('Comprueba los datos con el documento original antes de utilizarlos.')}</small></label>}
+    {error&&<p role="alert" className="error">{error}</p>}
+    {item&&<button className="btn danger" onClick={async()=>{if(await confirmDialog(tl('¿Eliminar este registro?'))){await repo.deleteHealthItem(item.id);onClose()}}}>{tl('Eliminar registro')}</button>}
+  </Sheet>
+}
+
+export function Agenda(){
+  const {pet}=useOutletContext<{pet:Pet}>()
+  const items=useHealthItems(pet.id)
+  const [tab,setTab]=useState<'planned'|'completed'>('planned')
+  const [kind,setKind]=useState<HealthKind|'all'>('all')
+  const [editor,setEditor]=useState<{item?:HealthItem}|null>(null)
+  const [error,setError]=useState('')
+  const today=toLocalDate(new Date())
+  const rows=(items??[]).filter(i=>(tab==='completed')===!!i.completedAt && (kind==='all'||i.kind===kind))
+  if(tab==='completed')rows.reverse()
+  return <>
+    <Seg<'planned'|'completed'> label={tl('Agenda')} value={tab} onChange={setTab} options={[{value:'planned',label:tl('Pendientes')},{value:'completed',label:tl('Realizados y documentos')}]}/>
+    <label className="field"><span className="lbl">{tl('Categoría')}</span><select className="input" value={kind} onChange={e=>setKind(e.target.value as HealthKind|'all')}><option value="all">{tl('Todas las categorías')}</option>{HEALTH_KINDS.map(k=><option key={k} value={k}>{healthLabel(k)}</option>)}</select></label>
+    <div className="health-scroll">
+      {items && !rows.length && <div className="health-card"><h2>{tl('Nada todavía')}</h2><p className="muted">{tl('Anota vacunas, citas, cuidados y documentos de tu mascota.')}</p></div>}
+      {rows.map(i=><article className="health-card" key={i.id}>
+        <div className="health-row"><span aria-hidden="true" className="health-glyph">{healthEmoji(i.kind)}</span><div className="health-grow"><small>{healthLabel(i.kind)}</small><h3>{i.title}</h3><span className="muted">{formatDateShort(i.date)} {i.time??''}</span>{i.completedAt&&<small>{tl('Ya realizado')} · {formatDateTime(i.completedAt)}</small>}</div>
+        {!i.completedAt && i.date<today && <span className="badge bad">{tl('Pendiente')}</span>}</div>
+        {i.note&&<p className="health-note">{i.note}</p>}{i.attachment&&<small>📎 {i.attachment.name}</small>}
+        <div className="two"><button className="btn" onClick={()=>setEditor({item:i})}>{tl('Editar')}</button>{!i.completedAt&&<button className="btn primary" onClick={async()=>{try{await repo.completeHealthItem(i.id)}catch{setError(tl('No se pudo guardar.'))}}}>{tl('Marcar realizado')}</button>}</div>
+      </article>)}
+    </div>
+    {error&&<p role="alert" className="error">{error}</p>}
+    <button className="btn primary block" onClick={()=>setEditor({})}><IconPlus/>{tl('Nuevo cuidado o documento')}</button>
+    {editor&&<HealthEditor key={editor.item?.id??'new'} pet={pet} item={editor.item} onClose={()=>setEditor(null)}/>}
+  </>
+}

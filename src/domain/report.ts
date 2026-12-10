@@ -1,3 +1,5 @@
+import { clinicalItem, healthLabel, healthEmoji } from './health'
+import type { HealthItem } from './types'
 /**
  * Informe veterinario: convierte los datos del propietario en un `ReportModel`.
  *
@@ -72,6 +74,7 @@ export interface ReportInput {
   events: LogEvent[]
   treatments: Treatment[]
   doseLogs: DoseLog[]
+  healthItems?: HealthItem[]
   period: Period
   now: Date
 }
@@ -234,6 +237,13 @@ export function buildReport(input: ReportInput): ReportModel {
       detail: `${[name, dose].filter(Boolean).join(' ')} · ${state}${note}`,
       kind: 'dose',
     })
+  }
+  for (const h of input.healthItems ?? []) {
+    if (h.petId !== pet.id || !h.completedAt || !clinicalItem(h)) continue
+    const at = new Date(h.completedAt)
+    if (!Number.isFinite(at.getTime()) || at < period.from || at > period.to) continue
+    items.push({at:at.toISOString(),time:formatTime(at),emoji:healthEmoji(h.kind),label:healthLabel(h.kind),
+      detail:[h.title,h.note, h.attachment ? tl('Documento aportado por el propietario') : undefined].filter(Boolean).join(' · '),kind:'event'})
   }
   items.sort((a, b) => a.at.localeCompare(b.at))
   const byDay = new Map<LocalDate, TimelineItem[]>()

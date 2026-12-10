@@ -95,7 +95,7 @@ function tileLayout(n: number, w: number, h: number) {
     const four = fit(4)
     if (four.tw >= 70) L = four
   }
-  const rowH = Math.min(L.th, 140)
+  const rowH = Math.max(0, Math.min(L.th, 140))
   // Icono arriba y nombre abajo: el nombre nunca se corta. Con ancho de sobra, todo más grande.
   return { ...L, gap, rowH, mode: L.tw >= 150 ? 'v roomy' : 'v', tight: L.tw < 105 }
 }
@@ -188,6 +188,7 @@ export function Today() {
 
   return (
     <>
+      <div className="today-links"><Link className="btn" to="../agenda">{tl('Agenda')}</Link><Link className="btn" to={`/consulta/${pet.id}`}>{tl('Modo consulta veterinaria')}</Link></div>
       {slots.some(s => s.conflict) ? (
         <button className="strip alert" onClick={() => setSheet({ kind: 'doses' })}>{tl('Posible duplicado: revisar historial')}</button>
       ) : focus ? (
@@ -251,8 +252,9 @@ export function Today() {
             ['--cols' as string]: L.cols,
             ['--gap' as string]: `${L.gap}px`,
             ['--ic' as string]: `${iconPx(L)}px`,
-            gridAutoRows: `${Math.max(0, L.rowH)}px`,
-            alignContent: 'center',
+            gridAutoRows: `${Math.max(76, L.rowH)}px`,
+            alignContent: L.rowH < 76 ? 'start' : 'center',
+            overflowY: L.rowH < 76 ? 'auto' : 'hidden',
           }}
         >
           {visible.map((t, i) => {
