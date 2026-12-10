@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {Link,Navigate,useParams} from 'react-router-dom'
 import {usePet} from '../../data/hooks'
 import {formatDateTime} from '../../domain/time'
-import {CLINIC_ENABLED,ownerAccess,grantCode,type OwnerGrant,type ClinicalConsultation} from '../../clinic/access'
+import {CLINIC_ENABLED,ownerAccess,grantCode,type VetIdentity,type OwnerGrant,type ClinicalConsultation} from '../../clinic/access'
 import {createGrant,refreshGrant,revokeGrant,savedGrants,syncClinicalGrants} from '../../clinic/grants'
 import {shareFile,shareText,copyText} from '../../platform/files'
 import {notePdf,noteText,noteHtml} from '../../report/clinicalNote'
@@ -15,6 +15,7 @@ type ServerGrant=Awaited<ReturnType<ReturnType<typeof ownerAccess>['listOwnerGra
 export function ClinicOwner(){
  const {petId}=useParams(),pet=usePet(petId)
  const [session,setSession]=useState<Session|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[reader,setReader]=useState(''),[days,setDays]=useState(30),[docs,setDocs]=useState(false),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[rows,setRows]=useState<ServerGrant[]>([]),[local,setLocal]=useState<OwnerGrant[]>([]),[code,setCode]=useState(''),[notes,setNotes]=useState<ClinicalConsultation[]|null>(null)
+ const [recipient,setRecipient]=useState<VetIdentity|null>(null)
  async function refresh(uid:string){
   const access=ownerAccess()
   const [server,stored]=await Promise.all([access.listOwnerGrants(),savedGrants(uid)])
@@ -35,8 +36,8 @@ export function ClinicOwner(){
  if(!pet)return <Navigate to="/" replace/>
  const subject=pet
  async function create(){
-  if(!session||!consent||!reader.trim())return
-  await run(async()=>{try{setCode(await createGrant(subject.id,reader.trim(),docs,days));setReader('');setConsent(false)}finally{await refresh(session.uid)}})
+  if(!session||!consent||!recipient)return
+  await run(async()=>{try{setCode(await createGrant(subject.id,recipient.uid,docs,days,recipient.alias));setRecipient(null);setReader('');setConsent(false)}finally{await refresh(session.uid)}})
  }
  async function exportNote(n:ClinicalConsultation,format:'pdf'|'html'|'text'){
   await run(async()=>{
@@ -53,10 +54,12 @@ export function ClinicOwner(){
  <button className="btn" disabled={busy||!email.trim()||password.length<12} onClick={()=>void run(async()=>{await ownerAccess().registerOwner(email,password);setPassword('');setMessage(tl('Confirma tu correo y después inicia sesión.'))})}>{tl('Crear cuenta')}</button>
  <button className="btn" disabled={busy||!email.trim()} onClick={()=>void run(async()=>{await ownerAccess().resetPassword(email);setMessage(tl('Consulta tu correo para recuperar la contraseña.'))})}>{tl('Recuperar contraseña')}</button></section>:<>
  <section className="health-card"><small>{session.email}</small><button className="btn" disabled={busy} onClick={()=>void run(async()=>{await ownerAccess().logout();setSession(null);setRows([]);setLocal([]);setNotes(null);setCode('');setConsent(false)})}>{tl('Cerrar sesión')}</button></section>
- <section className="health-card"><h2>{tl('Autorizar veterinario')}</h2><label className="field"><span className="lbl">{tl('Identificador del veterinario')}</span><input className="input" autoComplete="off" maxLength={128} value={reader} onChange={e=>{setReader(e.target.value);setConsent(false)}}/></label><p className="hint">{tl('Pide el identificador a tu veterinario en consulta. Solo las cuentas acreditadas podrán leer los datos.')}</p><label className="field"><span className="lbl">{tl('Duración del acceso')}</span><select className="input" value={days} onChange={e=>{setDays(Number(e.target.value));setConsent(false)}}>{[7,30,90].map(n=><option key={n} value={n}>{tl('{0} días',n)}</option>)}</select></label>
+ <section className="health-card"><h2>{tl('Autorizar veterinario')}</h2><label className="field"><span className="lbl">{'Alias del profesional'}</span><input className="input" autoComplete="off" disabled={busy} maxLength={128} value={reader} onChange={e=>{setReader(e.target.value);setRecipient(null);setConsent(false)}}/></label><button className="btn" disabled={busy||!reader.trim()} onClick={()=>void run(async()=>setRecipient(await ownerAccess().findProfessional(reader)))}>Buscar profesional</button>
+ {recipient&&<p>{recipient.name} · {recipient.clinic} · {recipient.alias}</p>}
+ <p className="hint">Confirma el alias con tu clínica y envíale el código de acceso por el canal habitual.</p><label className="field"><span className="lbl">{tl('Duración del acceso')}</span><select className="input" value={days} onChange={e=>{setDays(Number(e.target.value));setConsent(false)}}>{[7,30,90].map(n=><option key={n} value={n}>{tl('{0} días',n)}</option>)}</select></label>
  <label className="health-check"><input type="checkbox" checked={docs} onChange={e=>{setDocs(e.target.checked);setConsent(false)}}/>{tl('Incluir fotos y documentos originales')}</label>
  <p className="hint">{tl('Se compartirán los datos sanitarios y las notas del diario. Las actualizaciones requieren conexión. Los archivos que ya se hayan descargado no pueden recuperarse.')}</p>
- <label className="health-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{tl('Autorizo expresamente este acceso')}</label><button className="btn primary" disabled={busy||!reader.trim()||!consent} onClick={()=>void create()}>{tl('Conceder acceso')}</button></section>
+ <label className="health-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{tl('Autorizo expresamente este acceso')}</label><button className="btn primary" disabled={busy||!recipient||!consent} onClick={()=>void create()}>{tl('Conceder acceso')}</button></section>
  <section className="health-card"><h2>{tl('Permisos de la cuenta')}</h2><button className="btn" disabled={busy} onClick={()=>void run(()=>refresh(session.uid))}>{tl('Actualizar')}</button>{rows.filter(r=>!local.some(g=>g.id===r.id&&g.petId!==subject.id)).map(r=>{
   const g=local.find(g=>g.id===r.id),active=r.active&&r.expiresAt.toMillis()>Date.now()
   return <article className="clinical-line" key={r.id}><b>{r.reader}</b><small>{active?tl('Caduca el {0}',formatDateTime(r.expiresAt.toDate().toISOString())):tl('Acceso finalizado')}</small>{!g&&<p className="hint">{tl('Permiso recuperado de la cuenta; no se dispone de su clave en este dispositivo.')}</p>}
@@ -66,7 +69,7 @@ export function ClinicOwner(){
  })}</section></>}
  {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status">{message}</p>}
  </div></main>
- {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Comparte este código solo con el veterinario autorizado. No permite acceder sin su cuenta acreditada.')}</p><textarea className="input" readOnly value={code} rows={3}/><button className="btn primary block" onClick={()=>void shareText(tl('Accesos veterinarios'),code)}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(code)}>{tl('Copiar texto')}</button></Sheet>}
+ {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.')}</p><textarea className="input" readOnly value={code} rows={3}/><button className="btn primary block" onClick={()=>void shareText(tl('Accesos veterinarios'),code)}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(code)}>{tl('Copiar texto')}</button></Sheet>}
  {notes&&<Sheet title={tl('Consultas')} onClose={()=>setNotes(null)}>{notes.length===0&&<p>{tl('Sin datos')}</p>}{notes.map(n=><section className="health-card" key={n.id}><b>{n.name} · {n.clinic}</b><small>{formatDateTime(n.at)}</small><p className="health-note">{[n.reason,n.findings,n.assessment,n.plan,n.followup].filter(Boolean).join('\n\n')}</p><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'pdf')}>{tl('Compartir informe en PDF')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'html')}>{tl('Compartir archivo HTML')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'text')}>{tl('Compartir resumen de texto')}</button></section>)}</Sheet>}
  </div>
 }

@@ -1,5 +1,10 @@
 // Traducción generada desde las claves tl() (i18ntool/build.py). La clave es el texto en español.
 const d: Record<string, string> = {
+ "Cuenta profesional": "Compte professionnel",
+ "Registrado con una cuenta profesional de Mimuko.": "Enregistré avec un compte professionnel Mimuko.",
+ "Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.": "Envoyez ce code au professionnel autorisé. Il devra se connecter avec son propre compte.",
+ "Acceso profesional": "Accès professionnel",
+
  "No se pudieron cargar las consultas compartidas.": "Impossible de charger les consultations partagées.",
  "Buscar mascota": "Rechercher un animal",
  "Buscar en todo el historial": "Rechercher dans tout l’historique",

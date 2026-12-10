@@ -77,10 +77,34 @@ service cloud.firestore {
     function clinicalOwner(id) {
       return clinicalAccount() && clinicalGrant(id).owner == request.auth.uid;
     }
+    match /professionalAliases/{alias} {
+      allow get: if clinicalAccount();
+      allow create: if clinicalAccount() && validProfile(request.resource.data, request.auth.uid, alias)
+        && getAfter(/databases/$(database)/documents/professionalProfiles/$(request.auth.uid)).data == request.resource.data;
+    }
+    function validProfile(p, uid, alias) {
+      return p.keys().hasOnly(['uid','alias','name','clinic']) && p.uid == uid && p.alias == alias
+        && alias.size() >= 3 && alias.size() <= 64 && p.name is string && p.name.size() > 0 && p.name.size() <= 120
+        && p.clinic is string && p.clinic.size() > 0 && p.clinic.size() <= 120;
+    }
+    match /professionalProfiles/{uid} {
+      allow get: if clinicalAccount() && request.auth.uid == uid;
+      allow create: if clinicalAccount() && request.auth.uid == uid
+        && validProfile(request.resource.data, uid, request.resource.data.alias)
+        && getAfter(/databases/$(database)/documents/professionalAliases/$(request.resource.data.alias)).data == request.resource.data;
+    }
+    function recipient(g) {
+      return ('alias' in g) ? clinicalAccount() && request.auth.uid == g.reader
+        && get(/databases/$(database)/documents/professionalAliases/$(g.alias)).data.uid == g.reader : verifiedVet(g.reader);
+    }
+    function recipientProfile(g) {
+      return ('alias' in g) ? get(/databases/$(database)/documents/professionalAliases/$(g.alias)).data
+        : get(/databases/$(database)/documents/verifiedVeterinarians/$(g.reader)).data;
+    }
     function clinicalReader(id) {
       let g = clinicalGrant(id);
       return signedIn() && g.active == true && g.expiresAt > request.time
-        && verifiedVet(g.reader);
+        && recipient(g);
     }
     function validCipher(data) {
       return data.iv is string && data.iv.size() >= 16 && data.iv.size() <= 24
@@ -93,20 +117,22 @@ service cloud.firestore {
     }
     match /clinicalGrants/{gid} {
       allow create: if clinicalAccount()
-        && request.resource.data.keys().hasOnly(['owner','reader','active','expiresAt','version','count','updatedAt'])
+        && request.resource.data.keys().hasOnly(['owner','reader','active','expiresAt','version','count','updatedAt','alias'])
         && request.resource.data.keys().hasAll(['owner','reader','active','expiresAt','version','count','updatedAt'])
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.reader is string && request.resource.data.reader.size() > 0 && request.resource.data.reader.size() <= 128
         && request.resource.data.reader != request.auth.uid
-        && exists(/databases/$(database)/documents/verifiedVeterinarians/$(request.resource.data.reader))
-        && get(/databases/$(database)/documents/verifiedVeterinarians/$(request.resource.data.reader)).data.active == true
+        && (('alias' in request.resource.data) ?
+          get(/databases/$(database)/documents/professionalAliases/$(request.resource.data.alias)).data.uid == request.resource.data.reader :
+          exists(/databases/$(database)/documents/verifiedVeterinarians/$(request.resource.data.reader))
+        && get(/databases/$(database)/documents/verifiedVeterinarians/$(request.resource.data.reader)).data.active == true)
         && request.resource.data.active == true
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(90, 'd')
         && request.resource.data.version == '' && request.resource.data.count == 0
         && request.resource.data.updatedAt == request.time;
       allow get: if clinicalAccount() && (resource.data.owner == request.auth.uid ||
-        (resource.data.active == true && resource.data.expiresAt > request.time && verifiedVet(resource.data.reader)));
+        (resource.data.active == true && resource.data.expiresAt > request.time && recipient(resource.data)));
       allow list: if clinicalAccount() && resource.data.owner == request.auth.uid;
       allow update: if clinicalAccount() && resource.data.owner == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','version','count','updatedAt'])
@@ -136,8 +162,8 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['author','name','clinic','at','iv','ct'])
           && request.resource.data.keys().hasAll(['author','name','clinic','at','iv','ct'])
           && request.resource.data.author == request.auth.uid && request.resource.data.at == request.time
-          && request.resource.data.name == get(/databases/$(database)/documents/verifiedVeterinarians/$(request.auth.uid)).data.name
-          && request.resource.data.clinic == get(/databases/$(database)/documents/verifiedVeterinarians/$(request.auth.uid)).data.clinic
+          && request.resource.data.name == recipientProfile(clinicalGrant(gid)).name
+          && request.resource.data.clinic == recipientProfile(clinicalGrant(gid)).clinic
           && validCipher(request.resource.data) && request.resource.data.ct.size() < 100000;
         allow update: if clinicalReader(gid) && resource.data.author == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['iv','ct'])

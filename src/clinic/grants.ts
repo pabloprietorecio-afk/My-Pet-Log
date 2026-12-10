@@ -38,11 +38,11 @@ async function update(g:OwnerGrant,force=false){
  await store({...g,digest})
  return true
 }
-export function createGrant(petId:string,reader:string,documents:boolean,days:number){
+export function createGrant(petId:string,reader:string,documents:boolean,days:number,alias?:string){
  return serial(async()=>{
   const access=ownerAccess()
   if(!await repo.getPet(petId))throw Error('Patient not found')
-  const g=await access.create(petId,reader,documents,days)
+  const g=await access.create(petId,reader,documents,days,alias)
   // Guardar primero: si se corta la red, aún podremos actualizar o revocar.
   try{await store(g)}catch(e){await access.revoke(g).catch(()=>{});throw e}
   if(!await update(g,true))throw Error('Grant inactive')
