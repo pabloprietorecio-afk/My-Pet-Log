@@ -1060,6 +1060,8 @@ const d: Record<string, string> = {
  "Importar": "Importar",
  "Acceso clínico no disponible o revocado.": "Acesso clínico indisponível ou revogado.",
  "Código clínico no válido.": "Código clínico inválido.",
- "La historia clínica es demasiado grande. Prueba sin los archivos adjuntos.": "O histórico clínico é demasiado grande. Tente sem anexos."
+ "La historia clínica es demasiado grande. Prueba sin los archivos adjuntos.": "O histórico clínico é demasiado grande. Tente sem anexos.",
+ "Nuevo paciente": "Novo paciente",
+ "El propietario no necesita instalar Mimuko para recibir un informe de consulta.": "O tutor não precisa instalar o Mimuko para receber um relatório de consulta."
 }
 export default d

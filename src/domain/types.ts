@@ -182,4 +182,4 @@ export interface Settings {
   schemaVersion: number
 }
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3

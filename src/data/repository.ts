@@ -1,4 +1,5 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie'
+import type { ProfessionalCase } from './professional'
 import { newId } from '../domain/ids'
 import { displayLabel, LEGACY_EMOJI, missingBuiltinTypes, seedEventTypes } from '../domain/eventTypes'
 import { scheduleChanged } from '../domain/schedule'
@@ -26,6 +27,7 @@ export class PetLogDB extends Dexie {
   doseLogs!: Table<DoseLog, string>
   expenses!: Table<Expense, string>
   healthItems!: Table<HealthItem, string>
+  professionalCases!: Table<ProfessionalCase, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'petlog', options?: DexieOptions) {
@@ -41,6 +43,15 @@ export class PetLogDB extends Dexie {
     // v2: gastos y facturas
     this.version(2).stores({ expenses: 'id, petId, [petId+date], updatedAt' })
     this.version(3).stores({ healthItems: 'id, petId, [petId+date], updatedAt' })
+    this.version(4).stores({ professionalCases:'id, updatedAt' }).upgrade(async tx=>{
+      const legacy=await tx.table('meta').get('professional:cases')
+      if(Array.isArray(legacy?.value)){
+        const now=new Date().toISOString()
+        for(const c of legacy.value)if(c?.id&&c?.snapshot&&Array.isArray(c?.notes))
+          await tx.table('professionalCases').put({...c,createdAt:now,updatedAt:now})
+        await tx.table('meta').delete('professional:cases')
+      }
+    })
   }
 }
 
@@ -53,6 +64,8 @@ export interface BackupData {
   /** Desde la v2; las copias antiguas no lo traen. */
   expenses?: Expense[]
   healthItems?: HealthItem[]
+  /** Solo archivo local; nunca forma parte de sincronización de cuidadores. */
+  professionalCases?: ProfessionalCase[]
 }
 
 export interface MergeResult {
@@ -215,7 +228,7 @@ export class LocalRepository {
       const mark = { deletedAt: now, updatedAt: now }
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems, this.db.professionalCases],
         async () => {
           await this.db.pets.update(id, mark)
           await this.db.expenses.where('petId').equals(id).modify(mark)
@@ -529,7 +542,7 @@ export class LocalRepository {
   // ── Copia de seguridad ───────────────────────────────────────────────────
 
   async exportAll(): Promise<BackupData> {
-    const [pets, eventTypes, events, treatments, doseLogs, expenses, healthItems] = await Promise.all([
+    const [pets, eventTypes, events, treatments, doseLogs, expenses, healthItems, professionalCases] = await Promise.all([
       this.db.pets.toArray(),
       this.db.eventTypes.toArray(),
       this.db.events.toArray(),
@@ -537,13 +550,15 @@ export class LocalRepository {
       this.db.doseLogs.toArray(),
       this.db.expenses.toArray(),
       this.db.healthItems.toArray(),
+      this.db.professionalCases.toArray(),
     ])
-    return { pets, eventTypes, events, treatments, doseLogs, expenses, healthItems }
+    return { pets, eventTypes, events, treatments, doseLogs, expenses, healthItems, professionalCases }
   }
 
   async countPetsRaw(): Promise<number> {
     return this.db.pets.count()
   }
+  async countLocalProfilesRaw(): Promise<number>{return (await this.db.pets.count())+(await this.db.professionalCases.count())}
 
   /** Combina datos externos: por cada id gana el registro con `updatedAt` más reciente. */
   async importMerge(data: BackupData): Promise<MergeResult> {
@@ -557,10 +572,11 @@ export class LocalRepository {
         [this.db.doseLogs, data.doseLogs],
         [this.db.expenses, data.expenses ?? []],
         [this.db.healthItems, data.healthItems ?? []],
+        [this.db.professionalCases, data.professionalCases ?? []],
       ] as const
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems, this.db.professionalCases],
         async () => {
           for (const [table, rows] of tables) {
             const t = table as Table<Entity, string>
@@ -588,11 +604,12 @@ export class LocalRepository {
     await this.mutate(async () => {
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems, this.db.professionalCases],
         async () => {
           await Promise.all([
             this.db.expenses.clear(),
             this.db.healthItems.clear(),
+            this.db.professionalCases.clear(),
             this.db.pets.clear(),
             this.db.eventTypes.clear(),
             this.db.events.clear(),
