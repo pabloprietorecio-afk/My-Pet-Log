@@ -11,7 +11,7 @@ export async function professionalCases():Promise<ProfessionalCase[]>{
 }
 export async function importClinicalCase(snapshot:ClinicalSnapshot):Promise<string>{
  return repo.db.transaction('rw',repo.db.professionalCases,async()=>{
-  const rows=await repo.db.professionalCases.toArray(),old=rows.find(c=>c.snapshot.pet.id===snapshot.pet.id)
+  const rows=await repo.db.professionalCases.toArray(),old=rows.find(c=>!c.deletedAt&&c.snapshot.pet.id===snapshot.pet.id)
   const now=new Date().toISOString()
   if(old&&!old.deletedAt){if(old.snapshot.exportedAt<=snapshot.exportedAt)await repo.db.professionalCases.put({...old,snapshot,updatedAt:now});return old.id}
   const id=newId();await repo.db.professionalCases.add({id,snapshot,notes:[],createdAt:now,updatedAt:now});return id

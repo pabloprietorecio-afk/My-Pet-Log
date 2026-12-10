@@ -31,3 +31,23 @@ it('conserva las consultas locales y actualiza la compartida sin duplicarla',asy
  await archiveSharedCase(snapshot,[{...shared,reason:'Revisión'}],grant)
  expect((await repo.db.professionalCases.get(id))?.notes.map(n=>n.reason)).toEqual(['Local','Revisión'])
 })
+
+it('recupera varias fichas cifradas con sus consultas sin duplicarlas al importar de nuevo',async()=>{
+ const {exportCases,importCases}=await import('../src/data/professionalExport')
+ const rows=[]
+ for(const name of ['Nube','Trueno']){
+  const id=await createProfessionalPatient({name,species:'dog',sex:'unknown',conditions:[],allergies:[]})
+  await appendProfessionalNote(id,{author:'Eva',clinic:'Centro',reason:'Control',assessment:'',findings:'',plan:''})
+  rows.push((await repo.db.professionalCases.get(id))!)
+  await removeProfessionalCase(id)
+ }
+ const file=await exportCases(rows,'contraseña-de-prueba')
+ await expect(importCases(file,'incorrecta')).rejects.toThrow()
+ await importCases(file,'contraseña-de-prueba')
+ await importCases(file,'contraseña-de-prueba')
+ for(const row of rows){
+  const found=(await professionalCases()).filter(c=>c.snapshot.pet.id===row.snapshot.pet.id)
+  expect(found).toHaveLength(1)
+  expect(found[0].notes).toEqual(row.notes)
+ }
+})

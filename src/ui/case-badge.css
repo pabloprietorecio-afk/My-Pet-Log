@@ -10,3 +10,7 @@
 .shared-patient-actions{display:grid;gap:.45rem;border:1px solid var(--line);border-radius:1rem;padding:.45rem}
 .shared-patient-actions .professional-patient{margin:0}
 .shared-patient-actions>.btn{justify-self:end}
+.patient-tools{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.patient-tools .patient-trash{background:#a52431;color:white;min-width:44px;min-height:44px}
+.professional-patient{user-select:none;touch-action:pan-y}
+.professional-patient[aria-pressed=true]{outline:3px solid var(--case-ink);outline-offset:-3px;background:var(--case-tint)}

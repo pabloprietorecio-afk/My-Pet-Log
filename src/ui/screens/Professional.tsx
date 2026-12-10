@@ -1,3 +1,5 @@
+import {PatientButton} from '../PatientButton'
+import {exportCases,importCases,isCaseBundle} from '../../data/professionalExport'
 import {ReminderChoice} from '../WhatsAppClinic'
 import {queueReminder,retryReminders} from '../../clinic/whatsapp'
 import {OwnerContact} from '../OwnerContact'
@@ -63,11 +65,36 @@ export function Professional(){
    return profile||hits.length?[{item,match:hits[0],historyQuery:profile?'':query}]:[]
   })
  },[cases,query])
+ const [marked,setMarked]=useState<string[]>([]),[selecting,setSelecting]=useState(false),[exporting,setExporting]=useState(false)
+ function toggle(id:string){setSelecting(true);setMarked(ids=>ids.includes(id)?ids.filter(k=>k!==id):[...ids,id])}
+ function leaveSelection(){setMarked([]);setSelecting(false)}
+ async function erase(rows:ProfessionalCase[]){
+  if(!rows.length||busy)return
+  const names=rows.map(r=>r.snapshot.pet.name).join(', ')
+  if(!await confirmDialog('¿Eliminar del archivo profesional '+names+' y sus consultas locales? La historia del dueño y su permiso se conservan.'))return
+  setBusy(true);setError('')
+  try{
+   const reminders=rows.flatMap(row=>row.notes.filter(n=>n.reminderPhone))
+   if(reminders.length){const uid=await vetAccess().uid();for(const n of reminders)await queueReminder(uid,{id:n.id})}
+   await repo.db.transaction('rw',repo.db.professionalCases,async()=>{for(const r of rows)await removeProfessionalCase(r.id)})
+   repo.touch();setSelected('');leaveSelection()
+  }catch{setError('No se pudieron eliminar las fichas. Comprueba tu sesión profesional.')}
+  finally{setBusy(false)}
+ }
+ async function shareSelected(){
+  setBusy(true);setError('')
+  try{const rows=cases.filter(x=>marked.includes(x.id))
+   const text=await exportCases(rows,password)
+   await shareFile(new Blob([text],{type:'application/json'}),'Mimuko-fichas-'+toLocalDate(new Date())+'.json','Exportar fichas')
+   setExporting(false);setPassword('');leaveSelection()
+  }catch(e){setError(e instanceof Error?e.message:'No se pudo exportar.')}
+  finally{setBusy(false)}
+ }
  async function pick(){try{const text=await pickTextFile();if(text){setFile(text);setPassword('');setError('')}}catch{setError(tl('El archivo clínico no es válido.'))}}
  async function load(){
   if(!file||busy)return
   setBusy(true);setError('')
-  try{const snap=parseClinicalSnapshot(await decryptPortable(file,password,CLINICAL_FORMAT));const id=await importClinicalCase(snap);setSelected(id);setFile(null);setPassword('')}
+  try{const id=isCaseBundle(file)?await importCases(file,password):await importClinicalCase(parseClinicalSnapshot(await decryptPortable(file,password,CLINICAL_FORMAT)));setSelected(id);setFile(null);setPassword('')}
   catch(e){setError(e instanceof Error?e.message:tl('El archivo clínico no es válido.'))}
   finally{setBusy(false)}
  }
@@ -90,31 +117,28 @@ export function Professional(){
  {c&&<ImportReport target={c.id} name={c.snapshot.pet.name} professional/>}
  {!c?<><label className="field"><span className="lbl">{tl('Buscar pacientes o consultas')}</span><DictateField value={query} onChange={setQuery} placeholder={tl('Nombre, medicamento o palabra')}/></label>
  <div className="case-tabs" role="group" aria-label="Tipo de ficha">{(['local','shared'] as const).map(key=><button key={key} aria-pressed={section===key} className={'btn case-'+key} onClick={()=>{setSection(key);setQuery('')}}><CaseBadge shared={key==='shared'} plural/></button>)}</div>
- {(section==='shared'||query.trim())&&patients.filter(({item})=>isShared(item)).map(({item,match,historyQuery})=><div key={item.id} className="shared-patient-actions"><button className="health-card professional-patient case-card case-shared" onClick={()=>{
+ <div className="patient-tools"><button className="btn" onClick={()=>selecting?leaveSelection():setSelecting(true)}>{selecting?<Actions.IconClose/>:<Actions.IconCheck/>}{selecting?'Cancelar selección':'Seleccionar fichas'}</button>
+ {selecting&&<><b aria-live="polite">{marked.length} seleccionadas</b><button className="btn" disabled={!marked.length||busy} onClick={()=>{setExporting(true);setPassword('');setError('')}}><IconShare/> Exportar</button><button className="btn danger" disabled={!marked.length||busy} onClick={()=>void erase(cases.filter(x=>marked.includes(x.id)))}><Actions.IconTrash/> Eliminar</button></>}</div>
+ {(section==='shared'||query.trim())&&patients.filter(({item})=>isShared(item)).map(({item,match,historyQuery})=><div key={item.id} className="shared-patient-actions"><PatientButton className="health-card professional-patient case-card case-shared" selecting={selecting} selected={marked.includes(item.id)} onSelect={()=>toggle(item.id)} onOpen={()=>{
  const grant=item.shared!,key=localStorage.getItem('clinic-link:'+reader+':'+grant.grantId)
  navigate('/profesional/directo',{state:key?{invitation:'MC1.'+grant.grantId+'.'+key}:null})
- }}><Avatar pet={item.snapshot.pet}/><span><b>{item.snapshot.pet.name}</b><small><CaseBadge shared/></small>{match&&<small>{match.title}</small>}</span><IconNext/></button><button className="btn" onClick={()=>{setInitialSearch(historyQuery);setSelected(item.id)}}><Actions.IconDevice/> Abrir copia local</button></div>)}
+ }}><Avatar pet={item.snapshot.pet}/><span><b>{item.snapshot.pet.name}</b><small><CaseBadge shared/></small>{match&&<small>{match.title}</small>}</span>{marked.includes(item.id)?<Actions.IconCheck/>:<IconNext/>}</PatientButton>{!selecting&&<div className="patient-tools"><button className="btn" onClick={()=>{setInitialSearch(historyQuery);setSelected(item.id)}}><Actions.IconDevice/> Abrir copia local</button><button className="btn patient-trash" aria-label={'Eliminar copia local de '+item.snapshot.pet.name} onClick={()=>void erase([item])}><Actions.IconTrash/></button></div>}</div>)}
  {section==='shared'&&!query.trim()&&!patients.some(({item})=>isShared(item))&&<p>No hay fichas compartidas abiertas previamente con esta cuenta.</p>}
  {query.trim()&&!patients.length&&<p role="status">{tl('Sin resultados')}</p>}
- {(section==='local'||query.trim())&&patients.filter(({item})=>!isShared(item)).map(({item:x,match,historyQuery})=><button className="health-card professional-patient case-card case-local" key={x.id} onClick={()=>{setInitialSearch(historyQuery);setSelected(x.id)}}><Avatar pet={x.snapshot.pet}/><span><b>{x.snapshot.pet.name}</b><small><CaseBadge/></small><small>{match?formatDateTime(match.at)+' · '+match.title:formatDateTime(x.snapshot.exportedAt)}</small></span><IconNext/></button>)}<button className="btn primary block" onClick={()=>setNewPatient(true)}><IconPlus/>{tl('Nuevo paciente')}</button><button className="btn block" onClick={()=>void pick()}><Actions.IconDownload/> {tl('Importar copia clínica')}</button><Link className="btn block" to="/profesional/directo"><Actions.IconStethoscope/> {tl('Acceso profesional')}</Link><p className="hint">{tl('Pide al propietario una copia clínica cifrada desde el modo consulta. Los informes PDF y HTML no requieren instalar Mimuko.')}</p></>:<>
+ {(section==='local'||query.trim())&&patients.filter(({item})=>!isShared(item)).map(({item:x,match,historyQuery})=><PatientButton className="health-card professional-patient case-card case-local" key={x.id} selecting={selecting} selected={marked.includes(x.id)} onSelect={()=>toggle(x.id)} onOpen={()=>{setInitialSearch(historyQuery);setSelected(x.id)}}><Avatar pet={x.snapshot.pet}/><span><b>{x.snapshot.pet.name}</b><small><CaseBadge/></small><small>{match?formatDateTime(match.at)+' · '+match.title:formatDateTime(x.snapshot.exportedAt)}</small></span>{marked.includes(x.id)?<Actions.IconCheck/>:<IconNext/>}</PatientButton>)}<button className="btn primary block" onClick={()=>setNewPatient(true)}><IconPlus/>{tl('Nuevo paciente')}</button><button className="btn block" onClick={()=>void pick()}><Actions.IconDownload/> {tl('Importar copia clínica')}</button><Link className="btn block" to="/profesional/directo"><Actions.IconStethoscope/> {tl('Acceso profesional')}</Link><p className="hint">{tl('Pide al propietario una copia clínica cifrada desde el modo consulta. Los informes PDF y HTML no requieren instalar Mimuko.')}</p></>:<>
  <button className="btn block" onClick={()=>setNewPatient(true)}><Actions.IconEdit/> {tl('Editar ficha')}</button><section className="health-card"><h2>{tl('Alergias')}</h2><p>{c.snapshot.pet.allergies.join(' · ')||tl('Sin datos')}</p><h2>{tl('Patologías')}</h2><p>{c.snapshot.pet.conditions.join(' · ')||tl('Sin datos')}</p></section>
  <section className="health-card"><h2>{tl('Consultas')}</h2><button className="btn primary block" onClick={()=>setEdit(true)}><IconPlus/>{tl('Nueva consulta')}</button>{c.notes.slice().reverse().map(n=><button className="list-item" key={n.id} onClick={()=>{setNote(n);setError('')}}><IconDoc/><span className="txt"><b>{n.reason||tl('Informe de consulta')}</b><small>{formatDateTime(n.at)} · {n.author}</small></span><IconNext/></button>)}</section>
  <HistoryView key={c.id} initialQuery={initialSearch} patient={c.snapshot.pet.name} entries={entries} now={now} onConsultation={id=>setNote(c.notes.find(n=>n.id===id)??null)}/>
  <button className="btn block" onClick={()=>void pick()}><Actions.IconDownload/> {tl('Importar copia clínica')}</button>
- <button className="btn danger block" onClick={async()=>{if(await confirmDialog(tl('¿Eliminar este paciente y sus consultas locales?'))){const reminders=c.notes.filter(n=>n.reminderPhone)
- if(reminders.length){
-  try{const uid=await vetAccess().uid()
-   for(const n of reminders)await queueReminder(uid,{id:n.id})
-  }catch{setError('Identifícate como profesional para cancelar los avisos antes de eliminar la ficha.');return}
- }
- await removeProfessionalCase(c.id);setSelected('')}}}><Actions.IconTrash/> {tl('Eliminar registro')}</button>
+ <button className="btn danger block" disabled={busy} onClick={()=>void erase([c])}><Actions.IconTrash/> {tl('Eliminar registro')}</button>
  </>}
  {error&&!file&&!note&&<p role="alert" className="error">{error}</p>}
  </div></main>
+ {exporting&&<Sheet title="Exportar fichas seleccionadas" onClose={()=>{if(!busy){setExporting(false);setPassword('');setError('')}}}><label className="field">Contraseña para importar estas fichas<input className="input" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><p>Mínimo 12 caracteres.</p>{error&&<p role="alert">{error}</p>}<button className="btn primary" disabled={busy||password.length<12} onClick={()=>void shareSelected()}><IconShare/> Exportar {marked.length} fichas</button></Sheet>}
  {file&&<Sheet title={tl('Importar copia clínica')} onClose={()=>{if(!busy){setFile(null);setPassword('');setError('')}}}><label className="field"><span className="lbl">{tl('Contraseña')}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p role="alert" className="error">{error}</p>}<button disabled={busy} className="btn primary block" onClick={()=>void load()}><Actions.IconDownload/> {tl('Importar')}</button></Sheet>}
  {newPatient&&<NewPatient patient={c} onClose={()=>setNewPatient(false)} onSave={id=>{setSelected(id);setNewPatient(false)}}/>}
  {edit&&c&&<ConsultEditor author={author} remember={setAuthor} caseId={c.id} initial={note} onClose={()=>{setEdit(false);setNote(null)}}/>}
- {note&&!edit&&c&&<Sheet title={tl('Informe de consulta')} onClose={()=>{if(!busy)setNote(null)}}><button className="btn" onClick={()=>setEdit(true)}><Actions.IconEdit/> {tl('Editar')}</button><p className="hint">{formatDateTime(note.at)} · {note.author}</p><p className="health-note">{[note.reason,note.findings,note.assessment,note.plan,note.followup].filter(Boolean).join('\n\n')}</p><button className="btn primary block" disabled={busy} onClick={()=>void exportNote('pdf')}><IconShare/><Actions.IconShare/> {tl('Compartir informe en PDF')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('html')}><Actions.IconShare/> {tl('Compartir archivo HTML')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('text')}><Actions.IconShare/> {tl('Compartir resumen de texto')}</button><p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p>{error&&<p role="alert" className="error">{error}</p>}</Sheet>}
+ {note&&!edit&&c&&<Sheet title={tl('Informe de consulta')} onClose={()=>{if(!busy)setNote(null)}}><button className="btn" onClick={()=>setEdit(true)}><Actions.IconEdit/> {tl('Editar')}</button><p className="hint">{formatDateTime(note.at)} · {note.author}</p><p className="health-note">{[note.reason,note.findings,note.assessment,note.plan,note.followup].filter(Boolean).join('\n\n')}</p><button className="btn primary block" disabled={busy} onClick={()=>void exportNote('pdf')}><IconShare/> {tl('Compartir informe en PDF')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('html')}><Actions.IconShare/> {tl('Compartir archivo HTML')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('text')}><Actions.IconShare/> {tl('Compartir resumen de texto')}</button><p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p>{error&&<p role="alert" className="error">{error}</p>}</Sheet>}
  </div>
 }
 function ConsultEditor({caseId,initial,onClose,author,remember}:{author:AuthorDetails;remember:(value:AuthorDetails)=>void;caseId:string;initial:ProfessionalNote|null;onClose:()=>void}){
