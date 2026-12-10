@@ -10,7 +10,10 @@ device.setDefaultTimeout(45000)
 async function launch(apk) {
   adb('install', '-r', apk)
   adb('shell', 'am', 'start', '-W', '-n', pkg + '/.MainActivity')
-  const view = await device.webView({ pkg })
+  // El emulador puede anunciar durante unos segundos la WebView del proceso anterior.
+  const pid = adb('shell', 'pidof', '-s', pkg).trim()
+  assert.match(pid, /^\d+$/)
+  const view = await device.webView({ socketName: 'webview_devtools_remote_' + pid })
   const page = await view.page()
   page.setDefaultTimeout(45000)
   await page.waitForFunction(() => window.__petlog?.repo)
