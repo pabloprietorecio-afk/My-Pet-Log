@@ -7,10 +7,12 @@ import type { Pet } from '../../domain/types'
 import { formatDateTime } from '../../domain/time'
 import { useReportModel } from '../reportData'
 import { Avatar, Seg } from '../components'
-import { IconBack, IconShare } from '../icons'
-import { pdfBlob, reportFileName } from '../../report/export'
+import { IconBack, IconShare, IconCode, IconChat, IconMail } from '../icons'
+import { htmlBlob, pdfBlob, reportFileName } from '../../report/export'
 import { reportArt } from '../art/reportArt'
-import { shareFile } from '../../platform/files'
+import { shareFile, shareText, openExternal, whatsappUrl, mailtoUrl, copyText } from '../../platform/files'
+import { reportToText } from '../../report/text'
+import { Sheet } from '../components'
 import { tl } from '../../i18n'
 
 /** Vista temporal de consulta en el teléfono del dueño; no autentica a un profesional. */
@@ -28,15 +30,35 @@ function ClinicalView({pet}:{pet:Pet}){
   const model=useReportModel(pet,period,now)
   const records=useHealthItems(pet.id)
   const [busy,setBusy]=useState(false)
+  const [options,setOptions]=useState(false)
+  const [fallback,setFallback]=useState(false)
   const [error,setError]=useState('')
   const [expanded,setExpanded]=useState(false)
   const recent=model?.timeline.slice().reverse()??[]
-  async function exportPdf(){
-    if(!model)return
-    setBusy(true)
-    try{await shareFile(await pdfBlob(model,reportArt),reportFileName(model,'pdf'),tl('Informe'))}
+  const title=tl('Informe de {0} · {1}',pet.name,period.label)
+  async function exportFile(format:'pdf'|'html'){
+    if(!model || busy)return
+    setBusy(true);setError('')
+    try{
+      const blob=format==='pdf'?await pdfBlob(model,reportArt):htmlBlob(model,reportArt)
+      const result=await shareFile(blob,reportFileName(model,format),title)
+      if(result!=='cancelled')setOptions(false)
+    }
     catch{setError(tl('No se pudo completar: {0}',tl('error desconocido')))}
     finally{setBusy(false)}
+  }
+  async function sendSummary(via:'whatsapp'|'email'|'system'){
+    if(!model)return
+    const text=reportToText(model)
+    if(via==='system'){
+      const r=await shareText(title,text)
+      if(r==='copied')setFallback(true)
+      else if(r==='shared')setOptions(false)
+      return
+    }
+    const url=via==='whatsapp'?whatsappUrl(text):mailtoUrl(title,text)
+    if(await openExternal(url))setOptions(false)
+    else setFallback(true)
   }
   return <div className="app clinical-app">
     <header className="topbar"><Link to={`/pet/${pet.id}/hoy`} className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><h1>{tl('Modo consulta veterinaria')}</h1></header>
@@ -52,7 +74,17 @@ function ClinicalView({pet}:{pet:Pet}){
         <p className="hint">{model?.disclaimer}</p>
       </div>
       {error&&<p className="error">{error}</p>}
-      <button className="btn primary block" disabled={!model||busy} onClick={()=>void exportPdf()}><IconShare/>{tl('Compartir informe en PDF')}</button>
+      <button className="btn primary block" disabled={!model||busy} onClick={()=>{setOptions(true);setFallback(false);setError('')}}><IconShare/>{tl('Compartir informe')}</button>
     </main>
+    {options&&model&&<Sheet title={tl('Compartir informe')} onClose={()=>{if(!busy)setOptions(false)}}>
+      <p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p>
+      <button className="btn primary block" disabled={busy} onClick={()=>void exportFile('pdf')}><IconShare/>{tl('Compartir informe en PDF')}</button>
+      <button className="btn block" disabled={busy} onClick={()=>void exportFile('html')}><IconCode/>{tl('Compartir archivo HTML')}</button>
+      <div className="two"><button className="btn" disabled={busy} onClick={()=>void sendSummary('whatsapp')}><IconChat/>{tl('WhatsApp')}</button><button className="btn" disabled={busy} onClick={()=>void sendSummary('email')}><IconMail/>{tl('Correo')}</button></div>
+      <button className="btn block" disabled={busy} onClick={()=>void sendSummary('system')}>{tl('Compartir resumen de texto')}</button>
+      <p className="hint">{tl('WhatsApp y Correo envían un resumen en texto; el PDF va con «Compartir».')}</p>
+      {fallback&&<><textarea className="input" rows={6} readOnly aria-label={tl('Resumen del informe')} value={reportToText(model)}/><button className="btn block" onClick={()=>void copyText(reportToText(model)).then(ok=>{if(ok)setFallback(false)})}>{tl('Copiar texto')}</button></>}
+      {error&&<p role="alert" className="error">{error}</p>}
+    </Sheet>}
   </div>
 }

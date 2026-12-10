@@ -15,6 +15,11 @@ export function reportToText(m: ReportModel): string {
   }
   lines.push('', tl('Resumen del periodo:'))
   for (const s of m.summary) lines.push(`- ${s.label}: ${s.value}`)
+  if (m.clinicalRecords?.length) {
+    lines.push('', tl('Archivo sanitario') + ':')
+    for (const r of m.clinicalRecords.slice(0,10)) lines.push(`- ${r.when} · ${r.label}: ${r.title}`)
+    if (m.clinicalRecords.length>10) lines.push(tl('Consulta el informe completo para ver todos los registros.'))
+  }
   lines.push('', tl('Generado con Mimuko a partir de datos del propietario; no incluye diagnóstico ni recomendaciones.'))
   return lines.join('\n')
 }

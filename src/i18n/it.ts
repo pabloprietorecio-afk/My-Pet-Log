@@ -985,6 +985,11 @@ const d: Record<string, string> = {
  "Hora": "Ora",
  "Hacer foto": "Scatta foto",
  "Dosis declarada: {0}": "Dose dichiarata: {0}",
- "Toma fuera de horario": "Somministrazione fuori orario"
+ "Toma fuera de horario": "Somministrazione fuori orario",
+ "Compartir informe": "Condividi referto",
+ "El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.": "Il destinatario può aprire il referto senza installare Mimuko né creare un account.",
+ "Compartir archivo HTML": "Condividi file HTML",
+ "Compartir resumen de texto": "Condividi riepilogo testuale",
+ "Consulta el informe completo para ver todos los registros.": "Consulta il referto completo per tutte le registrazioni."
 }
 export default d

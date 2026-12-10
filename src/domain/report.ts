@@ -169,6 +169,8 @@ export interface ReportModel {
   frequency: { key: EventKey; label: string; emoji: string; count: number }[]
   appetite: { date: LocalDate; avg: number | null }[]
   customValues: { label: string; unit: string; points: { t: number; v: number; date: LocalDate }[] }[]
+  /** Registros sanitarios realizados y seleccionados por periodo, sin gastos ni seguros. */
+  clinicalRecords?: {when:string;label:string;title:string;note?:string;document:boolean}[]
   ownerNotes: { when: string; label: string; text: string }[]
   photos: { when: string; label: string; dataUrl: string }[]
   cover: ReportCover
@@ -486,7 +488,12 @@ export function buildReport(input: ReportInput): ReportModel {
     meds: currentTreatments.map((t) => ({ name: t.name, dose: t.dose, schedule: t.schedule, adherence: pctByName.get(t.name) })),
   }
 
+  const clinicalRecords = (input.healthItems ?? [])
+    .filter(h => h.petId === pet.id && clinicalItem(h) && !!h.completedAt && h.completedAt >= fromIso && h.completedAt <= toIso)
+    .sort((a,b) => b.completedAt!.localeCompare(a.completedAt!))
+    .map(h => ({when:formatDateTime(h.completedAt!),label:healthLabel(h.kind),title:h.title,note:h.note,document:!!h.attachment}))
   return {
+    clinicalRecords,
     generatedAt: formatDateTime(now.toISOString()),
     period: {
       label: period.label,

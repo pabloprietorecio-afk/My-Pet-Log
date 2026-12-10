@@ -142,7 +142,7 @@ export function Report() {
           ? msg.text
           : memoryMode
             ? tl('Si este visor bloquea descargas o ventanas, te ofreceré copiar el texto. En la app instalada funciona todo.')
-            : tl('WhatsApp y Correo envían un resumen en texto; el PDF va con «Compartir».')}
+            : tl('WhatsApp y Correo envían un resumen en texto; el PDF va con «Compartir».') + ' ' + tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}
       </p>
 
       {fallback && (
