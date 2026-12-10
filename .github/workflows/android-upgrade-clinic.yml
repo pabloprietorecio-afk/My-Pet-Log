@@ -31,6 +31,13 @@ jobs:
       - name: Compilar los dos APK de validación con la misma firma temporal
         run: |
           set -euo pipefail
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mimuko-central.gradle <<'GRADLE'
+          allprojects {
+            buildscript.repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          GRADLE
           for directory in anterior .; do
             (
               cd "$directory"
@@ -41,7 +48,7 @@ jobs:
               npx cap sync android
               cd android
               if [ "$directory" = anterior ]; then version=37; output=previous; else version=100; output=candidate; fi
-              GITHUB_RUN_NUMBER=$version bash gradlew :app:assembleDebug
+              GITHUB_RUN_NUMBER=$version bash gradlew :app:assembleDebug || GITHUB_RUN_NUMBER=$version bash gradlew :app:assembleDebug
               cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/$output.apk"
             )
             if [ "$directory" = anterior ]; then mv anterior "$RUNNER_TEMP/mimuko-anterior-src"; fi
