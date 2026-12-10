@@ -1057,6 +1057,9 @@ const d: Record<string, string> = {
  "Plan y seguimiento": "Plan and follow-up",
  "Próxima cita": "Next appointment",
  "Identidad del autor no verificada por Mimuko. Documento redactado por su autor, no generado como recomendación médica por la app.": "Author identity not verified by Mimuko. Written by its author, not generated as medical advice by the app.",
- "Importar": "Import"
+ "Importar": "Import",
+ "Acceso clínico no disponible o revocado.": "Clinical access unavailable or revoked.",
+ "Código clínico no válido.": "Invalid clinical code.",
+ "La historia clínica es demasiado grande. Prueba sin los archivos adjuntos.": "The clinical history is too large. Try without attachments."
 }
 export default d
