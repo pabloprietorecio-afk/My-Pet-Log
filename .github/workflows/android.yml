@@ -2,7 +2,7 @@ name: APK Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'develop/mimuko-2']
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - uses: actions/setup-java@v5
@@ -39,6 +39,28 @@ jobs:
       - name: Pruebas
         run: npm test
 
+      - name: Flujos principales en pantalla móvil
+        if: github.ref != 'refs/heads/main'
+        run: |
+          if command -v google-chrome >/dev/null; then
+            export CHROME_BIN=$(command -v google-chrome)
+          else
+            npx playwright-core install --with-deps chromium
+          fi
+          npm run dev -- --host 127.0.0.1 --port 5199 > /tmp/mimuko-vite.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5199/ >/dev/null && break; sleep 1; done
+          node tests/e2e-mimuko2.mjs
+
+      - name: Capturas de validación
+        if: always() && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mimuko-validacion-visual
+          path: tests/.out/mimuko2/
+          if-no-files-found: ignore
+
       - name: Compilar la web y copiarla al proyecto Android
         run: |
           npm run build
@@ -50,13 +72,13 @@ jobs:
           echo "${{ secrets.PETLOG_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/petlog-release.keystore"
           echo "PETLOG_KEYSTORE_PATH=$RUNNER_TEMP/petlog-release.keystore" >> "$GITHUB_ENV"
 
-      - name: Compilar APK
+      - name: Compilar APK y AAB
         working-directory: android
         env:
           PETLOG_KEYSTORE_PASSWORD: ${{ secrets.PETLOG_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+          ./gradlew testReleaseUnitTest assembleRelease bundleRelease --no-daemon --stacktrace
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk "../out/Mimuko-0.3.${GITHUB_RUN_NUMBER}.apk"
           # Paquete para Google Play (sin clave propia sale sin firmar: se firma con jarsigner antes de subirlo).
@@ -65,17 +87,27 @@ jobs:
       - name: Comprobar firma
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs out/*.apk | head -5
+          "$APKSIGNER" verify --print-certs out/*.apk
+          if [ "$HAS_KEY" = "true" ]; then
+            jarsigner -verify out/*.aab | tee /tmp/mimuko-aab-signature.txt
+            grep -q 'jar verified' /tmp/mimuko-aab-signature.txt
+          fi
+          if [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+            if [ "$HAS_KEY" != 'true' ]; then
+              for f in out/*.apk out/*.aab; do mv "$f" "${f%.*}-firma-de-prueba.${f##*.}"; done
+            fi
+            printf 'Commit: %s\nFirma propia configurada: %s\n' "$GITHUB_SHA" "$HAS_KEY" > out/BUILD.txt
+            (cd out && sha256sum *.apk *.aab > SHA256SUMS.txt)
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Mimuko-apk
-          path: |
-            out/*.apk
-            out/*.aab
+          name: ${{ github.ref == 'refs/heads/main' && 'Mimuko-apk' || 'Mimuko-2-candidata' }}
+          path: out/
+          if-no-files-found: error
 
       - name: Publicar en Releases
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
