@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { repo } from '../data/instance'
 import { DOSE_UNITS } from '../domain/eventTypes'
 import type { ScheduleMode, Treatment } from '../domain/types'
-import { addDays, formatNumber, isValidTime, toLocalDate } from '../domain/time'
+import { formatNumber, isValidTime, toLocalDate } from '../domain/time'
 import { Field, Seg, Sheet, confirmDialog, useToast } from './components'
 import { IconTrash } from './icons'
 import { DictateField } from './DictateField'
@@ -51,7 +51,7 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
     try {
       if (treatment) {
         const r = await repo.updateTreatment(treatment.id, data)
-        if (r.revised) toast.show(<span className="msg">{tl('Se guarda como pauta nueva desde hoy; el historial anterior se conserva.')}</span>, 6000)
+        if (r.revised) toast.show(<span className="msg">{tl('La nueva pauta empieza ahora; el historial anterior se conserva.')}</span>, 6000)
       } else await repo.createTreatment({ petId, ...data })
       onClose()
     } catch {
@@ -194,11 +194,11 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
         <button
           className="btn block"
           onClick={async () => {
-            await repo.updateTreatment(treatment!.id, { endDate: toLocalDate(addDays(new Date(), -1)) })
+            await repo.deleteTreatment(treatment!.id)
             onClose()
           }}
         >
-          {tl('Finalizar tratamiento (hasta ayer)')}
+          {tl('Finalizar tratamiento ahora')}
         </button>
       )}
     </Sheet>

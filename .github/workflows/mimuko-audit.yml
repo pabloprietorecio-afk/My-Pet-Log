@@ -1,0 +1,30 @@
+name: Auditoría de dependencias Mimuko
+on:
+  push:
+    branches: ['develop/mimuko-2', main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Auditoría reproducible
+        run: |
+          npm ci --ignore-scripts
+          mkdir -p audit
+          npm audit --json > audit/all.json || true
+          npm audit --omit=dev --json > audit/runtime.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mimuko-audit
+          path: audit/
+      - name: Bloqueo de producción por vulnerabilidades altas o críticas
+        run: npm audit --audit-level=high

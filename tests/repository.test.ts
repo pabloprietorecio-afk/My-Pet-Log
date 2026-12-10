@@ -21,7 +21,7 @@ describe('repositorio', () => {
       'medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other',
     ])
     // Los botones de otras especies existen pero ocultos (se activan en «Personalizar»).
-    expect(types.filter((t) => t.hidden).map((t) => t.key).sort()).toEqual(['activity', 'shed', 'temperature'])
+    expect(types.filter((t) => t.hidden&&!t.preset).map((t) => t.key).sort()).toEqual(['activity', 'shed', 'temperature'])
     const events = await repo.listEvents(pet.id)
     expect(events).toHaveLength(1)
     expect(events[0].value).toBe(4.2)
@@ -80,11 +80,11 @@ describe('repositorio', () => {
     expect(res.revised).toBe(true)
     const all = await repo.listTreatments(pet.id)
     expect(all).toHaveLength(2)
-    expect(all.find((t) => t.id === tr.id)?.endDate).toBeTruthy()
-    // un cambio de dosis o notas NO revisa
+    expect(all.find((t) => t.id === tr.id)?.effectiveUntil).toBeTruthy()
+    // La dosis crea una revisión; las notas pueden editarse sin alterar la pauta.
     const res2 = await repo.updateTreatment(res.treatment.id, { dose: 7.5 })
-    expect(res2.revised).toBe(false)
-    expect(await repo.listTreatments(pet.id)).toHaveLength(2)
+    expect(res2.revised).toBe(true)
+    expect(await repo.listTreatments(pet.id)).toHaveLength(3)
   })
 
   it('eliminar una mascota borra en cascada (lógico)', async () => {

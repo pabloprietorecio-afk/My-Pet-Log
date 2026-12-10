@@ -1,0 +1,72 @@
+import {useEffect,useState} from 'react'
+import {Link,Navigate,useParams} from 'react-router-dom'
+import {usePet} from '../../data/hooks'
+import {formatDateTime} from '../../domain/time'
+import {CLINIC_ENABLED,ownerAccess,grantCode,type OwnerGrant,type ClinicalConsultation} from '../../clinic/access'
+import {createGrant,refreshGrant,revokeGrant,savedGrants,syncClinicalGrants} from '../../clinic/grants'
+import {shareFile,shareText,copyText} from '../../platform/files'
+import {notePdf,noteText,noteHtml} from '../../report/clinicalNote'
+import {safeFileName} from '../../report/export'
+import {confirmDialog,Sheet} from '../components'
+import {IconBack,IconShare} from '../icons'
+import {tl} from '../../i18n'
+type Session={uid:string;email:string}
+type ServerGrant=Awaited<ReturnType<ReturnType<typeof ownerAccess>['listOwnerGrants']>>[number]
+export function ClinicOwner(){
+ const {petId}=useParams(),pet=usePet(petId)
+ const [session,setSession]=useState<Session|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[reader,setReader]=useState(''),[days,setDays]=useState(30),[docs,setDocs]=useState(false),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[rows,setRows]=useState<ServerGrant[]>([]),[local,setLocal]=useState<OwnerGrant[]>([]),[code,setCode]=useState(''),[notes,setNotes]=useState<ClinicalConsultation[]|null>(null)
+ async function refresh(uid:string){
+  const access=ownerAccess()
+  const [server,stored]=await Promise.all([access.listOwnerGrants(),savedGrants(uid)])
+  setRows(server);setLocal(stored)
+ }
+ useEffect(()=>{
+  if(!CLINIC_ENABLED)return
+  let alive=true
+  void ownerAccess().ownerSession().then(async s=>{if(alive&&s){setSession(s);await refresh(s.uid)}}).catch(()=>{if(alive)setError(tl('Acceso clínico no disponible o revocado.'))})
+  return ()=>{alive=false}
+ },[])
+ async function run(work:()=>Promise<void>){
+  if(busy)return
+  setBusy(true);setError('');setMessage('')
+  try{await work()}catch{setError(tl('Acceso clínico no disponible o revocado.'))}finally{setBusy(false)}
+ }
+ if(pet===undefined)return null
+ if(!pet)return <Navigate to="/" replace/>
+ const subject=pet
+ async function create(){
+  if(!session||!consent||!reader.trim())return
+  await run(async()=>{try{setCode(await createGrant(subject.id,reader.trim(),docs,days));setReader('');setConsent(false)}finally{await refresh(session.uid)}})
+ }
+ async function exportNote(n:ClinicalConsultation,format:'pdf'|'html'|'text'){
+  await run(async()=>{
+   const p={id:n.id,at:n.at,author:n.name,clinic:n.clinic,reason:n.reason,findings:n.findings,assessment:n.assessment,plan:n.plan,followup:n.followup}
+   const identity={uid:n.author}
+   if(format==='text')await shareText(tl('Informe de consulta'),noteText(subject.name,p,identity))
+   else await shareFile(format==='pdf'?notePdf(subject.name,p,identity):noteHtml(subject.name,p,identity),'Mimuko-'+safeFileName(subject.name)+'-consulta.'+format,tl('Informe de consulta'))
+  })
+ }
+ return <div className="app clinical-app"><header className="topbar"><Link to={`/consulta/${subject.id}`} className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><h1>{tl('Accesos veterinarios')}</h1></header><main className="screen"><div className="health-scroll">
+ <section className="health-card clinical-hero"><h2>{subject.name}</h2><p>{tl('Acceso temporal a la historia clínica, sin compartir gastos ni seguros.')}</p></section>
+ {!CLINIC_ENABLED?<section className="health-card"><p>{tl('El acceso en directo aún no está habilitado. Puedes compartir el PDF o una copia clínica cifrada.')}</p></section>:!session?<section className="health-card"><h2>{tl('Cuenta del propietario')}</h2><p className="hint">{tl('La cuenta solo es necesaria para el acceso clínico remoto. Confirma tu correo para poder gestionar y recuperar los permisos.')}</p><label className="field"><span className="lbl">{tl('Correo')}</span><input type="email" autoComplete="email" className="input" value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Contraseña')}</span><input type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+ <button className="btn primary" disabled={busy||!email.trim()||!password} onClick={()=>void run(async()=>{const s=await ownerAccess().ownerLogin(email,password);setSession(s);setPassword('');await refresh(s.uid);void syncClinicalGrants()})}>{tl('Iniciar sesión')}</button>
+ <button className="btn" disabled={busy||!email.trim()||password.length<12} onClick={()=>void run(async()=>{await ownerAccess().registerOwner(email,password);setPassword('');setMessage(tl('Confirma tu correo y después inicia sesión.'))})}>{tl('Crear cuenta')}</button>
+ <button className="btn" disabled={busy||!email.trim()} onClick={()=>void run(async()=>{await ownerAccess().resetPassword(email);setMessage(tl('Consulta tu correo para recuperar la contraseña.'))})}>{tl('Recuperar contraseña')}</button></section>:<>
+ <section className="health-card"><small>{session.email}</small><button className="btn" disabled={busy} onClick={()=>void run(async()=>{await ownerAccess().logout();setSession(null);setRows([]);setLocal([]);setNotes(null);setCode('');setConsent(false)})}>{tl('Cerrar sesión')}</button></section>
+ <section className="health-card"><h2>{tl('Autorizar veterinario')}</h2><label className="field"><span className="lbl">{tl('Identificador del veterinario')}</span><input className="input" autoComplete="off" maxLength={128} value={reader} onChange={e=>{setReader(e.target.value);setConsent(false)}}/></label><p className="hint">{tl('Pide el identificador a tu veterinario en consulta. Solo las cuentas acreditadas podrán leer los datos.')}</p><label className="field"><span className="lbl">{tl('Duración del acceso')}</span><select className="input" value={days} onChange={e=>{setDays(Number(e.target.value));setConsent(false)}}>{[7,30,90].map(n=><option key={n} value={n}>{tl('{0} días',n)}</option>)}</select></label>
+ <label className="health-check"><input type="checkbox" checked={docs} onChange={e=>{setDocs(e.target.checked);setConsent(false)}}/>{tl('Incluir fotos y documentos originales')}</label>
+ <p className="hint">{tl('Se compartirán los datos sanitarios y las notas del diario. Las actualizaciones requieren conexión. Los archivos que ya se hayan descargado no pueden recuperarse.')}</p>
+ <label className="health-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{tl('Autorizo expresamente este acceso')}</label><button className="btn primary" disabled={busy||!reader.trim()||!consent} onClick={()=>void create()}>{tl('Conceder acceso')}</button></section>
+ <section className="health-card"><h2>{tl('Permisos de la cuenta')}</h2><button className="btn" disabled={busy} onClick={()=>void run(()=>refresh(session.uid))}>{tl('Actualizar')}</button>{rows.filter(r=>!local.some(g=>g.id===r.id&&g.petId!==subject.id)).map(r=>{
+  const g=local.find(g=>g.id===r.id),active=r.active&&r.expiresAt.toMillis()>Date.now()
+  return <article className="clinical-line" key={r.id}><b>{r.reader}</b><small>{active?tl('Caduca el {0}',formatDateTime(r.expiresAt.toDate().toISOString())):tl('Acceso finalizado')}</small>{!g&&<p className="hint">{tl('Permiso recuperado de la cuenta; no se dispone de su clave en este dispositivo.')}</p>}
+  {g&&active&&<div className="two"><button className="btn" disabled={busy||!r.version} onClick={()=>setCode(grantCode(g))}>{tl('Invitar')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{await refreshGrant(g);await refresh(session.uid)})}>{tl('Actualizar')}</button></div>}
+  {g&&<button className="btn block" disabled={busy} onClick={()=>void run(async()=>setNotes(await ownerAccess().consultations(g)))}>{tl('Consultas')}</button>}
+  {active&&<button className="btn danger block" disabled={busy} onClick={async()=>{if(await confirmDialog(tl('¿Revocar el acceso del veterinario?')))await run(async()=>{await revokeGrant(r.id);await refresh(session.uid)})}}>{tl('Revocar acceso')}</button>}</article>
+ })}</section></>}
+ {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status">{message}</p>}
+ </div></main>
+ {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Comparte este código solo con el veterinario autorizado. No permite acceder sin su cuenta acreditada.')}</p><textarea className="input" readOnly value={code} rows={3}/><button className="btn primary block" onClick={()=>void shareText(tl('Accesos veterinarios'),code)}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(code)}>{tl('Copiar texto')}</button></Sheet>}
+ {notes&&<Sheet title={tl('Consultas')} onClose={()=>setNotes(null)}>{notes.length===0&&<p>{tl('Sin datos')}</p>}{notes.map(n=><section className="health-card" key={n.id}><b>{n.name} · {n.clinic}</b><small>{formatDateTime(n.at)}</small><p className="health-note">{[n.reason,n.findings,n.assessment,n.plan,n.followup].filter(Boolean).join('\n\n')}</p><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'pdf')}>{tl('Compartir informe en PDF')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'html')}>{tl('Compartir archivo HTML')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'text')}>{tl('Compartir resumen de texto')}</button></section>)}</Sheet>}
+ </div>
+}

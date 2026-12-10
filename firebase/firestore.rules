@@ -60,5 +60,88 @@ service cloud.firestore {
         allow delete: if false;
       }
     }
+    // Canal clínico independiente: ninguna pertenencia a households concede acceso aquí.
+    function verifiedVet(uid) {
+      return signedIn() && request.auth.uid == uid
+        && request.auth.token.veterinarian == true
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/verifiedVeterinarians/$(uid))
+        && get(/databases/$(database)/documents/verifiedVeterinarians/$(uid)).data.active == true;
+    }
+    function clinicalGrant(id) {
+      return get(/databases/$(database)/documents/clinicalGrants/$(id)).data;
+    }
+    function clinicalAccount() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+    function clinicalOwner(id) {
+      return clinicalAccount() && clinicalGrant(id).owner == request.auth.uid;
+    }
+    function clinicalReader(id) {
+      let g = clinicalGrant(id);
+      return signedIn() && g.active == true && g.expiresAt > request.time
+        && verifiedVet(g.reader);
+    }
+    function validCipher(data) {
+      return data.iv is string && data.iv.size() >= 16 && data.iv.size() <= 24
+        && data.ct is string && data.ct.size() > 0 && data.ct.size() < 900000;
+    }
+    match /verifiedVeterinarians/{uid} {
+      // Alta, verificación colegial y revocación únicamente desde un servicio administrativo de confianza.
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    match /clinicalGrants/{gid} {
+      allow create: if clinicalAccount()
+        && request.resource.data.keys().hasOnly(['owner','reader','active','expiresAt','version','count','updatedAt'])
+        && request.resource.data.keys().hasAll(['owner','reader','active','expiresAt','version','count','updatedAt'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.reader is string && request.resource.data.reader.size() > 0 && request.resource.data.reader.size() <= 128
+        && request.resource.data.reader != request.auth.uid
+        && exists(/databases/$(database)/documents/verifiedVeterinarians/$(request.resource.data.reader))
+        && get(/databases/$(database)/documents/verifiedVeterinarians/$(request.resource.data.reader)).data.active == true
+        && request.resource.data.active == true
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(90, 'd')
+        && request.resource.data.version == '' && request.resource.data.count == 0
+        && request.resource.data.updatedAt == request.time;
+      allow get: if clinicalAccount() && (resource.data.owner == request.auth.uid ||
+        (resource.data.active == true && resource.data.expiresAt > request.time && verifiedVet(resource.data.reader)));
+      allow list: if clinicalAccount() && resource.data.owner == request.auth.uid;
+      allow update: if clinicalAccount() && resource.data.owner == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','version','count','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.active is bool
+        && resource.data.active == true
+        && (request.resource.data.active == false ||
+          (resource.data.expiresAt > request.time && request.resource.data.version is string &&
+           request.resource.data.version.size() == 22 && request.resource.data.count is int &&
+           request.resource.data.count > 0 && request.resource.data.count <= 250));
+      allow delete: if false;
+      match /snapshots/{version}/chunks/{index} {
+        allow get, list: if clinicalOwner(gid) ||
+          (clinicalReader(gid) && clinicalGrant(gid).version == version);
+        allow create: if clinicalOwner(gid) && clinicalGrant(gid).active == true
+          && clinicalGrant(gid).expiresAt > request.time && version.size() == 22
+          && request.resource.data.keys().hasOnly(['index','iv','ct'])
+          && request.resource.data.keys().hasAll(['index','iv','ct'])
+          && request.resource.data.index is int && request.resource.data.index >= 0
+          && request.resource.data.index < 250 && validCipher(request.resource.data);
+        allow update: if false;
+        allow delete: if clinicalOwner(gid) && clinicalGrant(gid).version != version;
+      }
+      match /consultations/{nid} {
+        allow get, list: if clinicalOwner(gid) || clinicalReader(gid);
+        allow create: if clinicalReader(gid) && clinicalGrant(gid).version.size() == 22
+          && request.resource.data.keys().hasOnly(['author','name','clinic','at','iv','ct'])
+          && request.resource.data.keys().hasAll(['author','name','clinic','at','iv','ct'])
+          && request.resource.data.author == request.auth.uid && request.resource.data.at == request.time
+          && request.resource.data.name == get(/databases/$(database)/documents/verifiedVeterinarians/$(request.auth.uid)).data.name
+          && request.resource.data.clinic == get(/databases/$(database)/documents/verifiedVeterinarians/$(request.auth.uid)).data.clinic
+          && validCipher(request.resource.data) && request.resource.data.ct.size() < 100000;
+        allow update, delete: if false;
+      }
+    }
+
   }
 }

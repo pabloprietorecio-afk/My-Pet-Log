@@ -1,6 +1,7 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie'
+import type { ProfessionalCase } from './professional'
 import { newId } from '../domain/ids'
-import { displayLabel, LEGACY_EMOJI, missingBuiltinTypes, seedEventTypes } from '../domain/eventTypes'
+import { displayLabel, LEGACY_EMOJI, missingBuiltinTypes, seedEventTypes, missingCarePresets } from '../domain/eventTypes'
 import { scheduleChanged } from '../domain/schedule'
 import {
   SCHEMA_VERSION,
@@ -8,13 +9,14 @@ import {
   type Entity,
   type EventType,
   type Expense,
+  type HealthItem,
   type ISODateTime,
   type LogEvent,
   type Pet,
   type Settings,
   type Treatment,
 } from '../domain/types'
-import { addDays, toLocalDate } from '../domain/time'
+import { toLocalDate } from '../domain/time'
 import { lang, tl } from '../i18n'
 
 export class PetLogDB extends Dexie {
@@ -24,6 +26,8 @@ export class PetLogDB extends Dexie {
   treatments!: Table<Treatment, string>
   doseLogs!: Table<DoseLog, string>
   expenses!: Table<Expense, string>
+  healthItems!: Table<HealthItem, string>
+  professionalCases!: Table<ProfessionalCase, string>
   meta!: Table<{ key: string; value: unknown }, string>
 
   constructor(name = 'petlog', options?: DexieOptions) {
@@ -38,6 +42,16 @@ export class PetLogDB extends Dexie {
     })
     // v2: gastos y facturas
     this.version(2).stores({ expenses: 'id, petId, [petId+date], updatedAt' })
+    this.version(3).stores({ healthItems: 'id, petId, [petId+date], updatedAt' })
+    this.version(4).stores({ professionalCases:'id, updatedAt' }).upgrade(async tx=>{
+      const legacy=await tx.table('meta').get('professional:cases')
+      if(Array.isArray(legacy?.value)){
+        const now=new Date().toISOString()
+        for(const c of legacy.value)if(c?.id&&c?.snapshot&&Array.isArray(c?.notes))
+          await tx.table('professionalCases').put({...c,createdAt:now,updatedAt:now})
+        await tx.table('meta').delete('professional:cases')
+      }
+    })
   }
 }
 
@@ -49,6 +63,9 @@ export interface BackupData {
   doseLogs: DoseLog[]
   /** Desde la v2; las copias antiguas no lo traen. */
   expenses?: Expense[]
+  healthItems?: HealthItem[]
+  /** Solo archivo local; nunca forma parte de sincronización de cuidadores. */
+  professionalCases?: ProfessionalCase[]
 }
 
 export interface MergeResult {
@@ -167,7 +184,8 @@ export class LocalRepository {
   async createPet(input: NewEntity<Pet>, initialWeight?: number): Promise<Pet> {
     return this.mutate(async () => {
       const pet = this.stamp<Pet>(input)
-      const types = seedEventTypes(pet.id, pet.createdAt, pet.species)
+      const standard = seedEventTypes(pet.id, pet.createdAt, pet.species)
+      const types = [...standard,...missingCarePresets(pet.id,standard,pet.createdAt,pet.species)]
       await this.db.transaction('rw', this.db.pets, this.db.eventTypes, this.db.events, async () => {
         await this.db.pets.add(pet)
         await this.db.eventTypes.bulkAdd(types)
@@ -186,6 +204,17 @@ export class LocalRepository {
       })
       return pet
     })
+  }
+
+  async migrateCarePresets():Promise<void>{
+    await this.mutate(()=>this.db.transaction('rw',this.db.pets,this.db.eventTypes,async()=>{
+      for(const p of await this.db.pets.toArray()){
+        if(!live(p))continue
+        const existing=await this.db.eventTypes.where('petId').equals(p.id).toArray()
+        const add=missingCarePresets(p.id,existing,new Date().toISOString(),p.species)
+        if(add.length)await this.db.eventTypes.bulkAdd(add)
+      }
+    }))
   }
 
   async updatePet(id: string, patch: Partial<NewEntity<Pet>>): Promise<Pet> {
@@ -211,10 +240,11 @@ export class LocalRepository {
       const mark = { deletedAt: now, updatedAt: now }
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems, this.db.professionalCases],
         async () => {
           await this.db.pets.update(id, mark)
           await this.db.expenses.where('petId').equals(id).modify(mark)
+          await this.db.healthItems.where('petId').equals(id).modify(mark)
           await this.db.eventTypes.where('petId').equals(id).modify(mark)
           await this.db.events.where('petId').equals(id).modify(mark)
           await this.db.treatments.where('petId').equals(id).modify(mark)
@@ -340,49 +370,60 @@ export class LocalRepository {
     })
   }
 
-  /**
-   * Edita un tratamiento. Si cambia el calendario (horas, frecuencia, modo) y ya
-   * hay tomas registradas, la pauta anterior se cierra ayer y se crea una nueva
-   * desde hoy: así el historial de cumplimiento pasado no se falsea.
-   */
+  /** Conserva cada revisión y aplica la nueva pauta desde un instante exacto. */
   async updateTreatment(
     id: string,
     patch: Partial<NewEntity<Treatment>>,
+    effectiveAt = new Date(),
   ): Promise<{ treatment: Treatment; revised: boolean }> {
-    return this.mutate(async () => {
-      const cur = await this.db.treatments.get(id)
-      if (!cur) throw new Error(tl('Tratamiento no encontrado'))
-      const clean = { ...patch, ...(patch.times ? { times: [...patch.times].sort() } : {}) }
-      const today = toLocalDate(new Date())
-      const calendarChanged = scheduleChanged(cur, { ...clean, startDate: undefined })
-      const hasLogs = (await this.db.doseLogs.where('treatmentId').equals(id).filter(live).count()) > 0
-      if (calendarChanged && hasLogs && cur.startDate < today) {
-        const yesterday = toLocalDate(addDays(new Date(), -1))
-        const now = new Date().toISOString()
-        const next = this.stamp<Treatment>({
-          ...(cur as NewEntity<Treatment>),
-          ...clean,
-          startDate: today,
-          endDate: clean.endDate ?? cur.endDate,
+    return this.mutate(() => this.db.transaction('rw',this.db.treatments,this.db.doseLogs,async()=>{
+      const cur=await this.db.treatments.get(id)
+      if(!cur||!live(cur)||cur.effectiveUntil)throw new Error('Archived treatment')
+      const now=effectiveAt.toISOString()
+      const clean={...patch,...(patch.times?{times:[...new Set(patch.times)].sort()}: {})}
+      const logs=await this.db.doseLogs.where('treatmentId').equals(id).filter(live).toArray()
+      if(scheduleChanged(cur,clean)&&(cur.startDate<=toLocalDate(effectiveAt)||logs.length>0)){
+        const retained=[...new Set(logs.flatMap(l=>l.scheduledAt&&l.scheduledAt>=now?[l.scheduledAt]:[]))]
+        const next=this.stamp<Treatment>({
+          ...cur,...clean,petId:cur.petId,
+          revisionOf:cur.revisionOf??cur.id,effectiveFrom:now,effectiveUntil:undefined,
+          retainedSlots:undefined,excludedSlots:[...new Set([...(cur.excludedSlots??[]),...retained])],
         })
-        await this.db.transaction('rw', this.db.treatments, async () => {
-          await this.db.treatments.update(id, { endDate: yesterday, updatedAt: now })
-          await this.db.treatments.add(next)
-        })
-        return { treatment: next, revised: true }
+        await this.db.treatments.update(id,{effectiveUntil:now,retainedSlots:retained,updatedAt:now})
+        await this.db.treatments.add(next)
+        return {treatment:next,revised:true}
       }
-      const next: Treatment = { ...cur, ...clean, updatedAt: new Date().toISOString() }
-      for (const k of Object.keys(next) as (keyof Treatment)[]) if (next[k] === undefined) delete next[k]
+      const next:Treatment={...cur,...clean,petId:cur.petId,updatedAt:now}
       await this.db.treatments.put(next)
-      return { treatment: next, revised: false }
-    })
+      return {treatment:next,revised:false}
+    }))
   }
 
   async deleteTreatment(id: string): Promise<void> {
-    await this.mutate(async () => {
-      const now = new Date().toISOString()
-      await this.db.treatments.update(id, { deletedAt: now, updatedAt: now })
-    })
+    await this.mutate(()=>this.db.transaction('rw',this.db.treatments,this.db.doseLogs,async()=>{
+      const t=await this.db.treatments.get(id)
+      if(!t||!live(t)||t.effectiveUntil)return
+      const now=new Date().toISOString()
+      const logs=await this.db.doseLogs.where('treatmentId').equals(id).filter(live).toArray()
+      if(t.startDate>toLocalDate(new Date())&&!logs.length){
+        await this.db.treatments.update(id,{deletedAt:now,updatedAt:now});return
+      }
+      const retainedSlots=[...new Set(logs.flatMap(l=>l.scheduledAt&&l.scheduledAt>=now?[l.scheduledAt]:[]))]
+      await this.db.treatments.update(id,{effectiveUntil:now,retainedSlots,updatedAt:now})
+    }))
+  }
+
+  /** No borra ningún registro: identifica cuál representa una única toma confirmada. */
+  async reconcileDoseConflict(petId:string,treatmentId:string,scheduledAt:string,selectedId:string,expectedMembers:string[]):Promise<void>{
+    const settings=await this.ensureSettings()
+    await this.mutate(()=>this.db.transaction('rw',this.db.doseLogs,async()=>{
+      const rows=await this.db.doseLogs.where('treatmentId').equals(treatmentId).filter(l=>live(l)&&l.petId===petId&&l.scheduledAt===scheduledAt).toArray()
+      const members=rows.map(l=>l.id).sort()
+      if(members.length<2||!members.includes(selectedId)||JSON.stringify(members)!==JSON.stringify([...expectedMembers].sort()))throw new Error('Conflict changed')
+      const at=new Date().toISOString()
+      const reconciliation={id:newId(),selectedId,members,at,by:settings.deviceId}
+      await this.db.doseLogs.bulkPut(rows.map(l=>({...l,reconciliation,updatedAt:at})))
+    }))
   }
 
   // ── Tomas ────────────────────────────────────────────────────────────────
@@ -394,32 +435,30 @@ export class LocalRepository {
     return rows.filter(live)
   }
 
-  /**
-   * Registra una toma. Si ya hay un registro vivo para ese hueco, lo actualiza
-   * (evita duplicados por doble toque).
-   */
-  async logDose(input: Omit<NewEntity<DoseLog>, 'at'> & { at?: ISODateTime }): Promise<DoseLog> {
-    return this.mutate(async () => {
+  /** Escritura atómica. Una toma existente nunca se cambia por un toque repetido. */
+  async logDoseResult(input: Omit<NewEntity<DoseLog>, 'at'> & { at?: ISODateTime }): Promise<{ log: DoseLog; created: boolean }> {
+    const settings = await this.ensureSettings()
+    return this.mutate(() => this.db.transaction('rw', this.db.doseLogs, this.db.treatments, async () => {
       if (input.treatmentId && input.scheduledAt) {
-        const dup = (
-          await this.db.doseLogs.where('treatmentId').equals(input.treatmentId).filter((l) => live(l) && l.scheduledAt === input.scheduledAt).toArray()
-        )[0]
-        if (dup) {
-          const next: DoseLog = {
-            ...dup,
-            status: input.status,
-            at: input.at ?? new Date().toISOString(),
-            note: input.note ?? dup.note,
-            updatedAt: new Date().toISOString(),
-          }
-          await this.db.doseLogs.put(next)
-          return next
-        }
+        const dup = await this.db.doseLogs.where('treatmentId').equals(input.treatmentId)
+          .filter(l => live(l) && l.petId === input.petId && l.scheduledAt === input.scheduledAt).first()
+        if (dup) return { log: dup, created: false }
       }
-      const log = this.stamp<DoseLog>({ ...input, at: input.at ?? new Date().toISOString() })
+      const t = input.treatmentId ? await this.db.treatments.get(input.treatmentId) : undefined
+      if (input.treatmentId && (!t || !live(t) || t.petId !== input.petId)) throw new Error(tl('Tratamiento no encontrado'))
+      const log = this.stamp<DoseLog>({
+        ...input,
+        at: input.at ?? new Date().toISOString(),
+        recordedBy: settings.deviceId,
+        prescription: t ? { name: t.name, dose: t.dose, unit: t.unit, graceMinutes: t.graceMinutes } : undefined,
+      })
       await this.db.doseLogs.add(log)
-      return log
-    })
+      return { log, created: true }
+    }))
+  }
+
+  async logDose(input: Omit<NewEntity<DoseLog>, 'at'> & { at?: ISODateTime }): Promise<DoseLog> {
+    return (await this.logDoseResult(input)).log
   }
 
   async deleteDoseLog(id: string): Promise<void> {
@@ -462,23 +501,90 @@ export class LocalRepository {
     })
   }
 
+  // ── Agenda y archivo sanitario ────────────────────────────────────────────
+  async listHealthItems(petId: string): Promise<HealthItem[]> {
+    return (await this.db.healthItems.where('petId').equals(petId).toArray()).filter(live)
+      .sort((a,b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '') || a.id.localeCompare(b.id))
+  }
+
+  private checkHealthItem(item: Pick<HealthItem, 'title' | 'date' | 'time' | 'nextDate' | 'attachment'>) {
+    const dateOk = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s
+    if (!item.title.trim() || !dateOk(item.date) ||
+      (item.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)) ||
+      (item.nextDate && (!dateOk(item.nextDate) || item.nextDate <= item.date)) ||
+      (item.attachment && item.attachment.data.length > 720000)) throw new Error(tl('No se pudo guardar.'))
+  }
+
+  async addHealthItem(input: NewEntity<HealthItem>): Promise<HealthItem> {
+    this.checkHealthItem(input)
+    const settings = await this.ensureSettings()
+    return this.mutate(() => this.db.transaction('rw', this.db.pets, this.db.healthItems, async () => {
+      const pet = await this.db.pets.get(input.petId)
+      if (!pet || !live(pet)) throw new Error(tl('Mascota no encontrada'))
+      const row = this.stamp<HealthItem>({...input, title:input.title.trim(), recordedBy: settings.deviceId})
+      await this.db.healthItems.add(row)
+      await this.ensureHealthFollowup(row)
+      return row
+    }))
+  }
+
+  async updateHealthItem(id: string, patch: Partial<NewEntity<HealthItem>>): Promise<HealthItem> {
+    return this.mutate(() => this.db.transaction('rw', this.db.healthItems, async () => {
+      const row = await this.db.healthItems.get(id)
+      if (!row || !live(row)) throw new Error(tl('No se pudo guardar.'))
+      const next = {...row, ...patch, petId:row.petId, recordedBy:row.recordedBy, updatedAt:new Date().toISOString()}
+      this.checkHealthItem(next)
+      await this.db.healthItems.put(next)
+      await this.ensureHealthFollowup(next)
+      return next
+    }))
+  }
+
+  /** Completar no equivale a prescribir. Solo crea la siguiente cita si el usuario indicó fecha. */
+  async completeHealthItem(id: string): Promise<void> {
+    await this.mutate(() => this.db.transaction('rw', this.db.healthItems, async () => {
+      const row = await this.db.healthItems.get(id)
+      if (!row || !live(row) || row.completedAt) return
+      const now = new Date().toISOString()
+      await this.db.healthItems.put({...row, completedAt:now, updatedAt:now})
+      await this.ensureHealthFollowup({...row, completedAt:now, updatedAt:now})
+    }))
+  }
+
+  private async ensureHealthFollowup(row:HealthItem) {
+    if(!row.completedAt||!row.nextDate)return
+    const id='followup-'+row.id
+    if(await this.db.healthItems.get(id))return
+    await this.db.healthItems.add({id,petId:row.petId,kind:row.kind,title:row.title,date:row.nextDate,time:row.time,source:'owner',recordedBy:row.recordedBy,createdAt:row.updatedAt,updatedAt:row.updatedAt})
+  }
+
+  async deleteHealthItem(id: string): Promise<void> {
+    await this.mutate(async () => {
+      const now = new Date().toISOString()
+      await this.db.healthItems.update(id,{deletedAt:now,updatedAt:now})
+    })
+  }
+
   // ── Copia de seguridad ───────────────────────────────────────────────────
 
   async exportAll(): Promise<BackupData> {
-    const [pets, eventTypes, events, treatments, doseLogs, expenses] = await Promise.all([
+    const [pets, eventTypes, events, treatments, doseLogs, expenses, healthItems, professionalCases] = await Promise.all([
       this.db.pets.toArray(),
       this.db.eventTypes.toArray(),
       this.db.events.toArray(),
       this.db.treatments.toArray(),
       this.db.doseLogs.toArray(),
       this.db.expenses.toArray(),
+      this.db.healthItems.toArray(),
+      this.db.professionalCases.toArray(),
     ])
-    return { pets, eventTypes, events, treatments, doseLogs, expenses }
+    return { pets, eventTypes, events, treatments, doseLogs, expenses, healthItems, professionalCases }
   }
 
   async countPetsRaw(): Promise<number> {
     return this.db.pets.count()
   }
+  async countLocalProfilesRaw(): Promise<number>{return (await this.db.pets.count())+(await this.db.professionalCases.count())}
 
   /** Combina datos externos: por cada id gana el registro con `updatedAt` más reciente. */
   async importMerge(data: BackupData): Promise<MergeResult> {
@@ -491,10 +597,12 @@ export class LocalRepository {
         [this.db.treatments, data.treatments],
         [this.db.doseLogs, data.doseLogs],
         [this.db.expenses, data.expenses ?? []],
+        [this.db.healthItems, data.healthItems ?? []],
+        [this.db.professionalCases, data.professionalCases ?? []],
       ] as const
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems, this.db.professionalCases],
         async () => {
           for (const [table, rows] of tables) {
             const t = table as Table<Entity, string>
@@ -522,10 +630,12 @@ export class LocalRepository {
     await this.mutate(async () => {
       await this.db.transaction(
         'rw',
-        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses],
+        [this.db.pets, this.db.eventTypes, this.db.events, this.db.treatments, this.db.doseLogs, this.db.expenses, this.db.healthItems, this.db.professionalCases],
         async () => {
           await Promise.all([
             this.db.expenses.clear(),
+            this.db.healthItems.clear(),
+            this.db.professionalCases.clear(),
             this.db.pets.clear(),
             this.db.eventTypes.clear(),
             this.db.events.clear(),

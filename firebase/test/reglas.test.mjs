@@ -3,7 +3,7 @@ import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
+import { query, where, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
 
 const HID = 'hogar-de-prueba-000001'
 const INV = 'invitacion-secreta-0001'
@@ -95,4 +95,40 @@ test('quien sale del grupo pierde el acceso', async () => {
   // y no puede echar a otro
   await assertFails(deleteDoc(doc(hh(b), 'members', 'ana')))
   assert.ok(true)
+})
+
+test('canal clínico: solo veterinario acreditado y autorizado; no puede editar el historial del dueño',async()=>{
+  const a=env.authenticatedContext('ana',{email_verified:true}).firestore(),uid='vet-acreditado',gid='grant-privado-1234',version='v'.repeat(22)
+  const v=env.authenticatedContext(uid,{veterinarian:true,email_verified:true}).firestore()
+  const impostor=env.authenticatedContext('impostor',{veterinarian:true,email_verified:true}).firestore()
+  const noClaim=env.authenticatedContext(uid,{email_verified:true}).firestore()
+  const g=(d)=>doc(d,'clinicalGrants',gid)
+  const chunk=(d,ver=version)=>doc(g(d),'snapshots',ver,'chunks','0')
+  const note=(d)=>doc(g(d),'consultations','n1')
+  await env.withSecurityRulesDisabled(async c=>{
+    await setDoc(doc(c.firestore(),'verifiedVeterinarians',uid),{active:true,name:'Dra. Test',clinic:'Clínica Test'})
+  })
+  await assertFails(setDoc(doc(impostor,'verifiedVeterinarians','impostor'),{active:true,name:'Falso',clinic:'Falsa'}))
+  const grant={owner:'ana',reader:uid,active:true,expiresAt:new Date(Date.now()+86400000),version:'',count:0,updatedAt:serverTimestamp()}
+  await assertFails(setDoc(g(db('ana')),grant))
+  await assertFails(setDoc(g(a),{...grant,reader:'impostor'}))
+  await assertSucceeds(setDoc(g(a),grant))
+  await assertSucceeds(getDocs(query(collection(a,'clinicalGrants'),where('owner','==','ana'))))
+  await assertFails(getDocs(collection(a,'clinicalGrants')))
+  await assertFails(getDocs(query(collection(v,'clinicalGrants'),where('owner','==','ana'))))
+  await assertSucceeds(setDoc(chunk(a),{index:0,iv:'a'.repeat(16),ct:'cifrado'}))
+  await assertFails(getDoc(chunk(v)))
+  await assertSucceeds(setDoc(g(a),{version,count:1,updatedAt:serverTimestamp()},{merge:true}))
+  await assertSucceeds(getDoc(g(v)));await assertSucceeds(getDocs(collection(g(v),'snapshots',version,'chunks')))
+  await assertFails(getDoc(g(impostor)));await assertFails(getDoc(g(noClaim)))
+  await assertFails(getDoc(chunk(v,'x'.repeat(22))))
+  await assertFails(setDoc(chunk(v),{index:0,iv:'a'.repeat(16),ct:'editado'}))
+  await assertFails(setDoc(g(v),{active:false,updatedAt:serverTimestamp()},{merge:true}))
+  const payload={author:uid,name:'Dra. Test',clinic:'Clínica Test',at:serverTimestamp(),iv:'a'.repeat(16),ct:'cifrado'}
+  await assertFails(setDoc(note(v),{...payload,name:'Otra persona'}))
+  await assertSucceeds(setDoc(note(v),payload))
+  await assertSucceeds(getDoc(note(a)));await assertFails(setDoc(note(v),payload));await assertFails(deleteDoc(note(v)))
+  await assertSucceeds(setDoc(g(a),{active:false,updatedAt:serverTimestamp()},{merge:true}))
+  await assertFails(getDoc(g(v)));await assertFails(getDoc(chunk(v)));await assertFails(getDoc(note(v)))
+  await assertFails(setDoc(g(a),{active:true,updatedAt:serverTimestamp()},{merge:true}))
 })

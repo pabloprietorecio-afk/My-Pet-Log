@@ -2,7 +2,7 @@ name: APK Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'develop/mimuko-2']
   workflow_dispatch:
 
 permissions:
@@ -17,13 +17,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      HAS_KEY: ${{ secrets.PETLOG_KEYSTORE_BASE64 != '' }}
+      HAS_KEY: ${{ secrets.PETLOG_KEYSTORE_BASE64 != '' && secrets.PETLOG_KEYSTORE_PASSWORD != '' }}
+      EXPECTED_UPLOAD_CERT_SHA256: ${{ vars.PETLOG_UPLOAD_CERT_SHA256 }}
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - uses: actions/setup-java@v5
@@ -36,13 +37,48 @@ jobs:
       - name: Dependencias
         run: npm ci
 
+      - name: Auditoría de dependencias
+        run: npm audit --audit-level=high
+
       - name: Pruebas
         run: npm test
 
+      - name: Flujos principales en pantalla móvil
+        if: github.ref != 'refs/heads/main'
+        run: |
+          if command -v google-chrome >/dev/null; then
+            export CHROME_BIN=$(command -v google-chrome)
+          else
+            npx playwright-core install --with-deps chromium
+          fi
+          npm run dev -- --host 127.0.0.1 --port 5199 > /tmp/mimuko-vite.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5199/ >/dev/null && break; sleep 1; done
+          node tests/e2e-mimuko2.mjs
+
+      - name: Capturas de validación
+        if: always() && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mimuko-validacion-visual
+          path: tests/.out/mimuko2/
+          if-no-files-found: ignore
+
       - name: Compilar la web y copiarla al proyecto Android
+        env:
+          VITE_MIMUKO_CLINIC_ENABLED: "true"
         run: |
           npm run build
           npx cap sync android
+
+      - name: Requisitos de firma para producción
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if [ "$HAS_KEY" != "true" ] || [ -z "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
+            echo "::error::Falta la clave de subida existente o la huella SHA-256 del certificado de Google Play."
+            exit 1
+          fi
 
       - name: Clave de firma (si está configurada)
         if: env.HAS_KEY == 'true'
@@ -50,13 +86,13 @@ jobs:
           echo "${{ secrets.PETLOG_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/petlog-release.keystore"
           echo "PETLOG_KEYSTORE_PATH=$RUNNER_TEMP/petlog-release.keystore" >> "$GITHUB_ENV"
 
-      - name: Compilar APK
+      - name: Compilar APK y AAB
         working-directory: android
         env:
           PETLOG_KEYSTORE_PASSWORD: ${{ secrets.PETLOG_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
+          ./gradlew testReleaseUnitTest assembleRelease bundleRelease --no-daemon --stacktrace
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk "../out/Mimuko-0.3.${GITHUB_RUN_NUMBER}.apk"
           # Paquete para Google Play (sin clave propia sale sin firmar: se firma con jarsigner antes de subirlo).
@@ -65,17 +101,32 @@ jobs:
       - name: Comprobar firma
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs out/*.apk | head -5
+          "$APKSIGNER" verify --print-certs out/*.apk
+          LC_ALL=C jarsigner -verify out/*.aab | tee /tmp/mimuko-aab-signature.txt
+          grep -q 'jar verified' /tmp/mimuko-aab-signature.txt
+          CERT=$(LC_ALL=C keytool -printcert -jarfile out/*.aab | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          test "${#CERT}" -eq 64
+          echo "AAB certificate SHA-256: $CERT"
+          if [ "$HAS_KEY" = "true" ] && [ -n "$EXPECTED_UPLOAD_CERT_SHA256" ]; then
+            EXPECTED=$(printf '%s' "$EXPECTED_UPLOAD_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+            test "$CERT" = "$EXPECTED" || { echo "::error::El certificado no coincide con la clave de subida de Google Play."; exit 1; }
+          fi
+          if [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+            if [ "$HAS_KEY" != 'true' ]; then
+              for f in out/*.apk out/*.aab; do mv "$f" "${f%.*}-firma-de-prueba.${f##*.}"; done
+            fi
+            printf 'Commit: %s\nFirma propia configurada: %s\nCertificado SHA-256: %s\n' "$GITHUB_SHA" "$HAS_KEY" "$CERT" > out/BUILD.txt
+            (cd out && sha256sum *.apk *.aab > SHA256SUMS.txt)
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Mimuko-apk
-          path: |
-            out/*.apk
-            out/*.aab
+          name: ${{ github.ref == 'refs/heads/main' && 'Mimuko-apk' || 'Mimuko-2-candidata' }}
+          path: out/
+          if-no-files-found: error
 
       - name: Publicar en Releases
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

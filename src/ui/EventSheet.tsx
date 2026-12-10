@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { repo } from '../data/instance'
-import { SYMPTOM_SUGGESTIONS, levelOptions } from '../domain/eventTypes'
+import { SYMPTOM_SUGGESTIONS, levelOptions, presetIsSymptom, presetValidValue } from '../domain/eventTypes'
 import type { EventType, LogEvent } from '../domain/types'
-import { formatNumber, fromInputDateTime, toInputDateTime } from '../domain/time'
+import { fromInputDateTime, toInputDateTime } from '../domain/time'
 import { fileToSmallDataUrl, pickImage } from '../platform/photo'
 import { Field, Sheet, confirmDialog } from './components'
 import { IconTrash } from './icons'
@@ -30,7 +30,9 @@ export function EventSheet({
   const levels = levelOptions(type)
   const needsNumber = type.input === 'number'
   const [level, setLevel] = useState<number | undefined>(event?.level)
-  const [value, setValue] = useState(event?.value !== undefined ? formatNumber(event.value, 3).replace(/\./g, '') : '')
+  const [value, setValue] = useState(event?.value !== undefined ? String(event.value) : '')
+  const [presence,setPresence]=useState<LogEvent['presence']>(event?.presence)
+  const [duration,setDuration]=useState(event?.durationMinutes===undefined?'':String(event.durationMinutes))
   const [note, setNote] = useState(event?.note ?? '')
   const [photo, setPhoto] = useState(event?.photo)
   const [when, setWhen] = useState(toInputDateTime(event?.at ?? new Date().toISOString()))
@@ -40,6 +42,8 @@ export function EventSheet({
 
   const save = async () => {
     const num = parseNum(value)
+    if(!presetValidValue(type,num))return setError(tl('Valor fuera de la escala.'))
+    if(duration.trim()&&(!Number.isFinite(Number(duration))||Number(duration)<0))return setError(tl('La cantidad no es un número válido.'))
     if (needsNumber && (num === undefined || num <= 0)) return setError(tl('Escribe un valor válido en {0}.', type.unit ?? 'número'))
     if (type.key === 'other' && !note.trim()) return setError(tl('Escribe qué ha pasado.'))
     if (type.key === 'symptom' && !note.trim()) return setError(tl('Elige o escribe qué síntoma has visto.'))
@@ -47,7 +51,9 @@ export function EventSheet({
     setBusy(true)
     try {
       const data = {
-        level,
+        level:presence==='absent'?undefined:level,
+        presence:presetIsSymptom(type)?presence:undefined,
+        durationMinutes:duration.trim()&&presence!=='absent'?Number(duration):undefined,
         value: num,
         unit: num !== undefined ? type.unit : undefined,
         note: note.trim() || undefined,
@@ -111,7 +117,8 @@ export function EventSheet({
           </div>
         </Field>
       )}
-      {levels.length > 0 && (
+      {presetIsSymptom(type)&&<><label className="field"><span className="lbl">{tl('Observación')}</span><select className="input" value={presence??''} onChange={e=>setPresence((e.target.value||undefined) as LogEvent['presence'])}><option value="">{tl('Sin especificar')}</option><option value="present">{tl('Presente')}</option><option value="absent">{tl('Ausencia observada')}</option></select></label>{presence!=='absent'&&<label className="field"><span className="lbl">{tl('Duración (minutos)')}</span><input className="input" type="number" min="0" step="any" value={duration} onChange={e=>setDuration(e.target.value)}/></label>}</>}
+      {levels.length > 0 && presence!=='absent' && (
         <Field label={`${levelTitle} (opcional)`}>
           <div className="opts-grid" role="radiogroup" aria-label={levelTitle} style={{ gridTemplateColumns: `repeat(${levels.length}, 1fr)` }}>
             {levels.map((l) => (

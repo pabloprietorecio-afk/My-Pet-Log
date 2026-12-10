@@ -84,8 +84,8 @@ const ES_BUILTIN_LABELS = new Set([
 ])
 
 /** Etiqueta para mostrar: los botones de serie con su nombre original en español se ven en el idioma elegido. */
-export function displayLabel<T extends Pick<EventType, 'key' | 'label'>>(t: T): T {
-  return t.key !== 'custom' && ES_BUILTIN_LABELS.has(t.label) ? { ...t, label: tl(t.label) } : t
+export function displayLabel<T extends Pick<EventType, 'key' | 'label' | 'preset'>>(t: T): T {
+  return ((t.key !== 'custom' && ES_BUILTIN_LABELS.has(t.label)) || (t.preset && CARE_PRESETS.some(p=>p.id===t.preset && p.label===t.label))) ? { ...t, label: tl(t.label) } : t
 }
 
 /** Todos los botones de serie (la etiqueta y la unidad pueden variar por especie). */
@@ -222,6 +222,8 @@ export function describeEvent(type: Pick<EventType, 'key' | 'input' | 'unit'>, e
   if (ev.value !== undefined && ev.value !== null) {
     parts.push(`${formatNumber(ev.value)} ${ev.unit ?? type.unit ?? ''}`.trim())
   }
+  if(ev.presence==='absent')parts.push(tl('Ausencia observada'))
+  if(ev.durationMinutes!==undefined)parts.push(tl('Duración: {0} min',formatNumber(ev.durationMinutes)))
   if (ev.note) parts.push(ev.note)
   return parts.join(' · ')
 }
@@ -261,3 +263,33 @@ export function levelQuestion(key: EventKey): string {
 }
 
 export const DOSE_UNITS = ['mg', 'ml', tl('comprimido'), tl('cápsula'), tl('gotas'), 'UI', 'g', tl('sobre')] as const
+
+interface CarePreset {id:string;label:string;emoji:string;input:InputKind;unit?:string;species?:Species[];symptom?:boolean;aliases:string[]}
+export const CARE_PRESETS:CarePreset[]=[
+ {id:'urine',label:'Micción',emoji:'🚽',input:'level',unit:'ml',aliases:['miccion','orina','orino','pis','hizo pis']},
+ {id:'walk',label:'Paseo',emoji:'🦮',input:'none',unit:'min',species:['dog','cat'],aliases:['paseo','paseado','pasear']},
+ {id:'sleep',label:'Descanso',emoji:'😴',input:'none',unit:'min',aliases:['descanso','sueno','durmio','dormido']},
+ {id:'bcs',label:'Condición corporal',emoji:'⚖️',input:'number',unit:'/9',species:['dog','cat'],aliases:['condicion corporal','bcs']},
+ {id:'wellbeing',label:'Bienestar',emoji:'❤️',input:'number',unit:'/5',aliases:['bienestar']},
+ {id:'cough',label:'Tos',emoji:'🌡️',input:'level',symptom:true,aliases:['tos','tose','tosio']},
+ {id:'itch',label:'Picor',emoji:'🌡️',input:'level',symptom:true,aliases:['picor','rascado','rasca']},
+ {id:'limp',label:'Cojera',emoji:'🌡️',input:'level',symptom:true,aliases:['cojera','cojea']},
+ {id:'pain',label:'Dolor',emoji:'🌡️',input:'level',symptom:true,aliases:['dolor']},
+ {id:'breathing',label:'Dificultad respiratoria',emoji:'🌡️',input:'level',symptom:true,aliases:['dificultad respiratoria','dificultad para respirar']},
+ {id:'seizure',label:'Convulsión',emoji:'🌡️',input:'level',symptom:true,aliases:['convulsion','convulsiono']},
+]
+export function presetIsSymptom(type:Pick<EventType,'key'|'preset'>){
+ return type.key==='symptom'||type.key==='vomit'||type.key==='stool'||CARE_PRESETS.some(p=>p.id===type.preset&&p.symptom)
+}
+export function presetValidValue(type:Pick<EventType,'preset'>,value:number|undefined){
+ if(value===undefined)return true
+ if(!Number.isFinite(value)||value<0)return false
+ if(type.preset==='bcs')return Number.isInteger(value)&&value>=1&&value<=9
+ if(type.preset==='wellbeing')return Number.isInteger(value)&&value>=1&&value<=5
+ return true
+}
+export function missingCarePresets(petId:string,existing:EventType[],now:string,species:Species):EventType[]{
+ const have=new Set(existing.map(t=>t.id)),max=existing.reduce((m,t)=>Math.max(m,t.order),-1)
+ return CARE_PRESETS.filter(p=>(!p.species||p.species.includes(species))&&!have.has('care-'+p.id+'-'+petId))
+ .map((p,i)=>({id:'care-'+p.id+'-'+petId,petId,key:'custom',preset:p.id,label:p.label,emoji:p.emoji,input:p.input,unit:p.unit,order:max+i+1,hidden:true,createdAt:now,updatedAt:now}))
+}

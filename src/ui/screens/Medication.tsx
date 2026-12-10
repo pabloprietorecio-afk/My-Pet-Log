@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useDoseLogs, useNow, useTreatments } from '../../data/hooks'
-import { adherence, doseStateLabel, doseText, isTreatmentActive, scheduleText } from '../../domain/schedule'
+import { adherence, doseStateLabel, doseText, isTreatmentActive, scheduleText, recordedDose } from '../../domain/schedule'
 import type { Pet, Treatment } from '../../domain/types'
-import { addDays, endOfLocalDay, formatDateShort, formatTime, startOfLocalDay } from '../../domain/time'
-import { Empty, Seg } from '../components'
+import { addDays, endOfLocalDay, formatDateShort, formatDateTime, formatTime, startOfLocalDay } from '../../domain/time'
+import { Empty, Seg, Sheet } from '../components'
 import { TypeIcon } from '../art/TypeIcon'
 import { PetIllustration } from '../art/pets'
-import { todaySlots, useDoseActions, type SlotItem } from '../doses'
+import { todaySlots, useDoseActions, DoseConflictReview, type SlotItem } from '../doses'
 import { IconCheck, IconPlus } from '../icons'
 import { Paged, type PagedItem } from '../layout'
 import { TreatmentSheet } from '../TreatmentSheet'
@@ -29,7 +29,10 @@ export function Medication() {
   const all = treatments ?? []
   const active = all.filter((t) => isTreatmentActive(t, now))
   const ended = all.filter((t) => !isTreatmentActive(t, now))
-  const slots = todaySlots(active, logs ?? [], now)
+  const slotLogs = useDoseLogs(pet.id)
+  const slots = todaySlots(all, slotLogs ?? [], now).filter(s=>!!s.log||isTreatmentActive(s.treatment,now))
+  const [review,setReview]=useState<SlotItem|null>(null)
+  const [archived,setArchived]=useState<Treatment|null>(null)
   const [picked, setTab] = useState<Tab | null>(null)
   // Por defecto, las tomas de hoy si las hay (se decide cuando los datos ya han cargado).
   const tab: Tab = picked ?? (slots.length ? 'today' : 'plans')
@@ -45,19 +48,19 @@ export function Medication() {
           <span className="time">{at}</span>
           <span style={{ minWidth: 0 }}>
             <span className="name" style={{ display: 'block' }}>
-              {it.treatment.name}
+              {it.log ? recordedDose(it.log, it.treatment).name : it.treatment.name}
             </span>
             <span className="hint" style={{ fontWeight: 650, marginRight: 6 }}>
-              {doseText(it.treatment)}
+              {it.log ? recordedDose(it.log, it.treatment).dose : doseText(it.treatment)}
             </span>
             <span className={`badge ${badge[it.state]}`}>
-              {doseStateLabel(it.state, it.slot.scheduledAt, now)}
+              {it.conflict ? tl('Posible duplicado: revisar historial') : doseStateLabel(it.state, it.slot.scheduledAt, now)}
               {it.log && it.state !== 'skipped' ? ` · ${formatTime(it.log.at)}` : ''}
             </span>
           </span>
           <span className="actions">
-            {done ? (
-              <button className="btn sm" onClick={() => act.remove(it.log!)} aria-label={tl('Deshacer {0} de las {1}', it.treatment.name, at)}>
+            {it.conflict ? <button className="btn sm" onClick={()=>setReview(it)}>{tl('Revisar duplicado')}</button> : done ? (
+              <button disabled={!!it.log?.reconciliation} className="btn sm" onClick={() => act.remove(it.log!)} aria-label={tl('Deshacer {0} de las {1}', it.treatment.name, at)}>
                 {tl('Deshacer')}
               </button>
             ) : (
@@ -84,10 +87,10 @@ export function Medication() {
     const pct = a && a.planned > 0 ? Math.round(((a.given + a.late) / a.planned) * 100) : undefined
     const when = isActive
       ? scheduleText(t)
-      : tl('Del {0}{1}', formatDateShort(t.startDate), t.endDate ? ` al ${formatDateShort(t.endDate)}` : '')
+      : tl('Del {0}{1}', t.effectiveFrom?formatDateTime(t.effectiveFrom):formatDateShort(t.startDate), t.effectiveUntil?` – ${formatDateTime(t.effectiveUntil)}`:t.endDate?` – ${formatDateShort(t.endDate)}`:'')
     return {
       key: t.id,
-      onClick: () => setSheet({ t }),
+      onClick: () => t.effectiveUntil?setArchived(t):setSheet({ t }),
       label: `${t.name} ${doseText(t)}, ${when}${pct !== undefined ? tl(', {0} % de tomas dadas en 7 días', pct) : ''}. Editar`,
       node: (
         <>
@@ -171,6 +174,8 @@ export function Medication() {
         </>
       )}
       {sheet && <TreatmentSheet petId={pet.id} treatment={sheet.t} onClose={() => setSheet(null)} />}
+      {review&&<DoseConflictReview petId={pet.id} item={review} logs={slotLogs??[]} onClose={()=>setReview(null)}/>}
+      {archived&&<Sheet title={archived.name} onClose={()=>setArchived(null)}><p className="muted">{tl('Pauta archivada: el historial se conserva.')}</p><p>{doseText(archived)} · {scheduleText(archived)}</p><p>{archived.effectiveFrom?formatDateTime(archived.effectiveFrom):formatDateShort(archived.startDate)} – {formatDateTime(archived.effectiveUntil!)}</p>{archived.notes&&<p>{archived.notes}</p>}</Sheet>}
     </>
   )
 }

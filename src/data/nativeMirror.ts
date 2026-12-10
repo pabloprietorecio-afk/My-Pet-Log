@@ -29,7 +29,7 @@ export class NativeMirror {
 
   /** Restaura desde el espejo si la base local está vacía. Devuelve true si restauró algo. */
   async restoreIfEmpty(): Promise<boolean> {
-    if ((await this.repo.countPetsRaw()) > 0) return false
+    if ((await this.repo.countLocalProfilesRaw()) > 0) return false
     const text = await this.store.read()
     if (!text) return false
     const file = parseBackup(text)

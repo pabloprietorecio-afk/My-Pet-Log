@@ -7,15 +7,15 @@
  * - Al bajar, por cada registro gana el `updatedAt` más reciente (igual que al restaurar una copia).
  * - Los borrados son lógicos (`deletedAt`), así que también se propagan.
  */
-import type { DoseLog, Entity, EventType, Expense, LogEvent, Pet, Treatment } from '../domain/types'
+import type { DoseLog, Entity, EventType, Expense, HealthItem, LogEvent, Pet, Treatment } from '../domain/types'
 import type { BackupData, LocalRepository } from '../data/repository'
 import { SyncError, type RemoteRecord, type SyncBackend } from './backend'
 import { importKeys, newRawKey, open, randomToken, recordId, seal, type SyncKeys } from './crypto'
 import { tl } from '../i18n'
 
-export type TableName = 'pets' | 'eventTypes' | 'events' | 'treatments' | 'doseLogs' | 'expenses'
+export type TableName = 'pets' | 'eventTypes' | 'events' | 'treatments' | 'doseLogs' | 'expenses' | 'healthItems'
 // Las versiones antiguas de la app ignoran las tablas que no conocen (p. ej. 'expenses').
-const TABLES: TableName[] = ['pets', 'eventTypes', 'events', 'treatments', 'doseLogs', 'expenses']
+const TABLES: TableName[] = ['pets', 'eventTypes', 'events', 'treatments', 'doseLogs', 'expenses', 'healthItems']
 
 export interface ShareLink {
   petId: string
@@ -255,7 +255,7 @@ export class SyncEngine {
     // 1) Bajar primero: así un cambio remoto más reciente no se pisa con uno local antiguo.
     const recs = await this.backend.pullSince(link.hid, Math.max(0, link.lastPull - OVERLAP_MS))
     let lastPull = link.lastPull
-    const incoming: Record<TableName, Entity[]> = { pets: [], eventTypes: [], events: [], treatments: [], doseLogs: [], expenses: [] }
+    const incoming: Record<TableName, Entity[]> = { pets: [], eventTypes: [], events: [], treatments: [], doseLogs: [], expenses: [], healthItems: [] }
     for (const rec of recs) {
       lastPull = Math.max(lastPull, rec.u)
       let p: Payload
@@ -320,13 +320,14 @@ export class SyncEngine {
 
   private async petRows(petId: string): Promise<Record<TableName, Entity[]>> {
     const db = this.repo.db
-    const [pet, eventTypes, events, treatments, doseLogs, expenses] = await Promise.all([
+    const [pet, eventTypes, events, treatments, doseLogs, expenses, healthItems] = await Promise.all([
       db.pets.get(petId),
       db.eventTypes.where('petId').equals(petId).toArray(),
       db.events.where('petId').equals(petId).toArray(),
       db.treatments.where('petId').equals(petId).toArray(),
       db.doseLogs.where('petId').equals(petId).toArray(),
       db.expenses.where('petId').equals(petId).toArray(),
+      db.healthItems.where('petId').equals(petId).toArray(),
     ])
     return {
       pets: pet ? [pet as Pet] : [],
@@ -335,6 +336,7 @@ export class SyncEngine {
       treatments: treatments as Treatment[],
       doseLogs: doseLogs as DoseLog[],
       expenses: expenses as Expense[],
+      healthItems: healthItems as HealthItem[],
     }
   }
 }

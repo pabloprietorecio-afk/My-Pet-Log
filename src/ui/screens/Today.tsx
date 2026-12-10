@@ -3,7 +3,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { repo } from '../../data/instance'
 import { useDoseLogs, useEventTypes, useEvents, useNow, useSettings, useTreatments } from '../../data/hooks'
 import { levelOptions, levelQuestion, tapBehavior } from '../../domain/eventTypes'
-import { doseStateLabel, doseText, isTreatmentActive } from '../../domain/schedule'
+import { doseStateLabel, doseText, isTreatmentActive, reconciliationLabels } from '../../domain/schedule'
 import type { EventType, LogEvent, Pet } from '../../domain/types'
 import { endOfLocalDay, formatTime, startOfLocalDay } from '../../domain/time'
 import { Empty, Sheet, useToast } from '../components'
@@ -95,7 +95,7 @@ function tileLayout(n: number, w: number, h: number) {
     const four = fit(4)
     if (four.tw >= 70) L = four
   }
-  const rowH = Math.min(L.th, 140)
+  const rowH = Math.max(0, Math.min(L.th, 140))
   // Icono arriba y nombre abajo: el nombre nunca se corta. Con ancho de sobra, todo más grande.
   return { ...L, gap, rowH, mode: L.tw >= 150 ? 'v roomy' : 'v', tight: L.tw < 105 }
 }
@@ -134,12 +134,13 @@ export function Today() {
   const compact = useUsableHeight() < 560
 
   const visible = (types ?? []).filter((t) => !t.hidden)
-  const active = (treatments ?? []).filter((t) => isTreatmentActive(t, now))
-  const slots = todaySlots(active, logs ?? [], now)
+  const slotLogs = useDoseLogs(pet.id)
+  const slots = todaySlots(treatments ?? [], slotLogs ?? [], now).filter(s=>!!s.log||isTreatmentActive(s.treatment,now))
   const pending = slots.filter((x) => x.state === 'due' || x.state === 'overdue').length
   const doneSlots = slots.filter((x) => x.state === 'given' || x.state === 'late' || x.state === 'skipped').length
   const focus = focusSlot(slots)
-  const givenToday = (logs ?? []).filter((l) => l.status === 'given').length
+  const reconciled=reconciliationLabels(slotLogs??[])
+  const givenToday = (logs ?? []).filter((l) => l.status === 'given' && reconciled.get(l.id)!=='duplicate').length
 
   const count = (t: EventType) => (t.key === 'medication' ? givenToday : (events ?? []).filter((e) => e.typeId === t.id).length)
 
@@ -187,7 +188,10 @@ export function Today() {
 
   return (
     <>
-      {focus ? (
+      <div className="today-links"><Link className="btn" to="../agenda">{tl('Agenda')}</Link><Link className="btn" to={`/salud/${pet.id}`}>{tl('Salud')}</Link><Link className="btn" to={`/consulta/${pet.id}`}>{tl('Modo consulta veterinaria')}</Link></div>
+      {slots.some(s => s.conflict) ? (
+        <button className="strip alert" onClick={() => setSheet({ kind: 'doses' })}>{tl('Posible duplicado: revisar historial')}</button>
+      ) : focus ? (
         <div className={`strip${focus.state === 'overdue' ? ' alert' : ''}`}>
           <button className="main" onClick={() => setSheet({ kind: 'doses' })} aria-label={tl('Tomas de hoy: {0}. Ver todas', slots.length)}>
             <span className="time">{formatTime(focus.slot.at)}</span>
@@ -248,8 +252,9 @@ export function Today() {
             ['--cols' as string]: L.cols,
             ['--gap' as string]: `${L.gap}px`,
             ['--ic' as string]: `${iconPx(L)}px`,
-            gridAutoRows: `${Math.max(0, L.rowH)}px`,
-            alignContent: 'center',
+            gridAutoRows: `${Math.max(76, L.rowH)}px`,
+            alignContent: L.rowH < 76 ? 'start' : 'center',
+            overflowY: L.rowH < 76 ? 'auto' : 'hidden',
           }}
         >
           {visible.map((t, i) => {

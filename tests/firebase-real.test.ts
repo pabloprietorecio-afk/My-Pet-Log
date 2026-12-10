@@ -51,3 +51,40 @@ run('Firebase (proyecto real petloj-72431)', () => {
     console.log('total', Date.now() - t0, 'ms')
   }, 120_000)
 })
+
+// Ejecutar con MIMUKO_CLINIC_REAL=1 y dos cuentas dedicadas a pruebas.
+describe.runIf(process.env.MIMUKO_CLINIC_REAL === '1')('Consulta veterinaria en Firebase real', () => {
+  it('comparte una ficha ficticia, registra la consulta y revoca el acceso', async () => {
+    const { ClinicalAccess } = await import('../src/clinic/access')
+    const { clinicalSnapshot } = await import('../src/domain/clinicalSnapshot')
+    const credential = (key: string) => {
+      const value = process.env['MIMUKO_TEST_' + key]
+      if (!value) throw new Error('Falta MIMUKO_TEST_' + key)
+      return value
+    }
+    const ownerEmail = credential('OWNER_EMAIL')
+    const vetEmail = credential('VET_EMAIL')
+    expect(ownerEmail.trim().toLowerCase()).not.toBe(vetEmail.trim().toLowerCase())
+    const owner = new ClinicalAccess('owner')
+    const vet = new ClinicalAccess('vet')
+    try {
+      await owner.ownerLogin(ownerEmail, credential('OWNER_PASSWORD'))
+      const identity = await vet.login(vetEmail, credential('VET_PASSWORD'))
+      const repo = freshRepo()
+      const pet = await repo.createPet({ name: 'Paciente ficticio de validación', species: 'dog', sex: 'unknown', vet: {}, conditions: [], allergies: [] })
+      const grant = await owner.create(pet.id, identity.uid, false, 1)
+      try {
+        await owner.publish(grant, clinicalSnapshot(await repo.exportAll(), pet.id))
+        expect((await vet.read(grant)).snapshot.pet.name).toBe(pet.name)
+        await vet.addConsultation(grant, { reason: 'Prueba de acceso', findings: 'Dato ficticio', assessment: 'Prueba', plan: 'Cerrar prueba' })
+        expect(await owner.consultations(grant)).toEqual([expect.objectContaining({ author: identity.uid, findings: 'Dato ficticio' })])
+      } finally {
+        await owner.revoke(grant)
+      }
+      await expect(vet.read(grant)).rejects.toThrow()
+      await expect(vet.addConsultation(grant, { reason: 'Después de revocar', findings: '', assessment: '', plan: '' })).rejects.toThrow()
+    } finally {
+      await Promise.all([owner.logout(), vet.logout()])
+    }
+  }, 120_000)
+})

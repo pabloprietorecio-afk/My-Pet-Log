@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest'
+import {missingCarePresets,presetValidValue,presetIsSymptom} from '../src/domain/eventTypes'
+describe('Care presets',()=>{it('uses deterministic ids, preserves hidden defaults and species',()=>{const p=missingCarePresets('p',[],'2026-01-01T00:00:00Z','dog');expect(p.every(x=>x.hidden)).toBe(true);expect(missingCarePresets('p',p,'2026-01-01T00:00:00Z','dog')).toEqual([]);expect(missingCarePresets('q',[],'2026-01-01T00:00:00Z','bird').some(x=>x.preset==='bcs')).toBe(false);expect(presetValidValue({preset:'bcs'},10)).toBe(false);expect(presetValidValue({preset:'bcs'},5)).toBe(true);expect(presetIsSymptom({key:'custom',preset:'cough'})).toBe(true)})})

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { backupFileName, createBackup, restoreBackup, serializeBackup } from '../../data/backup'
+import { encryptBackup, decryptBackup, encryptedBackup } from '../../data/encryptedBackup'
 import { memoryMode, mirrorStatus, repo } from '../../data/instance'
 import { useSettings } from '../../data/hooks'
 import { isNative, pickTextFile, saveFile } from '../../platform/files'
@@ -15,9 +16,11 @@ import { voiceShortcutText } from '../../platform/shortcut'
 import { lang, LANGS, setLang, tl } from '../../i18n'
 import { LanguageList } from './Language'
 import { usePremium } from '../../monetize/hooks'
+import { DEFAULT_REMINDERS } from '../../domain/reminders'
+import { notificationPermission, remindersAvailable, refreshReminders } from '../../platform/reminders'
 import { adsPrivacyRequired, showAdsPrivacyOptions } from '../../monetize/ads'
 
-type Panel = 'theme' | 'tap' | 'backup' | 'privacy' | 'icon' | 'lang' | null
+type Panel = 'theme' | 'tap' | 'backup' | 'privacy' | 'icon' | 'lang' | 'reminders' | null
 
 const ICONS: { kind: PetKind; label: string }[] = [
   { kind: 'cat', label: tl('Gato') },
@@ -36,6 +39,15 @@ export function Settings() {
   const nav = useNavigate()
   const [panel, setPanel] = useState<Panel>(null)
   const premium = usePremium()
+  const [permission,setPermission]=useState(false)
+  const [notifyError,setNotifyError]=useState(false)
+  useEffect(()=>{if(panel==='reminders')void notificationPermission().then(setPermission)},[panel])
+  const [password,setPassword]=useState('')
+  const [repeat,setRepeat]=useState('')
+  const [protect,setProtect]=useState(true)
+  const [backupBusy,setBackupBusy]=useState(false)
+  const [pendingRestore,setPendingRestore]=useState<string|null>(null)
+  const closeBackup=()=>{setPanel(null);setPassword('');setRepeat('');setPendingRestore(null);setMsg(null)}
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const iconSupported = canChangeAppIcon()
   const [icon, setIcon] = useState<PetKind | null>(null)
@@ -48,6 +60,12 @@ export function Settings() {
     if (iconSupported) getAppIcon().then(setIcon, () => setIcon(null))
   }, [iconSupported])
   if (!settings) return null
+  const reminders=settings.reminders??DEFAULT_REMINDERS
+  const updateReminders=async(patch:Partial<typeof reminders>)=>{
+    setNotifyError(false)
+    if(patch.enabled){const ok=await notificationPermission(true);setPermission(ok);if(!ok){setNotifyError(true);return}}
+    try{await repo.saveSettings({reminders:{...reminders,...patch}});await refreshReminders()}catch{setNotifyError(true)}
+  }
 
   const chooseIcon = async (kind: PetKind) => {
     if (kind === icon) return
@@ -61,24 +79,35 @@ export function Settings() {
   }
 
   const backup = async () => {
+    if(backupBusy)return
+    if(protect && (password.length<12 || password!==repeat)){
+      setMsg({ok:false,text:tl('Las contraseñas deben coincidir y tener al menos 12 caracteres.')});return
+    }
+    if(!protect && !(await confirmDialog(tl('La copia sin contraseña contiene datos privados legibles. ¿Continuar?'))))return
+    setBackupBusy(true);setMsg(null)
     try {
       const file = await createBackup(repo)
-      const blob = new Blob([serializeBackup(file)], { type: 'application/json' })
-      await saveFile(blob, backupFileName(), tl('Copia de seguridad de Mimuko'))
-      setMsg({ ok: true, text: tl('Copia generada. Guárdala en un lugar seguro: contiene datos privados.') })
+      const blob = new Blob([protect?await encryptBackup(file,password):serializeBackup(file)], { type: 'application/json' })
+      const result=await saveFile(blob, protect?backupFileName().replace('.json','-cifrada.json'):backupFileName(), tl('Copia de seguridad de Mimuko'))
+      if(result!=='cancelled')setMsg({ ok: true, text: tl('Copia generada. Guárdala en un lugar seguro: contiene datos privados.') })
+      setPassword('');setRepeat('')
     } catch (e) {
       setMsg({ ok: false, text: tl('No se pudo crear la copia: {0}', e instanceof Error ? e.message : 'error') })
-    }
+    } finally {setBackupBusy(false)}
   }
   const restore = async () => {
-    const text = await pickTextFile()
-    if (text === null) return
+    if(backupBusy)return
+    setBackupBusy(true);setMsg(null)
     try {
-      const r = await restoreBackup(repo, text)
+      const text = pendingRestore ?? await pickTextFile()
+      if (text === null) return
+      if(encryptedBackup(text) && !pendingRestore){setPendingRestore(text);setPassword('');setRepeat('');return}
+      const r = encryptedBackup(text)?await repo.importMerge((await decryptBackup(text,password)).data):await restoreBackup(repo,text)
+      setPendingRestore(null);setPassword('');setRepeat('')
       setMsg({ ok: true, text: tl('Copia restaurada: {0} registros nuevos, {1} actualizados.', r.added, r.updated) })
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : tl('No se pudo restaurar la copia.') })
-    }
+    } finally {setBackupBusy(false)}
   }
 
   const storage = isNative()
@@ -144,7 +173,9 @@ export function Settings() {
           )}
         </div>
         <div className="list">
+          <Item ico={<SettingIcon name="card" />} title={tl('Mimuko Profesional')} sub={tl('Pacientes')} onClick={()=>nav('/profesional')}/>
           <Item ico={<SettingIcon name="share" />} title={tl('Compartir con otros dueños')} sub={tl('Llevar el diario entre varias personas')} onClick={() => nav('/compartir')} />
+          {remindersAvailable()&&<Item ico={<SettingIcon name="tap" />} title={tl('Recordatorios')} sub={reminders.enabled?tl('Activados'):tl('Desactivados')} onClick={()=>setPanel('reminders')}/>}
           <Item ico={<SettingIcon name="backup" />} title={tl('Copia de seguridad')} sub={tl('Guardar o restaurar tus datos')} onClick={() => setPanel('backup')} />
           <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad')} sub={tl('Sin cuentas; lo que anotas no se usa para anuncios')} onClick={() => setPanel('privacy')} />
         </div>
@@ -208,15 +239,27 @@ export function Settings() {
           </div>
         </Sheet>
       )}
+      {panel === 'reminders'&&<Sheet title={tl('Recordatorios')} onClose={()=>setPanel(null)}>
+        <label className="health-check"><input type="checkbox" checked={reminders.enabled} onChange={e=>void updateReminders({enabled:e.target.checked})}/>{tl('Activar avisos del teléfono')}</label>
+        <label className="health-check"><input type="checkbox" checked={reminders.medication} onChange={e=>void updateReminders({medication:e.target.checked})}/>{tl('Medicación')}</label>
+        <label className="health-check"><input type="checkbox" checked={reminders.agenda} onChange={e=>void updateReminders({agenda:e.target.checked})}/>{tl('Agenda')}</label>
+        <label className="field"><span className="lbl">{tl('Antelación del aviso')}</span><select className="input" value={reminders.leadMinutes} onChange={e=>void updateReminders({leadMinutes:Number(e.target.value)})}><option value={0}>{tl('A la hora prevista')}</option>{[15,30,60,1440].map(n=><option key={n} value={n}>{tl('{0} minutos antes',n)}</option>)}</select></label>
+        <p className="hint">{tl('Android puede retrasar los avisos. Abre Mimuko regularmente para actualizar los próximos 60 días. Los avisos no sustituyen la pauta veterinaria.')}</p>
+        {(!permission&&reminders.enabled||notifyError)&&<p role="alert" className="error">{tl('No se pudieron activar los avisos. Revisa los permisos de notificación en Android.')}</p>}
+      </Sheet>}
       {panel === 'backup' && (
-        <Sheet title={tl('Copia de seguridad')} onClose={() => setPanel(null)}>
-          <p className="muted">{tl('Tus datos viven solo en este dispositivo. Haz copias para no perderlos si cambias de móvil.')}</p>
-          <button className="btn primary block" onClick={backup} disabled={memoryMode}>
+        <Sheet title={tl('Copia de seguridad')} onClose={()=>{if(!backupBusy)closeBackup()}}>
+          <p className="muted">{tl('Guarda una copia protegida. Si pierdes la contraseña, no podrás recuperarla.')}</p>
+          {!pendingRestore&&<label className="health-check"><input type="checkbox" checked={protect} onChange={e=>setProtect(e.target.checked)}/>{tl('Cifrar con contraseña')}</label>}
+          {(protect||pendingRestore)&&<label className="field"><span className="lbl">{tl('Contraseña')}</span><input type="password" autoComplete={pendingRestore?'current-password':'new-password'} className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>}
+          {protect&&!pendingRestore&&<label className="field"><span className="lbl">{tl('Repetir contraseña')}</span><input type="password" autoComplete="new-password" className="input" value={repeat} onChange={e=>setRepeat(e.target.value)}/></label>}
+          {!pendingRestore&&<button className="btn primary block" onClick={backup} disabled={memoryMode||backupBusy}>
             {tl('Guardar copia en un archivo')}
+          </button>}
+          <button className="btn block" onClick={restore} disabled={memoryMode||backupBusy}>
+            {pendingRestore?tl('Descifrar y restaurar'):tl('Restaurar o combinar una copia')}
           </button>
-          <button className="btn block" onClick={restore} disabled={memoryMode}>
-            {tl('Restaurar o combinar una copia')}
-          </button>
+          {pendingRestore&&<button className="btn" onClick={()=>{setPendingRestore(null);setPassword('');setMsg(null)}} disabled={backupBusy}>{tl('Cancelar')}</button>}
           {msg ? (
             <p role="status" className={msg.ok ? 'status ok' : 'status err'}>
               {msg.text}

@@ -51,3 +51,5 @@ export function useNow(ms = 30_000): Date {
 export const useShareLinks = () =>
   useLiveQuery(async () => ((await repo.db.meta.get('sync:links'))?.value as import('../sync/engine').ShareLink[] | undefined) ?? [], [])
 export const useExpenses = (petId: string | undefined) => useLiveQuery(async () => (petId ? repo.listExpenses(petId) : []), [petId])
+
+export const useHealthItems = (petId: string | undefined) => useLiveQuery(() => petId ? repo.listHealthItems(petId) : Promise.resolve([]), [petId])

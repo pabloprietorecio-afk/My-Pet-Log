@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useDoseLogs, useEventTypes, useEvents, useTreatments } from '../data/hooks'
+import { useDoseLogs, useEventTypes, useEvents, useTreatments, useHealthItems } from '../data/hooks'
 import { buildReport, type Period, type ReportModel } from '../domain/report'
 import type { Pet } from '../domain/types'
 
@@ -10,9 +10,15 @@ export function useReportModel(pet: Pet, period: Period, now: Date): ReportModel
   const types = useEventTypes(pet.id)
   const events = useEvents(pet.id, eventsFrom, period.to)
   const treatments = useTreatments(pet.id)
-  const logs = useDoseLogs(pet.id, period.from, period.to)
+  const logs = useDoseLogs(pet.id)
+  const healthItems = useHealthItems(pet.id)
   return useMemo(() => {
-    if (!types || !events || !treatments || !logs) return undefined
-    return buildReport({ pet, types, events, treatments, doseLogs: logs, period, now })
-  }, [pet, types, events, treatments, logs, period, now])
+    if (!types || !events || !treatments || !logs || !healthItems) return undefined
+    return buildReport({ pet, types, events, treatments, doseLogs: logs, healthItems, period, now })
+  }, [pet, types, events, treatments, logs, healthItems, period, now])
+}
+
+/** Solo reduce datos opcionales: no cambia medicación, patologías ni alergias. */
+export function selectReportContent(m:ReportModel,options:{photos:boolean;contact:boolean}):ReportModel {
+ return {...m,pet:{...m.pet,photo:options.photos?m.pet.photo:undefined,vet:options.contact?m.pet.vet:{}},photos:options.photos?m.photos:[]}
 }

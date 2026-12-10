@@ -1,3 +1,5 @@
+import { clinicalItem, healthLabel, healthEmoji, preventionDetail } from './health'
+import type { HealthItem } from './types'
 /**
  * Informe veterinario: convierte los datos del propietario en un `ReportModel`.
  *
@@ -5,7 +7,7 @@
  * No diagnostica, no interpreta y no recomienda. Los textos fijos son neutros.
  */
 import { SPECIES, describeEvent, levelOptions } from './eventTypes'
-import { adherence, doseState, doseText, isTreatmentActive, scheduleText } from './schedule'
+import { adherence, doseState, doseText, isTreatmentActive, scheduleText, recordedDose, duplicateDoseKeys, slotKey, reconciliationLabels } from './schedule'
 import { countPerDay, countPerWeek, daysWithRecords, frequencyByType, levelAveragePerDay, valueSeries } from './stats'
 import type { DoseLog, EventKey, EventType, LocalDate, LogEvent, Pet, Species, Treatment } from './types'
 import {
@@ -72,6 +74,7 @@ export interface ReportInput {
   events: LogEvent[]
   treatments: Treatment[]
   doseLogs: DoseLog[]
+  healthItems?: HealthItem[]
   period: Period
   now: Date
 }
@@ -166,6 +169,8 @@ export interface ReportModel {
   frequency: { key: EventKey; label: string; emoji: string; count: number }[]
   appetite: { date: LocalDate; avg: number | null }[]
   customValues: { label: string; unit: string; points: { t: number; v: number; date: LocalDate }[] }[]
+  /** Registros sanitarios realizados y seleccionados por periodo, sin gastos ni seguros. */
+  clinicalRecords?: {when:string;label:string;title:string;note?:string;document:boolean}[]
   ownerNotes: { when: string; label: string; text: string }[]
   photos: { when: string; label: string; dataUrl: string }[]
   cover: ReportCover
@@ -215,15 +220,19 @@ export function buildReport(input: ReportInput): ReportModel {
     const detail = describeEvent(t, { ...e, note: e.note ? short(e.note, 80) : undefined })
     items.push({ at: e.at, time: formatTime(e.at), emoji: t.emoji, label: t.label, detail, kind: 'event' })
   }
+  const conflicts = duplicateDoseKeys(allLogs)
+  const reconciled=reconciliationLabels(allLogs)
   for (const l of logs) {
     const t = l.treatmentId ? treatmentById.get(l.treatmentId) : undefined
-    const name = t?.name ?? l.adHoc?.name ?? tl('Medicamento')
-    const dose = t ? doseText(t) : l.adHoc?.dose !== undefined ? `${formatNumber(l.adHoc.dose)} ${l.adHoc.unit ?? ''}`.trim() : ''
+    const { name, dose } = recordedDose(l, t)
     let state = l.status === 'skipped' ? tl('omitida') : tl('administrada')
     if (t && l.scheduledAt) {
       const st = doseState({ scheduledAt: l.scheduledAt }, l, t.graceMinutes, now)
       if (st === 'late') state = tl('administrada con retraso (prevista {0})', formatTime(l.scheduledAt))
     }
+    if (l.treatmentId && l.scheduledAt && conflicts.has(slotKey(l.treatmentId, l.scheduledAt))) state += ` · ${tl('Posible duplicado: revisar historial')}`
+    if(reconciled.get(l.id)==='duplicate')state+=` · ${tl('Registro duplicado conciliado')}`
+    if(reconciled.get(l.id)==='selected')state+=` · ${tl('Referencia conciliada')}`
     const note = l.note ? ` · ${short(l.note, 80)}` : ''
     items.push({
       at: l.at,
@@ -233,6 +242,13 @@ export function buildReport(input: ReportInput): ReportModel {
       detail: `${[name, dose].filter(Boolean).join(' ')} · ${state}${note}`,
       kind: 'dose',
     })
+  }
+  for (const h of input.healthItems ?? []) {
+    if (h.petId !== pet.id || !h.completedAt || !clinicalItem(h)) continue
+    const at = new Date(h.completedAt)
+    if (!Number.isFinite(at.getTime()) || at < period.from || at > period.to) continue
+    items.push({at:at.toISOString(),time:formatTime(at),emoji:healthEmoji(h.kind),label:healthLabel(h.kind),
+      detail:[h.title,preventionDetail(h),h.note, h.attachment ? tl('Documento aportado por el propietario') : undefined].filter(Boolean).join(' · '),kind:'event'})
   }
   items.sort((a, b) => a.at.localeCompare(b.at))
   const byDay = new Map<LocalDate, TimelineItem[]>()
@@ -252,9 +268,7 @@ export function buildReport(input: ReportInput): ReportModel {
       name: r.treatment.name,
       dose: doseText(r.treatment),
       schedule: scheduleText(r.treatment),
-      period: r.treatment.endDate
-        ? `${formatDateShort(r.treatment.startDate)} – ${formatDateShort(r.treatment.endDate)}`
-        : `desde ${formatDateShort(r.treatment.startDate)}`,
+      period: [r.treatment.effectiveFrom?formatDateTime(r.treatment.effectiveFrom):formatDateShort(r.treatment.startDate),r.treatment.effectiveUntil?formatDateTime(r.treatment.effectiveUntil):r.treatment.endDate?formatDateShort(r.treatment.endDate):'…'].join(' – '),
       planned: r.planned,
       given: r.given,
       late: r.late,
@@ -272,7 +286,7 @@ export function buildReport(input: ReportInput): ReportModel {
       name: t.name,
       dose: doseText(t),
       schedule: scheduleText(t),
-      since: formatDateShort(t.startDate),
+      since: t.effectiveFrom?formatDateTime(t.effectiveFrom):formatDateShort(t.startDate),
       until: t.endDate ? formatDateShort(t.endDate) : undefined,
       notes: t.notes,
     }))
@@ -372,9 +386,11 @@ export function buildReport(input: ReportInput): ReportModel {
   }
   for (const t of ordered) {
     const evs = events.filter((e) => e.typeId === t.id)
-    if (t.key === 'vomit') addSeries(t.id, t.label, evs)
-    else if (t.key === 'symptom') addSeries(t.id, t.label, evs)
-    else if (t.key === 'stool') addSeries(t.id, tl('Deposición blanda o diarrea'), evs.filter((e) => (e.level ?? 0) >= 2))
+    if (t.preset && !['urine','walk','sleep','bcs','wellbeing'].includes(t.preset)) addSeries(t.id,t.label,evs.filter(e=>e.presence!=='absent'))
+    else if (t.preset) continue
+    else if (t.key === 'vomit') addSeries(t.id, t.label, evs.filter(e=>e.presence!=='absent'))
+    else if (t.key === 'symptom') addSeries(t.id, t.label, evs.filter(e=>e.presence!=='absent'))
+    else if (t.key === 'stool') addSeries(t.id, tl('Deposición blanda o diarrea'), evs.filter((e) => e.presence!=='absent' && (e.level ?? 0) >= 2))
     else if ((t.key === 'custom' || t.key === 'shed') && t.input !== 'number') addSeries(t.id, t.label, evs)
   }
 
@@ -397,7 +413,7 @@ export function buildReport(input: ReportInput): ReportModel {
     period.to,
   )
   const customValues = ordered
-    .filter((t) => t.key !== 'weight' && t.input === 'number')
+    .filter((t) => t.key !== 'weight' && (t.input === 'number'||(!!t.preset&&!!t.unit)))
     .map((t) => ({
       label: t.label,
       unit: t.unit ?? '',
@@ -475,7 +491,12 @@ export function buildReport(input: ReportInput): ReportModel {
     meds: currentTreatments.map((t) => ({ name: t.name, dose: t.dose, schedule: t.schedule, adherence: pctByName.get(t.name) })),
   }
 
+  const clinicalRecords = (input.healthItems ?? [])
+    .filter(h => h.petId === pet.id && clinicalItem(h) && !!h.completedAt && h.completedAt >= fromIso && h.completedAt <= toIso)
+    .sort((a,b) => b.completedAt!.localeCompare(a.completedAt!))
+    .map(h => ({when:formatDateTime(h.completedAt!),label:healthLabel(h.kind),title:h.title,note:[preventionDetail(h),h.note].filter(Boolean).join(' · ')||undefined,document:!!h.attachment}))
   return {
+    clinicalRecords,
     generatedAt: formatDateTime(now.toISOString()),
     period: {
       label: period.label,

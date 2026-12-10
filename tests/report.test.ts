@@ -219,3 +219,21 @@ describe('portada (infografía)', () => {
   })
 })
 
+
+
+describe('interoperabilidad del informe',()=>{
+  it('incluye archivo sanitario autorizado en cronología y resumen, excluyendo seguro y otros animales',()=>{
+    const common={createdAt:iso('2026-11-15 09:00'),updatedAt:iso('2026-11-15 09:00'),date:'2026-11-15',completedAt:iso('2026-11-15 09:00'),source:'owner' as const}
+    const m=buildReport({pet,types,events,treatments:[treatment],doseLogs:logs,healthItems:[
+      {...common,id:'vac',petId:pet.id,kind:'vaccine',title:'Vacuna de prueba'},
+      {...common,id:'seg',petId:pet.id,kind:'insurance',title:'Poliza privada'},
+      {...common,id:'other',petId:'other',kind:'lab',title:'Otro animal'},
+    ],period:makePeriod('7d',NOW),now:NOW})
+    const html=renderHtml(m)
+    expect(html).toContain('Vacuna de prueba')
+    expect(html).not.toContain('Poliza privada')
+    expect(html).not.toContain('Otro animal')
+    expect(html).not.toMatch(/src="https?:|href="https?:/)
+    expect(m.clinicalRecords?.map(r=>r.title)).toEqual(['Vacuna de prueba'])
+  })
+})

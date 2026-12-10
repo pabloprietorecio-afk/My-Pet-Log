@@ -1,0 +1,60 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+const base=process.env.PETLOG_URL??'http://127.0.0.1:5199/'
+const out=new URL('./.out/mimuko2/',import.meta.url).pathname
+await fs.mkdir(out,{recursive:true})
+const browser=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox']})
+const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,locale:'es-ES',timezoneId:'Europe/Madrid',acceptDownloads:true})
+const errors=[]
+page.on('pageerror',e=>errors.push(String(e)))
+await page.addInitScript(()=>localStorage.setItem('petlog-lang','es'))
+const snap=async name=>page.screenshot({path:out+name+'.png',animations:'disabled'})
+try {
+ await page.goto(base)
+ await page.waitForFunction(()=>window.__petlog?.repo)
+ const id=await page.evaluate(async()=>{
+  const r=window.__petlog.repo,p=await r.createPet({name:'Paciente de prueba',species:'dog',sex:'female',vet:{},conditions:['Dato de prueba'],allergies:['Alergia de prueba']},12)
+  const date=new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+  await r.addHealthItem({petId:p.id,kind:'vaccine',title:'Vacuna de prueba',date,completedAt:new Date().toISOString(),source:'owner',prevention:{lot:'LOTE-TEST'}})
+  return p.id
+ })
+ await page.goto(base+'#/pet/'+id+'/hoy')
+ await page.getByRole('button',{name:/^Vómito/}).click()
+ await page.waitForFunction(async id=>(await window.__petlog.repo.listEvents(id)).length===2,id)
+ await snap('01-hoy')
+ await page.getByRole('link',{name:'Agenda',exact:true}).click()
+ await page.getByRole('button',{name:'Calendario',exact:true}).or(page.getByRole('radio',{name:'Calendario',exact:true})).first().click()
+ await page.locator('.cal-grid').waitFor()
+ await snap('02-calendario')
+ await page.goto(base+'#/salud/'+id)
+ await page.getByRole('heading',{name:'Línea de tiempo'}).waitFor()
+ await page.getByRole('button',{name:'Toda la vida'}).click()
+ await page.getByText('Vacuna de prueba',{exact:true}).first().waitFor()
+ await snap('03-cronologia')
+ await page.getByRole('button',{name:'Ficha de urgencias'}).click()
+ await page.getByText('Alergia de prueba',{exact:true}).waitFor()
+ await snap('04-urgencias')
+ await page.goto(base+'#/consulta/'+id)
+ await page.getByRole('button',{name:'Compartir informe',exact:true}).click()
+ await page.getByLabel('Incluir fotografías').uncheck()
+ const pdf=page.waitForEvent('download',{timeout:60000})
+ await page.getByRole('button',{name:'Compartir informe en PDF'}).click()
+ const file=await pdf
+ const bytes=await fs.readFile(await file.path())
+ assert.equal(bytes.subarray(0,5).toString(),'%PDF-')
+ await fs.writeFile(out+'informe-prueba.pdf',bytes)
+ await page.goto(base+'#/profesional')
+ await page.getByRole('button',{name:'Nuevo paciente'}).click()
+ await page.getByLabel('Nombre').fill('Paciente profesional de prueba')
+ await page.getByRole('button',{name:'Guardar',exact:true}).click()
+ await page.getByRole('button',{name:'Nueva consulta'}).waitFor()
+ await page.getByRole('button',{name:'Nueva consulta'}).click()
+ await page.getByLabel('Profesional (identidad declarada)').fill('Profesional de prueba')
+ await page.getByLabel('Motivo de consulta').fill('Revisión de prueba')
+ await page.getByRole('button',{name:'Guardar',exact:true}).click()
+ await page.getByRole('button',{name:/Revisión de prueba/}).first().waitFor()
+ await snap('05-profesional')
+ assert.deepEqual(errors,[])
+ console.log('Mimuko 2: registro, calendario, cronología, urgencias, PDF y consulta profesional: OK')
+} finally { await browser.close() }

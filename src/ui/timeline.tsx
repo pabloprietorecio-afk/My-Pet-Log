@@ -3,9 +3,9 @@ import { useMemo } from 'react'
 import { repo } from '../data/instance'
 import { useDoseLogs, useEventTypes, useEvents, useTreatments } from '../data/hooks'
 import { describeEvent } from '../domain/eventTypes'
-import { doseText } from '../domain/schedule'
+import { recordedDose, duplicateDoseKeys, slotKey } from '../domain/schedule'
 import type { DoseLog, EventType, LogEvent, Treatment } from '../domain/types'
-import { formatDateTime, formatNumber, formatTime } from '../domain/time'
+import { formatDateTime, formatTime } from '../domain/time'
 import { Sheet, confirmDialog } from './components'
 import { TypeIcon } from './art/TypeIcon'
 import { EventSheet } from './EventSheet'
@@ -14,7 +14,7 @@ import { tl } from '../i18n'
 
 export type Entry =
   | { kind: 'event'; at: string; id: string; type: EventType; ev: LogEvent }
-  | { kind: 'dose'; at: string; id: string; log: DoseLog }
+  | { kind: 'dose'; at: string; id: string; log: DoseLog; conflict?: boolean }
 
 export function useEntries(petId: string, from?: Date, to?: Date) {
   const types = useEventTypes(petId)
@@ -29,7 +29,8 @@ export function useEntries(petId: string, from?: Date, to?: Date) {
       const type = tById.get(ev.typeId)
       if (type) out.push({ kind: 'event', at: ev.at, id: ev.id, type, ev })
     }
-    for (const log of logs ?? []) out.push({ kind: 'dose', at: log.at, id: log.id, log })
+    const conflicts = duplicateDoseKeys(logs ?? [])
+    for (const log of logs ?? []) out.push({ kind: 'dose', at: log.at, id: log.id, log, conflict: !!log.treatmentId && !!log.scheduledAt && conflicts.has(slotKey(log.treatmentId, log.scheduledAt)) })
     return out.sort((a, b) => b.at.localeCompare(a.at))
   }, [types, events, logs])
   const ready = types !== undefined && events !== undefined && logs !== undefined
@@ -38,9 +39,7 @@ export function useEntries(petId: string, from?: Date, to?: Date) {
 
 export function doseName(log: DoseLog, trById: Map<string, Treatment>) {
   const t = log.treatmentId ? trById.get(log.treatmentId) : undefined
-  const name = t?.name ?? log.adHoc?.name ?? tl('Medicamento')
-  const dose = t ? doseText(t) : log.adHoc?.dose !== undefined ? `${formatNumber(log.adHoc.dose)} ${log.adHoc.unit ?? ''}`.trim() : ''
-  return { name, dose }
+  return recordedDose(log, t)
 }
 
 /** Contenido de una fila de cronología: hora · icono · tipo y detalle. */
@@ -73,7 +72,7 @@ export function EntryRow({ e, trById }: { e: Entry; trById: Map<string, Treatmen
         <span className="lab">
           {name} {dose && <span className="muted" style={{ fontWeight: 600 }}>{dose}</span>}
         </span>
-        <span className="det">{tl('Medicación')}</span>
+        <span className="det">{e.conflict ? tl('Posible duplicado: revisar historial') : tl('Medicación')}</span>
       </span>
       <span className={`badge ${skipped ? '' : 'ok'}`}>{skipped ? tl('Omitida') : tl('Dada')}</span>
     </>
@@ -124,6 +123,7 @@ export function EntryEditor({ petId, entry, trById, onClose }: { petId: string; 
           <span className={`badge ${skipped ? '' : 'ok'}`}>{skipped ? tl('Omitida') : tl('Dada')}</span>
         </div>
       </div>
+      {entry.conflict && <p role="alert" className="error">{tl('Posible duplicado: revisar historial')}</p>}
       <p className="hint">{tl('Para corregir una toma, elimínala y vuelve a registrarla desde Medicación.')}</p>
     </Sheet>
   )

@@ -37,10 +37,23 @@ export function slotsInRange(t: Treatment, from: Date, to: Date): Slot[] {
       const at = withTime(d, hhmm)
       if (at < from || at > to) continue
       if (end && at > end) continue
-      out.push({ treatmentId: t.id, scheduledAt: at.toISOString(), at })
+      const iso = at.toISOString()
+      if (t.excludedSlots?.includes(iso)) continue
+      if (t.effectiveFrom && iso < t.effectiveFrom) continue
+      if (t.effectiveUntil && iso >= t.effectiveUntil && !t.retainedSlots?.includes(iso)) continue
+      out.push({ treatmentId: t.id, scheduledAt: iso, at })
     }
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime())
+}
+
+/** Encuentra el hueco temporal más cercano, aunque ya esté registrado.
+ * No saltar a otra toma por un toque repetido. Una toma real fuera de la ventana se registra como adicional.
+ */
+export function nearestScheduledSlot(t: Treatment, at: Date): Slot | null {
+  const best = slotsInRange(t, addDays(startOfLocalDay(at), -1), endOfLocalDay(addDays(at, 1)))
+    .sort((a,b) => Math.abs(a.at.getTime()-at.getTime()) - Math.abs(b.at.getTime()-at.getTime()))[0]
+  return best && Math.abs(best.at.getTime()-at.getTime()) <= Math.max(t.graceMinutes*2,180)*60_000 ? best : null
 }
 
 /** Estado de un hueco según su registro (si existe) y la hora actual. */
@@ -54,7 +67,7 @@ export function doseState(
   if (log) {
     if (log.status === 'skipped') return 'skipped'
     const delayMin = (Date.parse(log.at) - scheduled) / 60_000
-    return delayMin > graceMinutes ? 'late' : 'given'
+    return delayMin > (log.prescription?.graceMinutes ?? graceMinutes) ? 'late' : 'given'
   }
   const diffMin = (now.getTime() - scheduled) / 60_000
   if (diffMin < -graceMinutes) return 'upcoming'
@@ -80,16 +93,63 @@ export function doseStateLabel(state: DoseState, scheduledAt: ISODateTime, now: 
   }
 }
 
-/** Mapa hueco → log (si hay duplicados gana el más reciente). */
-export function indexLogs(logs: DoseLog[]): Map<string, DoseLog> {
-  const map = new Map<string, DoseLog>()
+/** Mapa hueco → registro. No se oculta una administración por una omisión concurrente. */
+export function doseGroups(logs: DoseLog[]): Map<string, DoseLog[]> {
+  const groups = new Map<string, DoseLog[]>()
   for (const l of logs) {
     if (l.deletedAt || !l.treatmentId || !l.scheduledAt) continue
-    const k = slotKey(l.treatmentId, l.scheduledAt)
-    const prev = map.get(k)
-    if (!prev || prev.updatedAt < l.updatedAt) map.set(k, l)
+    const k=slotKey(l.treatmentId,l.scheduledAt)
+    const group=groups.get(k)??[]
+    group.push(l); groups.set(k,group)
+  }
+  return groups
+}
+
+/** Solo vale si TODOS los registros conocidos aceptan la misma decisión.
+ * Un registro nuevo o una conciliación concurrente incompatible reabre el aviso.
+ */
+export function reconciledId(group: DoseLog[]): string | undefined {
+  if(group.length<2)return undefined
+  const r=group[0].reconciliation
+  if(!r)return undefined
+  const ids=group.map(l=>l.id).sort()
+  if(JSON.stringify(ids)!==JSON.stringify([...r.members].sort())||!ids.includes(r.selectedId))return undefined
+  if(!group.every(l=>l.reconciliation?.id===r.id&&l.reconciliation.selectedId===r.selectedId&&JSON.stringify([...l.reconciliation.members].sort())===JSON.stringify(ids)))return undefined
+  return r.selectedId
+}
+
+export function indexLogs(logs: DoseLog[]): Map<string, DoseLog> {
+  const map=new Map<string,DoseLog>()
+  for(const [k,group] of doseGroups(logs)){
+    const selected=reconciledId(group)
+    const ordered=[...group].sort((a,b)=>Number(b.status==='given')-Number(a.status==='given')||b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id))
+    map.set(k,group.find(l=>l.id===selected)??ordered[0])
   }
   return map
+}
+
+export function duplicateDoseKeys(logs: DoseLog[]): Set<string> {
+  return new Set([...doseGroups(logs)].filter(([,g])=>g.length>1&&!reconciledId(g)).map(([k])=>k))
+}
+export function reconciliationLabels(logs:DoseLog[]):Map<string,'selected'|'duplicate'> {
+  const result=new Map<string,'selected'|'duplicate'>()
+  for(const group of doseGroups(logs).values()){
+    const id=reconciledId(group)
+    if(id)for(const l of group)result.set(l.id,l.id===id?'selected':'duplicate')
+  }
+  return result
+}
+
+/** Nunca presentar la pauta actual como si fuera una dosis histórica comprobada. */
+export function recordedDose(log: DoseLog, treatment?: Treatment): { name: string; dose: string } {
+  const p = log.prescription ?? log.adHoc
+  const actual = log.reportedDose
+  const declared = actual ? `${formatNumber(actual.dose, 6)} ${actual.unit}`.trim() : undefined
+  return {
+    name: p?.name ?? treatment?.name ?? tl('Medicamento'),
+    dose: declared ? tl('Dosis declarada: {0}', declared) + (log.prescription ? ` · ${tl('Pauta')}: ${doseText(log.prescription)}` : '') : p?.dose !== undefined ? `${formatNumber(p.dose, 6)} ${p.unit ?? ''}`.trim() :
+      log.treatmentId ? tl('Dosis histórica no registrada') : '',
+  }
 }
 
 export interface AdherenceRow {
@@ -127,6 +187,7 @@ export function adherence(
     let unrecorded = 0
     let pending = 0
     const matched = new Set<string>()
+    const matchedSlots = new Set(slots.map(s => s.scheduledAt))
     for (const s of slots) {
       const k = slotKey(t.id, s.scheduledAt)
       const log = index.get(k)
@@ -145,6 +206,7 @@ export function adherence(
         l.treatmentId === t.id &&
         l.status === 'given' &&
         !matched.has(l.id) &&
+        (!l.scheduledAt || (!matchedSlots.has(l.scheduledAt) && index.get(slotKey(t.id,l.scheduledAt))?.id===l.id)) &&
         l.at >= fromIso &&
         l.at <= toIso,
     ).length
@@ -167,6 +229,9 @@ export function adherence(
 /** ¿El tratamiento está activo en la fecha dada? */
 export function isTreatmentActive(t: Treatment, now: Date): boolean {
   if (t.deletedAt) return false
+  const iso = now.toISOString()
+  if (t.effectiveFrom && iso < t.effectiveFrom) return false
+  if (t.effectiveUntil && iso >= t.effectiveUntil) return false
   const today = toLocalDate(now)
   if (t.startDate > today) return false
   if (t.endDate && t.endDate < today) return false
@@ -187,6 +252,11 @@ export function scheduleText(t: Pick<Treatment, 'mode' | 'times' | 'everyDays'>)
 /** Campos que, si cambian, alteran el calendario de huecos. */
 export function scheduleChanged(a: Treatment, b: Partial<Treatment>): boolean {
   const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y)
+  if (b.name !== undefined && b.name !== a.name) return true
+  if (b.dose !== undefined && b.dose !== a.dose) return true
+  if (b.unit !== undefined && b.unit !== a.unit) return true
+  if (b.graceMinutes !== undefined && b.graceMinutes !== a.graceMinutes) return true
+  if ('endDate' in b && b.endDate !== a.endDate) return true
   if (b.mode !== undefined && b.mode !== a.mode) return true
   if (b.everyDays !== undefined && b.everyDays !== a.everyDays) return true
   if (b.startDate !== undefined && b.startDate !== a.startDate) return true

@@ -1,0 +1,181 @@
+import {initializeApp,getApps,type FirebaseApp,type FirebaseOptions} from 'firebase/app'
+import {initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
+import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,query,where,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
+import {FIREBASE_CONFIG} from '../sync/config'
+import {importKeys,newRawKey,randomToken,seal,open} from '../sync/crypto'
+import {parseClinicalSnapshot,type ClinicalSnapshot} from '../domain/clinicalSnapshot'
+import {tl} from '../i18n'
+export const CLINIC_ENABLED=import.meta.env.VITE_MIMUKO_CLINIC_ENABLED==='true'&&!!FIREBASE_CONFIG
+export type GrantRef={id:string;key:string}
+export type OwnerGrant=GrantRef&{owner:string;petId:string;reader:string;documents:boolean;expiresAt:number;digest?:string}
+export type VetIdentity={uid:string;name:string;clinic:string}
+export interface ConsultationInput{reason:string;findings:string;assessment:string;plan:string;followup?:string}
+export interface ClinicalConsultation extends ConsultationInput {id:string;author:string;name:string;clinic:string;at:string}
+type Grant={owner:string;reader:string;active:boolean;expiresAt:Timestamp;version:string;count:number;updatedAt:Timestamp}
+type Chunk={index:number;iv:string;ct:string}
+const deny=()=>Error(tl('Acceso clínico no disponible o revocado.'))
+export const grantCode=(r:GrantRef)=>'MC1.'+r.id+'.'+r.key
+export function parseGrantCode(code:string):GrantRef{
+ const m=code.trim().match(/^MC1\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$/)
+ if(!m)throw Error(tl('Código clínico no válido.'))
+ return {id:m[1],key:m[2]}
+}
+export function splitSnapshot(s:ClinicalSnapshot){
+ const text=JSON.stringify(s),chunks:string[]=[]
+ for(let i=0;i<text.length;i+=85000)chunks.push(text.slice(i,i+85000))
+ if(chunks.length>250)throw Error(tl('La historia clínica es demasiado grande. Prueba sin los archivos adjuntos.'))
+ return chunks
+}
+export async function encodeSnapshot(ref:GrantRef,snapshot:ClinicalSnapshot,version:string):Promise<Chunk[]>{
+ const k=await importKeys(ref.key)
+ return Promise.all(splitSnapshot(snapshot).map(async(text,index)=>({index,...await seal(k,{id:ref.id,version,index,text})})))
+}
+export async function decodeSnapshot(ref:GrantRef,version:string,count:number,chunks:Chunk[]){
+ if(count<1||count>250||chunks.length!==count)throw deny()
+ const k=await importKeys(ref.key),sorted=chunks.slice().sort((a,b)=>a.index-b.index),parts:string[]=[]
+ for(let i=0;i<sorted.length;i++){
+  const c=sorted[i],p=await open<{id:string;version:string;index:number;text:string}>(k,c)
+  if(c.index!==i||p.id!==ref.id||p.version!==version||p.index!==i||typeof p.text!=='string')throw deny()
+  parts.push(p.text)
+ }
+ return parseClinicalSnapshot(parts.join(''))
+}
+export class ClinicalAccess {
+ private auth:Auth
+ private db:Firestore
+ constructor(private role:'owner'|'vet',config:FirebaseOptions=FIREBASE_CONFIG!,opts:{name?:string;emulator?:{firestore:string;auth:string}}={}){
+  if(!config)throw deny()
+  const name=opts.name??'mimuko-clinic-'+role
+  const existing=getApps().find(a=>a.name===name)
+  const app:FirebaseApp=existing??initializeApp(config,name)
+  this.auth=existing?getAuth(app):initializeAuth(app,{persistence:opts.emulator?inMemoryPersistence:role==='vet'?inMemoryPersistence:[indexedDBLocalPersistence,browserLocalPersistence]})
+  this.db=getFirestore(app)
+  if(opts.emulator&&!existing){const [host,port]=opts.emulator.firestore.split(':');connectFirestoreEmulator(this.db,host,Number(port));connectAuthEmulator(this.auth,'http://'+opts.emulator.auth,{disableWarnings:true})}
+ }
+ private grant(id:string){return doc(this.db,'clinicalGrants',id)}
+ async uid():Promise<string>{
+  await this.auth.authStateReady()
+  const u=this.auth.currentUser
+  if(!u||u.isAnonymous)throw deny()
+  const token=await getIdTokenResult(u)
+  if(token.claims.email_verified!==true)throw deny()
+  return u.uid
+ }
+ async ownerSession(){
+  if(this.role!=='owner')throw deny()
+  await this.auth.authStateReady()
+  const u=this.auth.currentUser
+  if(!u||u.isAnonymous)return null
+  await u.reload()
+  const token=await getIdTokenResult(u,true)
+  return token.claims.email_verified===true?{uid:u.uid,email:u.email??''}:null
+ }
+ async ownerLogin(email:string,password:string){
+  if(this.role!=='owner')throw deny()
+  const credential=await signInWithEmailAndPassword(this.auth,email.trim(),password)
+  await credential.user.reload()
+  if(!credential.user.emailVerified){await signOut(this.auth);throw deny()}
+  const session=await this.ownerSession()
+  if(!session){await signOut(this.auth);throw deny()}
+  return session
+ }
+ async registerOwner(email:string,password:string){
+  if(this.role!=='owner')throw deny()
+  const c=await createUserWithEmailAndPassword(this.auth,email.trim(),password)
+  try{await sendEmailVerification(c.user)}finally{await signOut(this.auth)}
+ }
+ async resetPassword(email:string){await sendPasswordResetEmail(this.auth,email.trim())}
+ async listOwnerGrants(){
+  if(this.role!=='owner')throw deny()
+  const uid=await this.uid()
+  const rows=await getDocs(query(collection(this.db,'clinicalGrants'),where('owner','==',uid)))
+  return rows.docs.map(d=>({id:d.id,...d.data() as Grant}))
+ }
+ async login(email:string,password:string){
+  if(this.role!=='vet')throw deny()
+  await signInWithEmailAndPassword(this.auth,email.trim(),password)
+  try{return await this.identity()}catch(e){await signOut(this.auth);throw e}
+ }
+ async identity():Promise<VetIdentity>{
+  const u=this.auth.currentUser
+  if(!u||this.role!=='vet')throw deny()
+  const token=await getIdTokenResult(u,true)
+  if(token.claims.veterinarian!==true||token.claims.email_verified!==true)throw deny()
+  const s=await getDoc(doc(this.db,'verifiedVeterinarians',u.uid)),v=s.data()
+  if(!s.exists()||v?.active!==true||typeof v.name!=='string'||typeof v.clinic!=='string')throw deny()
+  return {uid:u.uid,name:v.name,clinic:v.clinic}
+ }
+ async logout(){await signOut(this.auth)}
+ async create(petId:string,reader:string,documents:boolean,days:number):Promise<OwnerGrant>{
+  if(this.role!=='owner'||!reader.trim()||reader.length>128||!Number.isInteger(days)||days<1||days>90)throw deny()
+  const owner=await this.uid(),id=randomToken(16),key=newRawKey(),expiresAt=Date.now()+days*86400000-60000
+  await setDoc(this.grant(id),{owner,reader:reader.trim(),active:true,expiresAt:Timestamp.fromMillis(expiresAt),version:'',count:0,updatedAt:serverTimestamp()})
+  return {id,key,owner,petId,reader:reader.trim(),documents,expiresAt}
+ }
+ async status(ref:Pick<GrantRef,'id'>):Promise<Grant>{
+  await this.uid()
+  const s=await getDoc(this.grant(ref.id))
+  if(!s.exists())throw deny()
+  const g=s.data() as Grant
+  if(this.role==='vet'&&(!g.active||g.expiresAt.toMillis()<=Date.now()))throw deny()
+  return g
+ }
+ async publish(ref:GrantRef,snapshot:ClinicalSnapshot){
+  if(this.role!=='owner')throw deny()
+  const g=await this.status(ref)
+  if(!g.active||g.expiresAt.toMillis()<=Date.now())throw deny()
+  const version=randomToken(16),chunks=await encodeSnapshot(ref,snapshot,version),root=this.grant(ref.id)
+  // Una versión anterior permanece visible hasta completar y publicar la nueva.
+  for(let i=0;i<chunks.length;i+=8){
+   const b=writeBatch(this.db)
+   for(const c of chunks.slice(i,i+8))b.set(doc(root,'snapshots',version,'chunks',String(c.index)),c)
+   await b.commit()
+  }
+  await updateDoc(root,{version,count:chunks.length,updatedAt:serverTimestamp()})
+  // La versión anterior ya no es accesible al lector; eliminación de mejor esfuerzo.
+  if(g.version){try{await this.deleteVersion(root,g.version,g.count)}catch{/* inaccessible previous version */}}
+ }
+ private async deleteVersion(root:DocumentReference,version:string,count:number){
+  for(let i=0;i<count;i+=100){
+   const b=writeBatch(this.db)
+   for(let j=i;j<Math.min(i+100,count);j++)b.delete(doc(root,'snapshots',version,'chunks',String(j)))
+   await b.commit()
+  }
+ }
+ async revoke(ref:Pick<GrantRef,'id'>){
+  if(this.role!=='owner')throw deny()
+  const g=await this.status(ref)
+  if(g.active)await updateDoc(this.grant(ref.id),{active:false,updatedAt:serverTimestamp()})
+ }
+ async read(ref:GrantRef){
+  const g=await this.status(ref)
+  if(!g.version||!g.count)throw deny()
+  const rows=await getDocs(collection(this.grant(ref.id),'snapshots',g.version,'chunks'))
+  const snapshot=await decodeSnapshot(ref,g.version,g.count,rows.docs.map(d=>d.data() as Chunk))
+  const notes=await this.consultations(ref)
+  const latest=await this.status(ref)
+  if(!latest.active||latest.expiresAt.toMillis()<=Date.now()||latest.version!==g.version)throw deny()
+  return {snapshot,notes,expiresAt:g.expiresAt.toMillis()}
+ }
+ async consultations(ref:GrantRef):Promise<ClinicalConsultation[]>{
+  await this.uid()
+  const k=await importKeys(ref.key),rows=await getDocs(collection(this.grant(ref.id),'consultations'))
+  const out:ClinicalConsultation[]=[]
+  for(const d of rows.docs){
+   const row=d.data() as {author:string;name:string;clinic:string;at:Timestamp;iv:string;ct:string}
+   const value=await open<ConsultationInput&{grant:string;id:string}>(k,row)
+   if(value.grant!==ref.id||value.id!==d.id)throw deny()
+   out.push({id:d.id,author:row.author,name:row.name,clinic:row.clinic,at:row.at.toDate().toISOString(),reason:value.reason,findings:value.findings,assessment:value.assessment,plan:value.plan,followup:value.followup})
+  }
+  return out.sort((a,b)=>b.at.localeCompare(a.at))
+ }
+ async addConsultation(ref:GrantRef,n:ConsultationInput){
+  const vet=await this.identity()
+  if(!n.reason.trim()||[n.reason,n.findings,n.assessment,n.plan].some(s=>s.length>5000))throw deny()
+  const id=randomToken(16),box=await seal(await importKeys(ref.key),{...n,grant:ref.id,id})
+  await setDoc(doc(this.grant(ref.id),'consultations',id),{author:vet.uid,name:vet.name,clinic:vet.clinic,at:serverTimestamp(),...box})
+ }
+}
+let owner:ClinicalAccess|undefined,vet:ClinicalAccess|undefined
+export function ownerAccess(){if(!CLINIC_ENABLED)throw deny();return owner??=new ClinicalAccess('owner')}
+export function vetAccess(){if(!CLINIC_ENABLED)throw deny();return vet??=new ClinicalAccess('vet')}

@@ -66,6 +66,16 @@ export function parseBackup(text: string): BackupFile {
   checkRows('treatments', data.treatments, ['petId', 'name'])
   checkRows('doseLogs', data.doseLogs, ['petId', 'at', 'status'])
   if (data.expenses !== undefined) checkRows('expenses', data.expenses, ['petId', 'date', 'currency', 'category'])
+  if (data.healthItems !== undefined) checkRows('healthItems', data.healthItems, ['petId', 'kind', 'title', 'date', 'source'])
+  if (data.professionalCases !== undefined) {
+    checkRows('professionalCases', data.professionalCases, [])
+    for (const c of data.professionalCases as unknown[]) {
+      if(!isObj(c)||!isObj(c.snapshot)||!isObj(c.snapshot.pet)||!isStr(c.snapshot.pet.id)||!isStr(c.snapshot.pet.name)||
+        !isStr(c.snapshot.exportedAt)||!Array.isArray(c.notes)||!Array.isArray(c.snapshot.types)||!Array.isArray(c.snapshot.events)||
+        !Array.isArray(c.snapshot.treatments)||!Array.isArray(c.snapshot.doseLogs)||!Array.isArray(c.snapshot.healthItems))
+        throw new BackupError(tl('El archivo clínico no es válido.'))
+    }
+  }
   return raw as unknown as BackupFile
 }
 

@@ -29,6 +29,7 @@ const SCENE: Record<string, Scene> = {
   botones: 'form',
   consejos: 'history',
   gastos: 'history',
+  agenda: 'history',
 }
 
 /** Subpantallas de detalle: cabecera con «volver» y sin navegación inferior. */
@@ -37,6 +38,7 @@ const SUB: Record<string, string> = {
   botones: tl('Personalizar botones'),
   consejos: tl('Consejos'),
   gastos: tl('Gastos'),
+  agenda: tl('Agenda'),
 }
 
 export function PetShell() {
@@ -163,6 +165,8 @@ export function PetShell() {
               </span>
               <IconNext />
             </button>
+            <button className="list-item" onClick={() => go(`/pet/${pet.id}/agenda`)}><span className="ico"><IconToday/></span><span className="txt"><b>{tl('Agenda')}</b><small>{tl('Archivo sanitario')}</small></span><IconNext/></button>
+            <button className="list-item" onClick={() => go(`/consulta/${pet.id}`)}><span className="ico"><IconDoc/></span><span className="txt"><b>{tl('Modo consulta veterinaria')}</b></span><IconNext/></button>
             <button className="list-item" onClick={() => go(`/pet/${pet.id}/gastos`)}>
               <span className="ico" aria-hidden="true">
                 <SettingIcon name="wallet" />

@@ -53,6 +53,7 @@ export async function initStorage(): Promise<StorageInit> {
     }
     mirror.start()
   }
+  await repo.migrateCarePresets()
   return out
 }
 

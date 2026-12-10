@@ -65,6 +65,7 @@ export type InputKind = 'none' | 'level' | 'number' | 'text'
 export interface EventType extends Entity {
   petId: string
   key: EventKey
+  preset?: string
   label: string
   emoji: string
   input: InputKind
@@ -79,6 +80,8 @@ export interface LogEvent extends Entity {
   typeId: string
   at: ISODateTime
   level?: number
+  presence?: 'present'|'absent'
+  durationMinutes?: number
   value?: number
   unit?: string
   note?: string
@@ -103,6 +106,12 @@ export interface Treatment extends Entity {
   /** Margen (min) alrededor de la hora para considerar la toma "a tiempo". */
   graceMinutes: number
   notes?: string
+  /** Vigencia exacta de cada revisión, sin reescribir tomas anteriores. Fin exclusivo. */
+  effectiveFrom?: ISODateTime
+  effectiveUntil?: ISODateTime
+  revisionOf?: string
+  retainedSlots?: ISODateTime[]
+  excludedSlots?: ISODateTime[]
 }
 
 export type DoseStatus = 'given' | 'skipped'
@@ -115,6 +124,14 @@ export interface DoseLog extends Entity {
   /** Toma programada a la que corresponde (instante exacto del hueco). */
   scheduledAt?: ISODateTime
   status: DoseStatus
+  /** Pauta registrada en ese instante; las tomas antiguas pueden no tenerla. */
+  prescription?: { name: string; dose: number; unit: string; graceMinutes: number }
+  /** Identificador local del dispositivo, no identidad profesional verificada. */
+  recordedBy?: string
+  /** Cantidad que el cuidador declaró haber administrado, si la especificó. No modifica la pauta. */
+  reportedDose?: { dose: number; unit: string }
+  /** Conciliación de registros duplicados, no eliminación de las observaciones originales. */
+  reconciliation?: { id: string; selectedId: string; members: string[]; at: ISODateTime; by: string }
   /** Toma suelta, sin tratamiento asociado. */
   adHoc?: { name: string; dose?: number; unit?: string }
   note?: string
@@ -145,14 +162,36 @@ export interface Expense extends Entity {
   attachment?: Attachment
 }
 
+/** Registros preventivos y clínicos introducidos por propietario/cuidador. */
+export type HealthKind = 'vaccine' | 'deworming' | 'visit' | 'lab' | 'document' | 'surgery' | 'routine' | 'insurance' | 'microchip' | 'condition'
+
+export interface HealthItem extends Entity {
+  petId: string
+  kind: HealthKind
+  title: string
+  date: LocalDate
+  time?: string
+  completedAt?: ISODateTime
+  /** Fecha indicada expresamente por el usuario, no calculada por la aplicación. */
+  nextDate?: LocalDate
+  prevention?: {product?:string; manufacturer?:string; lot?:string; route?:'internal'|'external'|'other'; administeredBy?:string}
+  note?: string
+  attachment?: Attachment
+  /** Transcripción automática no validada, nunca diagnóstico ni resultado confirmado. */
+  extractedText?: string
+  source: 'owner' | 'document'
+  recordedBy?: string
+}
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark'
   /** instant: el toque registra. sheet: abre la hoja de detalle primero. */
   tapMode: 'instant' | 'sheet'
   /** Leer en voz alta lo que se anota por voz. */
   voiceSpeak?: boolean
+  reminders?: {enabled:boolean;medication:boolean;agenda:boolean;leadMinutes:number}
   deviceId: string
   schemaVersion: number
 }
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 3
