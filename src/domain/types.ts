@@ -65,6 +65,7 @@ export type InputKind = 'none' | 'level' | 'number' | 'text'
 export interface EventType extends Entity {
   petId: string
   key: EventKey
+  preset?: string
   label: string
   emoji: string
   input: InputKind
@@ -79,6 +80,8 @@ export interface LogEvent extends Entity {
   typeId: string
   at: ISODateTime
   level?: number
+  presence?: 'present'|'absent'
+  durationMinutes?: number
   value?: number
   unit?: string
   note?: string

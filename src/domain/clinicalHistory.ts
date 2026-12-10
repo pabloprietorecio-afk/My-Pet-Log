@@ -1,5 +1,5 @@
 import type {DoseLog,EventType,HealthItem,LogEvent,Treatment} from './types'
-import {describeEvent} from './eventTypes'
+import {describeEvent,presetIsSymptom} from './eventTypes'
 import {clinicalItem,healthLabel,healthEmoji,preventionDetail} from './health'
 import {doseText,recordedDose,duplicateDoseKeys,slotKey} from './schedule'
 import {parseLocalDate,toLocalDate,withTime,addDays,startOfLocalDay,endOfLocalDay} from './time'
@@ -8,7 +8,7 @@ export type HistoryScale='day'|'week'|'month'|'quarter'|'year'|'life'
 export type HistoryCategory='care'|'symptoms'|'medicine'|'clinical'
 export interface ClinicalEntry {
  id:string;at:string;title:string;detail:string;category:HistoryCategory;icon:string;milestone:boolean;
- source:'owner'|'document'|'professional';dateOnly?:boolean;attachment?:HealthItem['attachment'];photo?:string;weight?:{value:number;unit:string}
+ source:'owner'|'document'|'professional';absence?:boolean;dateOnly?:boolean;attachment?:HealthItem['attachment'];photo?:string;weight?:{value:number;unit:string}
 }
 export const SCALE_DAYS:Record<Exclude<HistoryScale,'life'>,number>={day:1,week:7,month:30,quarter:90,year:365}
 export function historyWindow(scale:HistoryScale,anchor:Date,earliest:Date,now:Date){
@@ -26,10 +26,10 @@ export function clinicalHistory(petId:string,types:EventType[],events:LogEvent[]
    if(e.deletedAt||e.petId!==petId)continue
    const t=tt.get(e.typeId)
    if(!t)continue
-   const symptom=['vomit','stool','symptom'].includes(t.key)
-   const milestone=t.key==='vet'||(symptom&&e.level===3)
+   const symptom=presetIsSymptom(t)
+   const milestone=t.key==='vet'||(symptom&&e.level===3&&e.presence!=='absent')
    const weight=t.key==='weight'&&typeof e.value==='number'&&Number.isFinite(e.value)&&e.value>0?{value:e.value,unit:e.unit??t.unit??'kg'}:undefined
-   entries.push({id:'event:'+e.id,at:e.at,title:t.label,detail:describeEvent(t,e),category:t.key==='vet'?'clinical':symptom?'symptoms':'care',icon:t.emoji,milestone,source:'owner',photo:e.photo,weight})
+   entries.push({id:'event:'+e.id,at:e.at,title:t.label,detail:describeEvent(t,e),category:t.key==='vet'?'clinical':symptom?'symptoms':'care',icon:t.emoji,milestone,source:'owner',photo:e.photo,weight,absence:e.presence==='absent'})
  }
  for(const l of localLogs){
    const t=l.treatmentId?tx.get(l.treatmentId):undefined,d=recordedDose(l,t)
@@ -61,7 +61,7 @@ export function symptomComparison(entries:ClinicalEntry[],date:string,now:Date){
  const pivot=parseLocalDate(date),start=startOfLocalDay(addDays(pivot,-7)),end=endOfLocalDay(addDays(pivot,6))
  const stats=(from:Date,to:Date)=>{
   const items=entries.filter(e=>Date.parse(e.at)>=from.getTime()&&Date.parse(e.at)<=to.getTime())
-  const symptoms=items.filter(e=>e.category==='symptoms')
+  const symptoms=items.filter(e=>e.category==='symptoms'&&!e.absence)
   const counts=new Map<string,number>()
   for(const s of symptoms)counts.set(s.title,(counts.get(s.title)??0)+1)
   return {days:new Set(items.filter(e=>e.id.startsWith('event:')||e.id.startsWith('dose:')).map(e=>toLocalDate(new Date(e.at)))).size,counts}

@@ -21,7 +21,7 @@ describe('repositorio', () => {
       'medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other',
     ])
     // Los botones de otras especies existen pero ocultos (se activan en «Personalizar»).
-    expect(types.filter((t) => t.hidden).map((t) => t.key).sort()).toEqual(['activity', 'shed', 'temperature'])
+    expect(types.filter((t) => t.hidden&&!t.preset).map((t) => t.key).sort()).toEqual(['activity', 'shed', 'temperature'])
     const events = await repo.listEvents(pet.id)
     expect(events).toHaveLength(1)
     expect(events[0].value).toBe(4.2)

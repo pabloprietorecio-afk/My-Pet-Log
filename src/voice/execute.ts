@@ -61,7 +61,7 @@ function when(at: Date, now: Date, said: boolean): string {
 async function apply(petId: string, a: VoiceAction, ctx: VoiceContext): Promise<Done | 'needsTreatment' | 'duplicate'> {
   if (a.kind === 'event') {
     const type = ctx.types(petId).find((t) => t.id === a.typeId)!
-    const ev = await repo.addEvent({ petId, typeId: a.typeId, at: a.at.toISOString(), level: a.level, value: a.value, unit: a.unit, note: a.note })
+    const ev = await repo.addEvent({ petId, typeId: a.typeId, at: a.at.toISOString(), level: a.level, presence:a.presence, value: a.value, unit: a.unit, note: a.note })
     const det = describeEvent(type, ev)
     return { kind: 'event', id: ev.id, typeId: type.id, typeKey: type.key, emoji: type.emoji, at: a.at, text: `${type.label}${det ? `, ${det}` : ''}${when(a.at, ctx.now, a.timeSaid)}` }
   }

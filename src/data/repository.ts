@@ -1,7 +1,7 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie'
 import type { ProfessionalCase } from './professional'
 import { newId } from '../domain/ids'
-import { displayLabel, LEGACY_EMOJI, missingBuiltinTypes, seedEventTypes } from '../domain/eventTypes'
+import { displayLabel, LEGACY_EMOJI, missingBuiltinTypes, seedEventTypes, missingCarePresets } from '../domain/eventTypes'
 import { scheduleChanged } from '../domain/schedule'
 import {
   SCHEMA_VERSION,
@@ -184,7 +184,8 @@ export class LocalRepository {
   async createPet(input: NewEntity<Pet>, initialWeight?: number): Promise<Pet> {
     return this.mutate(async () => {
       const pet = this.stamp<Pet>(input)
-      const types = seedEventTypes(pet.id, pet.createdAt, pet.species)
+      const standard = seedEventTypes(pet.id, pet.createdAt, pet.species)
+      const types = [...standard,...missingCarePresets(pet.id,standard,pet.createdAt,pet.species)]
       await this.db.transaction('rw', this.db.pets, this.db.eventTypes, this.db.events, async () => {
         await this.db.pets.add(pet)
         await this.db.eventTypes.bulkAdd(types)
@@ -203,6 +204,17 @@ export class LocalRepository {
       })
       return pet
     })
+  }
+
+  async migrateCarePresets():Promise<void>{
+    await this.mutate(()=>this.db.transaction('rw',this.db.pets,this.db.eventTypes,async()=>{
+      for(const p of await this.db.pets.toArray()){
+        if(!live(p))continue
+        const existing=await this.db.eventTypes.where('petId').equals(p.id).toArray()
+        const add=missingCarePresets(p.id,existing,new Date().toISOString(),p.species)
+        if(add.length)await this.db.eventTypes.bulkAdd(add)
+      }
+    }))
   }
 
   async updatePet(id: string, patch: Partial<NewEntity<Pet>>): Promise<Pet> {

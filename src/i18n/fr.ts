@@ -1073,6 +1073,18 @@ const d: Record<string, string> = {
  "Tipo de desparasitación": "Type de traitement antiparasitaire",
  "Interna": "Interne",
  "Externa": "Externe",
- "Calendario": "Calendrier"
+ "Calendario": "Calendrier",
+ "Micción": "Miction",
+ "Paseo": "Promenade",
+ "Descanso": "Repos",
+ "Condición corporal": "État corporel",
+ "Bienestar": "Bien-être",
+ "Dificultad respiratoria": "Difficulté respiratoire",
+ "Ausencia observada": "Absence observée",
+ "Duración: {0} min": "Durée : {0} min",
+ "Valor fuera de la escala.": "Valeur hors échelle.",
+ "Observación": "Observation",
+ "Presente": "Présent",
+ "Duración (minutos)": "Durée (minutes)"
 }
 export default d

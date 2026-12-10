@@ -385,9 +385,11 @@ export function buildReport(input: ReportInput): ReportModel {
   }
   for (const t of ordered) {
     const evs = events.filter((e) => e.typeId === t.id)
-    if (t.key === 'vomit') addSeries(t.id, t.label, evs)
-    else if (t.key === 'symptom') addSeries(t.id, t.label, evs)
-    else if (t.key === 'stool') addSeries(t.id, tl('Deposición blanda o diarrea'), evs.filter((e) => (e.level ?? 0) >= 2))
+    if (t.preset && !['urine','walk','sleep','bcs','wellbeing'].includes(t.preset)) addSeries(t.id,t.label,evs.filter(e=>e.presence!=='absent'))
+    else if (t.preset) continue
+    else if (t.key === 'vomit') addSeries(t.id, t.label, evs.filter(e=>e.presence!=='absent'))
+    else if (t.key === 'symptom') addSeries(t.id, t.label, evs.filter(e=>e.presence!=='absent'))
+    else if (t.key === 'stool') addSeries(t.id, tl('Deposición blanda o diarrea'), evs.filter((e) => e.presence!=='absent' && (e.level ?? 0) >= 2))
     else if ((t.key === 'custom' || t.key === 'shed') && t.input !== 'number') addSeries(t.id, t.label, evs)
   }
 
@@ -410,7 +412,7 @@ export function buildReport(input: ReportInput): ReportModel {
     period.to,
   )
   const customValues = ordered
-    .filter((t) => t.key !== 'weight' && t.input === 'number')
+    .filter((t) => t.key !== 'weight' && (t.input === 'number'||(!!t.preset&&!!t.unit)))
     .map((t) => ({
       label: t.label,
       unit: t.unit ?? '',

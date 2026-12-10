@@ -6,7 +6,7 @@
  *
  * Solo organiza lo que dice el usuario: no interpreta síntomas ni da consejos.
  */
-import { levelOptions } from '../domain/eventTypes'
+import { levelOptions, CARE_PRESETS, presetIsSymptom, presetValidValue } from '../domain/eventTypes'
 import type { EventKey, EventType, Treatment } from '../domain/types'
 
 export interface VoicePet {
@@ -25,7 +25,7 @@ export interface VoiceContext {
 }
 
 export type VoiceAction =
-  | { kind: 'event'; typeId: string; at: Date; level?: number; value?: number; unit?: string; note?: string; timeSaid: boolean }
+  | { kind: 'event'; typeId: string; at: Date; level?: number; value?: number; unit?: string; note?: string; presence?:'present'|'absent'; timeSaid: boolean }
   | { kind: 'dose'; treatmentId?: string; status: 'given' | 'skipped'; at: Date; timeSaid: boolean; reportedDose?: {dose:number;unit:string}; note?:string }
   | { kind: 'adhoc'; name: string; dose?: number; unit?: string; at: Date; timeSaid: boolean; note?:string }
 
@@ -364,7 +364,11 @@ function matchersFor(types: EventType[]): Matcher[] {
     out.push({ type: t, words: [norm(t.label)], byLabel: true })
   }
   for (const t of live) {
-    if (t.key === 'custom') continue
+    if (t.key === 'custom') {
+      const p=CARE_PRESETS.find(p=>p.id===t.preset)
+      if(p)out.push({type:t,words:p.aliases,byLabel:true})
+      continue
+    }
     out.push({ type: t, words: KEYWORDS[t.key], byLabel: false })
   }
   return out
@@ -522,7 +526,13 @@ export function parseVoice(raw: string, ctx: VoiceContext): VoiceResult {
         }
       }
     }
-    const lvl = levelFor(type, body)
+    if(type.preset==='walk'||type.preset==='sleep'){
+      const minutes=body.match(/\b(\d+(?:\.\d+)?)\s*(minutos?|min|horas?|h)\b/)
+      if(minutes){ev.value=Number(minutes[1])*(minutes[2].startsWith('h')?60:1);ev.unit='min'}
+    }
+    if(!presetValidValue(type,ev.value)){ev.value=undefined;ev.unit=undefined}
+    if(presetIsSymptom(type)&&/\b(sin|no ha tenido|no tuvo|no presenta)\b/.test(body))ev.presence='absent'
+    const lvl = ev.presence==='absent'?undefined:levelFor(type, body)
     if (lvl !== undefined) ev.level = lvl
     // Nota: en Veterinario/Otro/botones de texto, lo que sigue a la palabra clave; en el resto, tras «nota»/«porque».
     const noteAfter = body.match(/\b(?:nota|porque|observacion|comentario)\b (.+)$/)
