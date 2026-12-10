@@ -119,6 +119,8 @@ export interface DoseLog extends Entity {
   prescription?: { name: string; dose: number; unit: string; graceMinutes: number }
   /** Identificador local del dispositivo, no identidad profesional verificada. */
   recordedBy?: string
+  /** Cantidad que el cuidador declaró haber administrado, si la especificó. No modifica la pauta. */
+  reportedDose?: { dose: number; unit: string }
   /** Toma suelta, sin tratamiento asociado. */
   adHoc?: { name: string; dose?: number; unit?: string }
   note?: string

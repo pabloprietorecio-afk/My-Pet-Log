@@ -43,6 +43,15 @@ export function slotsInRange(t: Treatment, from: Date, to: Date): Slot[] {
   return out.sort((a, b) => a.at.getTime() - b.at.getTime())
 }
 
+/** Encuentra el hueco temporal más cercano, aunque ya esté registrado.
+ * No saltar a otra toma por un toque repetido. Una toma real fuera de la ventana se registra como adicional.
+ */
+export function nearestScheduledSlot(t: Treatment, at: Date): Slot | null {
+  const best = slotsInRange(t, addDays(startOfLocalDay(at), -1), endOfLocalDay(addDays(at, 1)))
+    .sort((a,b) => Math.abs(a.at.getTime()-at.getTime()) - Math.abs(b.at.getTime()-at.getTime()))[0]
+  return best && Math.abs(best.at.getTime()-at.getTime()) <= Math.max(t.graceMinutes*2,180)*60_000 ? best : null
+}
+
 /** Estado de un hueco según su registro (si existe) y la hora actual. */
 export function doseState(
   slot: Pick<Slot, 'scheduledAt'>,
@@ -107,9 +116,11 @@ export function duplicateDoseKeys(logs: DoseLog[]): Set<string> {
 /** Nunca presentar la pauta actual como si fuera una dosis histórica comprobada. */
 export function recordedDose(log: DoseLog, treatment?: Treatment): { name: string; dose: string } {
   const p = log.prescription ?? log.adHoc
+  const actual = log.reportedDose
+  const declared = actual ? `${formatNumber(actual.dose, 6)} ${actual.unit}`.trim() : undefined
   return {
     name: p?.name ?? treatment?.name ?? tl('Medicamento'),
-    dose: p?.dose !== undefined ? `${formatNumber(p.dose)} ${p.unit ?? ''}`.trim() :
+    dose: declared ? tl('Dosis declarada: {0}', declared) + (log.prescription ? ` · ${tl('Pauta')}: ${doseText(log.prescription)}` : '') : p?.dose !== undefined ? `${formatNumber(p.dose, 6)} ${p.unit ?? ''}`.trim() :
       log.treatmentId ? tl('Dosis histórica no registrada') : '',
   }
 }

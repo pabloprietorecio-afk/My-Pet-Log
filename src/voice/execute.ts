@@ -3,7 +3,7 @@
  */
 import { repo } from '../data/instance'
 import { describeEvent } from '../domain/eventTypes'
-import { doseText, isTreatmentActive, slotsInRange } from '../domain/schedule'
+import { isTreatmentActive, nearestScheduledSlot, recordedDose } from '../domain/schedule'
 import { addDays, endOfLocalDay, formatTime, startOfLocalDay, startOfWeek } from '../domain/time'
 import type { EventType, Pet, Treatment } from '../domain/types'
 import { parseVoice, type VoiceAction, type VoiceContext, type VoiceQuery, type VoiceResult } from './parse'
@@ -58,16 +58,7 @@ function when(at: Date, now: Date, said: boolean): string {
   return ` · ${at.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} ${hhmm(at)}`
 }
 
-/** Hueco de la toma más cercano a la hora dicha (o a ahora) que aún no está registrado. */
-function slotFor(t: Treatment, at: Date) {
-  const slots = slotsInRange(t, addDays(startOfLocalDay(at), -1), endOfLocalDay(at))
-    .sort((a, b) => Math.abs(a.at.getTime() - at.getTime()) - Math.abs(b.at.getTime() - at.getTime()))
-  const best = slots[0]
-  const limit = Math.max(t.graceMinutes * 2, 180) * 60_000
-  return best && Math.abs(best.at.getTime() - at.getTime()) <= limit ? best : null
-}
-
-async function apply(petId: string, a: VoiceAction, ctx: VoiceContext): Promise<Done | 'needsTreatment' | 'duplicate' | 'noSlot'> {
+async function apply(petId: string, a: VoiceAction, ctx: VoiceContext): Promise<Done | 'needsTreatment' | 'duplicate'> {
   if (a.kind === 'event') {
     const type = ctx.types(petId).find((t) => t.id === a.typeId)!
     const ev = await repo.addEvent({ petId, typeId: a.typeId, at: a.at.toISOString(), level: a.level, value: a.value, unit: a.unit, note: a.note })
@@ -75,18 +66,19 @@ async function apply(petId: string, a: VoiceAction, ctx: VoiceContext): Promise<
     return { kind: 'event', id: ev.id, typeId: type.id, typeKey: type.key, emoji: type.emoji, at: a.at, text: `${type.label}${det ? `, ${det}` : ''}${when(a.at, ctx.now, a.timeSaid)}` }
   }
   if (a.kind === 'adhoc') {
-    const log = await repo.logDose({ petId, at: a.at.toISOString(), status: 'given', adHoc: { name: a.name, dose: a.dose, unit: a.unit } })
+    const log = await repo.logDose({ petId, at: a.at.toISOString(), status: 'given', note:a.note, adHoc: { name: a.name, dose: a.dose, unit: a.unit } })
     return { kind: 'dose', id: log.id, typeKey: 'medication', at: a.at, text: `${a.name}${a.dose !== undefined ? ` ${a.dose} ${a.unit ?? ''}`.trimEnd() : ''} dada${when(a.at, ctx.now, a.timeSaid)}` }
   }
   if (!a.treatmentId) return 'needsTreatment'
   const t = ctx.treatments(petId).find((x) => x.id === a.treatmentId)!
-  const slot = t.mode === 'scheduled' ? slotFor(t, a.at) : null
-  if (t.mode === 'scheduled' && !slot) return 'noSlot'
+  const slot = t.mode === 'scheduled' ? nearestScheduledSlot(t, a.at) : null
   // Sin hora dicha, una toma programada se apunta a su hora de registro real (ahora); con hora dicha, a esa hora.
-  const { log, created } = await repo.logDoseResult({ petId, treatmentId: t.id, scheduledAt: slot?.scheduledAt, status: a.status, at: (a.status === 'skipped' && slot ? slot.at : a.at).toISOString() })
+  const { log, created } = await repo.logDoseResult({ petId, treatmentId: t.id, scheduledAt: slot?.scheduledAt, status: a.status, reportedDose:a.reportedDose, note:a.note, at: (a.status === 'skipped' && slot ? slot.at : a.at).toISOString() })
   if (!created) return 'duplicate'
   const verb = a.status === 'given' ? tl('dada') : tl('sin dar')
-  return { kind: 'dose', id: log.id, typeKey: 'medication', at: a.at, text: `${t.name} ${doseText(t)} ${verb}${slot ? tl(' (toma de las {0})', hhmm(slot.at)) : when(a.at, ctx.now, a.timeSaid)}` }
+  const d=recordedDose(log,t)
+  const extra=t.mode==='scheduled'&&!slot ? ` · ${tl('Toma fuera de horario')}` : ''
+  return { kind: 'dose', id: log.id, typeKey: 'medication', at: a.at, text: `${d.name} ${d.dose} ${verb}${slot ? tl(' (toma de las {0})', hhmm(slot.at)) : when(a.at, ctx.now, a.timeSaid)}${extra}` }
 }
 
 export async function undoLast(): Promise<string | null> {
@@ -129,8 +121,8 @@ async function answer(petId: string, q: VoiceQuery, ctx: VoiceContext): Promise<
 }
 
 /** Interpreta y ejecuta una frase. */
-export async function runVoice(text: string, currentPetId: string): Promise<Outcome> {
-  const ctx = await buildContext(currentPetId)
+export async function runVoice(text: string, currentPetId: string, now = new Date()): Promise<Outcome> {
+  const ctx = await buildContext(currentPetId, now)
   const r: VoiceResult = parseVoice(text, ctx)
   if (r.kind === 'none') return { kind: 'none', text }
   if (r.kind === 'help') return { kind: 'help' }
@@ -146,7 +138,6 @@ export async function runVoice(text: string, currentPetId: string): Promise<Outc
     const d = await apply(r.petId, a, ctx)
     if (d === 'needsTreatment') needsTreatment = true
     else if (d === 'duplicate') warnings.push(tl('Esta toma ya tiene un registro. Revisa el historial.'))
-    else if (d === 'noSlot') warnings.push(tl('Revisa las tomas programadas antes de registrar otra.'))
     else done.push(d)
   }
   lastBatch = done

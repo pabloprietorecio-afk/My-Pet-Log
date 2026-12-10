@@ -12,7 +12,7 @@ import {
   type Slot,
 } from '../domain/schedule'
 import type { DoseLog, Treatment } from '../domain/types'
-import { addDays, endOfLocalDay, formatTime, startOfLocalDay } from '../domain/time'
+import { endOfLocalDay, formatTime, startOfLocalDay } from '../domain/time'
 import { useToast } from './components'
 import { IconCheck } from './icons'
 import { tl } from '../i18n'
@@ -41,16 +41,6 @@ export function todaySlots(treatments: Treatment[], logs: DoseLog[], now: Date):
   return out.sort((a, b) => a.slot.at.getTime() - b.slot.at.getTime())
 }
 
-/** Hueco aún sin registrar más cercano a ahora (para el botón "Medicación"). */
-export function nearestOpenSlot(t: Treatment, logs: DoseLog[], now: Date): Slot | null {
-  const slots = slotsInRange(t, addDays(startOfLocalDay(now), -1), endOfLocalDay(now))
-    .sort((a, b) => Math.abs(a.at.getTime() - now.getTime()) - Math.abs(b.at.getTime() - now.getTime()))
-  const best = slots[0]
-  if (!best) return null
-  const limit = Math.max(t.graceMinutes * 2, 180) * 60_000
-  return Math.abs(best.at.getTime() - now.getTime()) <= limit && !indexLogs(logs).has(slotKey(t.id, best.scheduledAt)) ? best : null
-}
-
 const badgeClass: Record<DoseState, string> = {
   given: 'ok',
   late: 'warn',
@@ -68,10 +58,6 @@ export function useDoseActions(petId: string) {
   }
   return {
     async give(t: Treatment, slot: Slot | null) {
-      if (t.mode === 'scheduled' && !slot) {
-        toast.show(tl('Revisa las tomas programadas antes de registrar otra.'))
-        return false
-      }
       const { log, created } = await repo.logDoseResult({
         petId,
         treatmentId: t.id,
@@ -86,7 +72,7 @@ export function useDoseActions(petId: string) {
               <IconCheck />
             </span>
             <span className="msg">
-              💊 {t.name} {doseText(t)} {tl('dada')}
+              💊 {recordedDose(log,t).name} {recordedDose(log,t).dose} {tl('dada')}{t.mode === 'scheduled' && !slot ? ` · ${tl('Toma fuera de horario')}` : ''}
             </span>
             <span className="when">{formatTime(log.at)}</span>
           </div>

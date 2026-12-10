@@ -982,6 +982,9 @@ const d: Record<string, string> = {
  "Documento aportado por el propietario": "Document fourni par le propriétaire",
  "Ver menos": "Voir moins",
  "¿Eliminar este registro?": "Supprimer cet enregistrement ?",
- "Hora": "Heure"
+ "Hora": "Heure",
+ "Hacer foto": "Prendre une photo",
+ "Dosis declarada: {0}": "Dose déclarée : {0}",
+ "Toma fuera de horario": "Prise hors horaire"
 }
 export default d

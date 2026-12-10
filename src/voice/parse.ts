@@ -26,8 +26,8 @@ export interface VoiceContext {
 
 export type VoiceAction =
   | { kind: 'event'; typeId: string; at: Date; level?: number; value?: number; unit?: string; note?: string; timeSaid: boolean }
-  | { kind: 'dose'; treatmentId?: string; status: 'given' | 'skipped'; at: Date; timeSaid: boolean }
-  | { kind: 'adhoc'; name: string; dose?: number; unit?: string; at: Date; timeSaid: boolean }
+  | { kind: 'dose'; treatmentId?: string; status: 'given' | 'skipped'; at: Date; timeSaid: boolean; reportedDose?: {dose:number;unit:string}; note?:string }
+  | { kind: 'adhoc'; name: string; dose?: number; unit?: string; at: Date; timeSaid: boolean; note?:string }
 
 export type VoiceQuery =
   | { kind: 'count'; typeId: string; range: 'today' | 'yesterday' | 'week' }
@@ -470,7 +470,10 @@ export function parseVoice(raw: string, ctx: VoiceContext): VoiceResult {
     const tr = findTreatment(body, treatments)
     const skipped = SKIPPED.test(body)
     if (tr) {
-      actions.push({ kind: 'dose', treatmentId: tr.id, status: skipped ? 'skipped' : 'given', at, timeSaid })
+      const amount = body.match(/\b(\d+(?:\.\d+)?) ?(mg|miligramos?|ml|mililitros?|gotas?|comprimidos?|pastillas?|cc|ui)\b/)
+      const unit = amount ? unitOf(amount[2]) : null
+      const reportedDose = !skipped && amount && unit ? {dose:Number(amount[1]),unit} : undefined
+      actions.push({ kind: 'dose', treatmentId: tr.id, status: skipped ? 'skipped' : 'given', at, timeSaid, reportedDose })
       continue
     }
     // Toma suelta: «le he dado 5 mg de meloxicam»
@@ -536,7 +539,7 @@ export function parseVoice(raw: string, ctx: VoiceContext): VoiceResult {
   }
 
   if (tailNote) {
-    const last = [...actions].reverse().find((a) => a.kind === 'event') as Extract<VoiceAction, { kind: 'event' }> | undefined
+    const last = actions[actions.length - 1]
     if (last) last.note = last.note ? `${last.note}. ${tailNote}` : tailNote
   }
   if (!actions.length) return { kind: 'none', text: raw }

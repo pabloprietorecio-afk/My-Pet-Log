@@ -982,6 +982,9 @@ const d: Record<string, string> = {
  "Documento aportado por el propietario": "Documento fornecido pelo tutor",
  "Ver menos": "Ver menos",
  "¿Eliminar este registro?": "Eliminar este registo?",
- "Hora": "Hora"
+ "Hora": "Hora",
+ "Hacer foto": "Tirar fotografia",
+ "Dosis declarada: {0}": "Dose declarada: {0}",
+ "Toma fuera de horario": "Toma fora do horário"
 }
 export default d

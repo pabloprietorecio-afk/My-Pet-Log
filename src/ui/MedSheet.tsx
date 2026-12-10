@@ -1,20 +1,18 @@
 import { useState } from 'react'
 import { repo } from '../data/instance'
-import { useDoseLogs, useNow, useTreatments } from '../data/hooks'
+import { useNow, useTreatments } from '../data/hooks'
 import { DOSE_UNITS } from '../domain/eventTypes'
-import { doseText, isTreatmentActive, scheduleText } from '../domain/schedule'
-import { addDays, startOfLocalDay } from '../domain/time'
+import { doseText, isTreatmentActive, scheduleText, nearestScheduledSlot } from '../domain/schedule'
 import { Sheet } from './components'
 import { IconPlus } from './icons'
 import { TypeIcon } from './art/TypeIcon'
-import { nearestOpenSlot, useDoseActions } from './doses'
+import { useDoseActions } from './doses'
 import { tl } from '../i18n'
 
 /** Botón "Medicación": un toque por tratamiento, o una toma suelta. */
 export function MedSheet({ petId, onClose, onNewTreatment }: { petId: string; onClose: () => void; onNewTreatment: () => void }) {
   const treatments = useTreatments(petId)
   const now = useNow()
-  const logs = useDoseLogs(petId, addDays(startOfLocalDay(now), -1))
   const act = useDoseActions(petId)
   const [adHoc, setAdHoc] = useState(false)
   const [name, setName] = useState('')
@@ -37,7 +35,7 @@ export function MedSheet({ petId, onClose, onNewTreatment }: { petId: string; on
             <button
               className="btn primary sm"
               onClick={async () => {
-                if (await act.give(t, nearestOpenSlot(t, logs ?? [], now))) onClose()
+                if (await act.give(t, nearestScheduledSlot(t, new Date()))) onClose()
               }}
             >
               {tl('Dada ahora')}
