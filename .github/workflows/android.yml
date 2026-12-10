@@ -66,6 +66,8 @@ jobs:
           if-no-files-found: ignore
 
       - name: Compilar la web y copiarla al proyecto Android
+        env:
+          VITE_MIMUKO_CLINIC_ENABLED: "true"
         run: |
           npm run build
           npx cap sync android
