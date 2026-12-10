@@ -8,7 +8,7 @@ export type HistoryScale='day'|'week'|'month'|'quarter'|'year'|'life'
 export type HistoryCategory='care'|'symptoms'|'medicine'|'clinical'
 export interface ClinicalEntry {
  id:string;at:string;title:string;detail:string;category:HistoryCategory;icon:string;milestone:boolean;
- source:'owner'|'document'|'professional';absence?:boolean;dateOnly?:boolean;attachment?:HealthItem['attachment'];photo?:string;weight?:{value:number;unit:string}
+ source:'owner'|'document'|'professional'|'accredited';absence?:boolean;dateOnly?:boolean;attachment?:HealthItem['attachment'];photo?:string;weight?:{value:number;unit:string}
 }
 export const SCALE_DAYS:Record<Exclude<HistoryScale,'life'>,number>={day:1,week:7,month:30,quarter:90,year:365}
 export function historyWindow(scale:HistoryScale,anchor:Date,earliest:Date,now:Date){

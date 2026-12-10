@@ -78,6 +78,7 @@ function ClinicalView({pet}:{pet:Pet}){
         <section className="health-card"><h2>{tl('Archivo sanitario')}</h2>{(records??[]).filter(r=>r.completedAt&&clinicalItem(r)).slice().reverse().map(r=><div key={r.id} className="clinical-line"><b>{r.title}</b><small>{healthLabel(r.kind)} · {formatDateTime(r.completedAt!)}</small>{r.note&&<p>{r.note}</p>}{r.attachment&&<small>{tl('Documento aportado por el propietario')}</small>}</div>)}</section>
         <button className="btn block" onClick={()=>setEmergency(true)}>{tl('Ficha de urgencias')}</button><ClinicalTimeline pet={pet}/>
         <button className="btn block" onClick={()=>setClinicalExport(true)}>{tl('Copia clínica cifrada')}</button>
+        <Link className="btn block" to={`/accesos/${pet.id}`}>{tl('Accesos veterinarios')}</Link>
         <p className="hint">{model?.disclaimer}</p>
       </div>
       {error&&<p className="error">{error}</p>}
