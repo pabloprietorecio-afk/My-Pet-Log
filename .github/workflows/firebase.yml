@@ -10,6 +10,8 @@ on:
       - 'src/data/**'
       - 'firebase/**'
       - 'tests/firebase-emulator.test.ts'
+      - 'tests/clinical-emulator.test.ts'
+      - 'package-lock.json'
       - '.github/workflows/firebase.yml'
   workflow_dispatch:
 
@@ -34,6 +36,10 @@ jobs:
         run: |
           npm ci
           npm ci --prefix firebase/test
+      - name: SDK administrativo solo para cuentas ficticias
+        run: npm install --prefix "$RUNNER_TEMP/mimuko-admin" --ignore-scripts --no-save firebase-admin@14.6.0
       - name: Reglas y sincronización contra los emuladores
+        env:
+          MIMUKO_TEST_ADMIN_DIR: ${{ runner.temp }}/mimuko-admin
         working-directory: firebase/test
         run: npm test
