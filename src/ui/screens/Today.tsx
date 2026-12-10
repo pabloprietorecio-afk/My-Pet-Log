@@ -188,7 +188,27 @@ export function Today() {
 
   return (
     <>
-      <div className="today-links"><Link className="btn" to="../agenda">{tl('Agenda')}</Link><Link className="btn" to={`/salud/${pet.id}`}>{tl('Salud')}</Link><Link className="btn" to={`/consulta/${pet.id}`}>{tl('Modo consulta veterinaria')}</Link></div>
+      <nav className="today-links" aria-label={pet.name}>
+        <Link to="../agenda" style={tintVars('medication') as CSSProperties}>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <ellipse cx="32" cy="56" rx="22" ry="4" fill="#283781" opacity=".14"/>
+            <rect x="10" y="12" width="44" height="42" rx="8" fill="#6776bf"/>
+            <rect x="10" y="10" width="44" height="41" rx="8" fill="#fff"/>
+            <path d="M10 18a8 8 0 0 1 8-8h28a8 8 0 0 1 8 8v6H10Z" fill="#6574d8"/>
+            <path d="M21 7v9m22-9v9" stroke="#394477" strokeWidth="5" strokeLinecap="round"/>
+            <path d="M18 31h5m5 0h5m-15 9h5m5 0h5" stroke="#c0c8e8" strokeWidth="4" strokeLinecap="round"/>
+            <circle cx="45" cy="43" r="10" fill="#4454ae"/>
+            <path d="m40 43 3 3 6-7" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+          <span>{tl('Agenda')}</span>
+        </Link>
+        <Link to={`/salud/${pet.id}`} style={tintVars('mood') as CSSProperties}>
+          <TypeArt k="mood"/><span>{tl('Salud')}</span>
+        </Link>
+        <Link to={`/consulta/${pet.id}`} style={tintVars('vet') as CSSProperties}>
+          <TypeArt k="vet"/><span>{tl('Modo consulta veterinaria')}</span>
+        </Link>
+      </nav>
       {slots.some(s => s.conflict) ? (
         <button className="strip alert" onClick={() => setSheet({ kind: 'doses' })}>{tl('Posible duplicado: revisar historial')}</button>
       ) : focus ? (
