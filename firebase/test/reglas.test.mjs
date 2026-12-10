@@ -3,7 +3,7 @@ import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { query, where, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
+import { writeBatch, query, where, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
 
 const HID = 'hogar-de-prueba-000001'
 const INV = 'invitacion-secreta-0001'
@@ -134,4 +134,21 @@ test('canal clínico: solo veterinario acreditado y autorizado; no puede editar 
   await assertSucceeds(setDoc(g(a),{active:false,updatedAt:serverTimestamp()},{merge:true}))
   await assertFails(getDoc(g(v)));await assertFails(getDoc(chunk(v)));await assertFails(getDoc(note(v)));await assertFails(setDoc(note(v),{ct:'tarde'},{merge:true}))
   await assertFails(setDoc(g(a),{active:true,updatedAt:serverTimestamp()},{merge:true}))
+})
+
+test('el alias identifica una cuenta y el dueño concede y revoca el permiso',async()=>{
+ const account=uid=>env.authenticatedContext(uid,{email_verified:true}).firestore()
+ const vet=account('vet'),owner=account('owner'),other=account('other')
+ const profile={uid:'vet',alias:'clinica-test',name:'Eva',clinic:'Mimuko Test'}
+ const b=writeBatch(vet)
+ b.set(doc(vet,'professionalAliases',profile.alias),profile)
+ b.set(doc(vet,'professionalProfiles',profile.uid),profile)
+ await assertSucceeds(b.commit())
+ await assertFails(setDoc(doc(other,'professionalAliases',profile.alias),{...profile,uid:'other'}))
+ const grant=d=>doc(d,'clinicalGrants','alias-grant')
+ await assertSucceeds(setDoc(grant(owner),{owner:'owner',reader:'vet',alias:profile.alias,active:true,expiresAt:new Date(Date.now()+86400000),version:'',count:0,updatedAt:serverTimestamp()}))
+ await assertSucceeds(getDoc(grant(vet)))
+ await assertFails(getDoc(grant(other)))
+ await assertSucceeds(setDoc(grant(owner),{active:false,updatedAt:serverTimestamp()},{merge:true}))
+ await assertFails(getDoc(grant(vet)))
 })

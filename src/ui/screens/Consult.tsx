@@ -1,3 +1,4 @@
+import {ImportReport} from '../ImportReport'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { useHealthItems, useNow, usePet } from '../../data/hooks'
@@ -82,6 +83,7 @@ function ClinicalView({pet}:{pet:Pet}){
         <p className="hint">{model?.disclaimer}</p>
       </div>
       {error&&<p className="error">{error}</p>}
+      <ImportReport target={pet.id} name={pet.name}/>
       <button className="btn primary block" disabled={!model||busy} onClick={()=>{setOptions(true);setFallback(false);setError('')}}><IconShare/>{tl('Compartir informe')}</button>
     </main>
     {emergency&&<EmergencyCard pet={pet} onClose={()=>setEmergency(false)}/>}

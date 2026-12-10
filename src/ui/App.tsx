@@ -7,7 +7,7 @@ import { HashRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-ro
 import { usePets } from '../data/hooks'
 import { memoryMode } from '../data/instance'
 import { Avatar, ConfirmHost, ToastProvider } from './components'
-import { IconBack, IconGear, IconNext, IconPlus } from './icons'
+import { IconBack, IconGear, IconNext, IconPlus, IconStethoscope } from './icons'
 import { Paged, type PagedItem } from './layout'
 import { Gallery } from './Gallery'
 import { ArtGallery } from './ArtGallery'
@@ -106,7 +106,11 @@ function Home() {
             <Link to="/compartir?codigo=" className="link-btn invited">
               {tl('¿Te han invitado? Unirme con un código')}
             </Link>
-            <Link to="/profesional" className="btn block">{tl('Mimuko Profesional')}</Link>
+            <Link to="/profesional" className="btn block professional-entry">
+              <IconStethoscope />
+              <span>{tl('Mimuko Profesional')}</span>
+              <IconNext />
+            </Link>
           </div>
         ) : (
           <>

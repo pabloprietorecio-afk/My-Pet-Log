@@ -1,3 +1,6 @@
+import {readExpensesCsv} from './expenseImport'
+import {encodeReport} from './portable'
+import {expensesCsv} from '../domain/expenses'
 /**
  * Informe de gastos para la aseguradora: resumen en la primera página y, detrás, cada factura
  * (las fotos como página A4 y los PDF con sus páginas originales).
@@ -46,6 +49,7 @@ export async function renderExpensesPdf(o: ExpensesReportInput): Promise<Blob> {
   const doc = await PDFDocument.create()
   doc.setTitle(safe(tl('Gastos de {0}', o.pet.name)))
   doc.setProducer('Mimuko')
+  if(o.expenses.length)doc.setKeywords([encodeReport(readExpensesCsv(expensesCsv(o.expenses,o.pet.name)))])
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const bold = await doc.embedFont(StandardFonts.HelveticaBold)
   const list = [...o.expenses].sort((a, b) => a.date.localeCompare(b.date))

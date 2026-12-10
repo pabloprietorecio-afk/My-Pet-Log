@@ -1,3 +1,4 @@
+import {clinicalSnapshot,type ClinicalSnapshot} from './clinicalSnapshot'
 import { clinicalItem, healthLabel, healthEmoji, preventionDetail } from './health'
 import type { HealthItem } from './types'
 /**
@@ -80,6 +81,7 @@ export interface ReportInput {
 }
 
 export interface TimelineItem {
+  sourceId?: string
   at: string
   time: string
   emoji: string
@@ -144,6 +146,7 @@ export interface ReportCover {
 }
 
 export interface ReportModel {
+  snapshot?:ClinicalSnapshot
   generatedAt: string
   period: { label: string; from: string; to: string; fromText: string; toText: string; fromDay: string; toDay: string }
   pet: {
@@ -218,7 +221,7 @@ export function buildReport(input: ReportInput): ReportModel {
     const t = typeById.get(e.typeId)
     if (!t) continue
     const detail = describeEvent(t, { ...e, note: e.note ? short(e.note, 80) : undefined })
-    items.push({ at: e.at, time: formatTime(e.at), emoji: t.emoji, label: t.label, detail, kind: 'event' })
+    items.push({ sourceId:e.id, at: e.at, time: formatTime(e.at), emoji: t.emoji, label: t.label, detail, kind: 'event' })
   }
   const conflicts = duplicateDoseKeys(allLogs)
   const reconciled=reconciliationLabels(allLogs)
@@ -240,14 +243,14 @@ export function buildReport(input: ReportInput): ReportModel {
       emoji: '💊',
       label: tl('Medicación'),
       detail: `${[name, dose].filter(Boolean).join(' ')} · ${state}${note}`,
-      kind: 'dose',
+      kind: 'dose', sourceId:l.id,
     })
   }
   for (const h of input.healthItems ?? []) {
     if (h.petId !== pet.id || !h.completedAt || !clinicalItem(h)) continue
     const at = new Date(h.completedAt)
     if (!Number.isFinite(at.getTime()) || at < period.from || at > period.to) continue
-    items.push({at:at.toISOString(),time:formatTime(at),emoji:healthEmoji(h.kind),label:healthLabel(h.kind),
+    items.push({sourceId:h.id,at:at.toISOString(),time:formatTime(at),emoji:healthEmoji(h.kind),label:healthLabel(h.kind),
       detail:[h.title,preventionDetail(h),h.note, h.attachment ? tl('Documento aportado por el propietario') : undefined].filter(Boolean).join(' · '),kind:'event'})
   }
   items.sort((a, b) => a.at.localeCompare(b.at))
@@ -495,8 +498,12 @@ export function buildReport(input: ReportInput): ReportModel {
     .filter(h => h.petId === pet.id && clinicalItem(h) && !!h.completedAt && h.completedAt >= fromIso && h.completedAt <= toIso)
     .sort((a,b) => b.completedAt!.localeCompare(a.completedAt!))
     .map(h => ({when:formatDateTime(h.completedAt!),label:healthLabel(h.kind),title:h.title,note:[preventionDetail(h),h.note].filter(Boolean).join(' · ')||undefined,document:!!h.attachment}))
+  const selectedTreatments=treatments.filter(t=>isTreatmentActive(t,now)||logs.some(l=>l.treatmentId===t.id))
+  const selectedTypes=new Set(events.map(e=>e.typeId))
+  const snapshot=clinicalSnapshot({pets:[pet],eventTypes:types.filter(t=>selectedTypes.has(t.id)),events,
+    treatments:selectedTreatments,doseLogs:logs,healthItems:(input.healthItems??[]).filter(h=>h.completedAt&&h.completedAt>=fromIso&&h.completedAt<=toIso)},pet.id,false,now)
   return {
-    clinicalRecords,
+    snapshot,clinicalRecords,
     generatedAt: formatDateTime(now.toISOString()),
     period: {
       label: period.label,

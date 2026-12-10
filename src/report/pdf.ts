@@ -1,3 +1,4 @@
+import {encodeReport,ownerReport} from './portable'
 import { jsPDF } from 'jspdf'
 import { svg2pdf } from 'svg2pdf.js'
 import { PALETTE_LIGHT } from '../charts/svg'
@@ -150,7 +151,7 @@ async function drawSvg(w: Writer, svg: string, width: number) {
  */
 export async function renderPdf(m: ReportModel, art?: ReportArt): Promise<Blob> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
-  doc.setProperties({ title: pdfSafe(tl('Informe de {0}', m.pet.name)), subject: tl('Informe para el veterinario'), creator: 'Mimuko' })
+  doc.setProperties({ title: pdfSafe(tl('Informe de {0}', m.pet.name)), subject: tl('Informe para el veterinario'), creator: 'Mimuko', keywords:encodeReport(ownerReport(m)) })
   const w = new Writer(doc)
   const p = m.pet
 

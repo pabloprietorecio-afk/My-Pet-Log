@@ -1,3 +1,4 @@
+import {encodeReport,ownerReport} from './portable'
 import type { ReportModel } from '../domain/report'
 import type { ReportArt } from './art'
 import { renderHtml } from './html'
@@ -17,6 +18,6 @@ export function reportFileName(m: ReportModel, ext: 'pdf' | 'html', now = new Da
   return tl('Mimuko-{0}-informe-{1}.{2}', safeFileName(m.pet.name) || tl('mascota'), date, ext)
 }
 
-export const htmlBlob = (m: ReportModel, art?: ReportArt) => new Blob([renderHtml(m, art)], { type: 'text/html;charset=utf-8' })
+export const htmlBlob = (m: ReportModel, art?: ReportArt) => new Blob([renderHtml(m, art).replace('</head>','<meta name="mimuko-report" content="'+encodeReport(ownerReport(m))+'"></head>')], { type: 'text/html;charset=utf-8' })
 /** El generador de PDF (jsPDF + svg2pdf) se carga solo al pedir un PDF. */
 export const pdfBlob = async (m: ReportModel, art?: ReportArt) => (await import('./pdf')).renderPdf(m, art)

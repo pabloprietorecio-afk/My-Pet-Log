@@ -1,3 +1,4 @@
+import {ImportReport} from '../ImportReport'
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { memoryMode } from '../../data/instance'
@@ -68,6 +69,7 @@ export function Report() {
 
   return (
     <>
+      <ImportReport target={pet.id} name={pet.name}/>
       <Seg<PeriodPreset>
         label={tl('Periodo del informe')}
         value={preset}
