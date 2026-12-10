@@ -54,7 +54,7 @@ function HealthEditor({pet,item,onClose}:{pet:Pet;item?:HealthItem;onClose:()=>v
     } catch {setError(tl('No se pudo guardar.'));setBusy(false)}
   }
   return <Sheet title={item?tl('Editar registro'):tl('Nuevo cuidado o documento')} onClose={onClose} foot={<button disabled={busy||readBusy} className="btn primary block" onClick={()=>void save()}>{tl('Guardar')}</button>}>
-    {tab==='calendar'?<AgendaCalendar pet={pet} items={items??[]} onEdit={item=>setEditor({item})}/>:<><label className="field"><span className="lbl">{tl('Categoría')}</span><select className="input" value={kind} onChange={e=>setKind(e.target.value as HealthKind)}>{HEALTH_KINDS.map(k=><option key={k} value={k}>{healthLabel(k)}</option>)}</select></label>
+    <label className="field"><span className="lbl">{tl('Categoría')}</span><select className="input" value={kind} onChange={e=>setKind(e.target.value as HealthKind)}>{HEALTH_KINDS.map(k=><option key={k} value={k}>{healthLabel(k)}</option>)}</select></label>
     <label className="field"><span className="lbl">{tl('Nombre')}</span><input className="input" maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
     {!item && <label className="health-check"><input type="checkbox" checked={completed} onChange={e=>setCompleted(e.target.checked)}/>{tl('Ya realizado')}</label>}
     <div className="two"><label className="field"><span className="lbl">{tl('Fecha')}</span><input type="date" className="input" value={date} onChange={e=>setDate(e.target.value)}/></label>
@@ -87,7 +87,7 @@ export function Agenda(){
   if(tab==='completed')rows.reverse()
   return <>
     <Seg<'planned'|'completed'|'calendar'> label={tl('Agenda')} value={tab} onChange={setTab} options={[{value:'planned',label:tl('Pendientes')},{value:'completed',label:tl('Realizados y documentos')},{value:'calendar',label:tl('Calendario')}]}/>
-    <label className="field"><span className="lbl">{tl('Categoría')}</span><select className="input" value={kind} onChange={e=>setKind(e.target.value as HealthKind|'all')}><option value="all">{tl('Todas las categorías')}</option>{HEALTH_KINDS.map(k=><option key={k} value={k}>{healthLabel(k)}</option>)}</select></label>
+    {tab==='calendar'?<AgendaCalendar pet={pet} items={items??[]} onEdit={item=>setEditor({item})}/>:<><label className="field"><span className="lbl">{tl('Categoría')}</span><select className="input" value={kind} onChange={e=>setKind(e.target.value as HealthKind|'all')}><option value="all">{tl('Todas las categorías')}</option>{HEALTH_KINDS.map(k=><option key={k} value={k}>{healthLabel(k)}</option>)}</select></label>
     <div className="health-scroll">
       {items && !rows.length && <div className="health-card"><h2>{tl('Nada todavía')}</h2><p className="muted">{tl('Anota vacunas, citas, cuidados y documentos de tu mascota.')}</p></div>}
       {rows.map(i=><article className="health-card" key={i.id}>
