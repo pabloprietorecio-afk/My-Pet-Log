@@ -36,6 +36,9 @@ jobs:
       - name: Dependencias
         run: npm ci
 
+      - name: Auditoría de dependencias
+        run: npm audit --audit-level=high
+
       - name: Pruebas
         run: npm test
 
