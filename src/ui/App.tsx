@@ -34,6 +34,7 @@ import { Expenses } from './screens/Expenses'
 import { Agenda } from './screens/Agenda'
 import { Consult } from './screens/Consult'
 import { ClinicalHistory } from './screens/ClinicalHistory'
+import { Professional } from './screens/Professional'
 import { listenShareIn } from '../platform/shareIn'
 import { useToast } from './components'
 import { repo } from '../data/instance'
@@ -100,6 +101,7 @@ function Home() {
             <Link to="/compartir?codigo=" className="link-btn invited">
               {tl('¿Te han invitado? Unirme con un código')}
             </Link>
+            <Link to="/profesional" className="btn block">{tl('Mimuko Profesional')}</Link>
           </div>
         ) : (
           <>
@@ -209,6 +211,7 @@ export function App() {
           <Route path="/premium" element={<Premium />} />
           <Route path="/consulta/:petId" element={<Consult />} />
           <Route path="/salud/:petId" element={<ClinicalHistory />} />
+          <Route path="/profesional" element={<Professional />} />
           {import.meta.env.DEV && <Route path="/galeria" element={<Gallery />} />}
           {import.meta.env.DEV && <Route path="/arte" element={<ArtGallery />} />}
           {import.meta.env.DEV && <Route path="/icono" element={<IconStudio />} />}

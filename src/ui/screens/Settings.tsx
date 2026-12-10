@@ -173,6 +173,7 @@ export function Settings() {
           )}
         </div>
         <div className="list">
+          <Item ico={<SettingIcon name="card" />} title={tl('Mimuko Profesional')} sub={tl('Pacientes')} onClick={()=>nav('/profesional')}/>
           <Item ico={<SettingIcon name="share" />} title={tl('Compartir con otros dueños')} sub={tl('Llevar el diario entre varias personas')} onClick={() => nav('/compartir')} />
           {remindersAvailable()&&<Item ico={<SettingIcon name="tap" />} title={tl('Recordatorios')} sub={reminders.enabled?tl('Activados'):tl('Desactivados')} onClick={()=>setPanel('reminders')}/>}
           <Item ico={<SettingIcon name="backup" />} title={tl('Copia de seguridad')} sub={tl('Guardar o restaurar tus datos')} onClick={() => setPanel('backup')} />

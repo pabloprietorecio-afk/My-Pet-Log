@@ -4200,3 +4200,5 @@ html.quick body {
 .timeline-photo{max-width:100%;max-height:220px;object-fit:contain;border-radius:12px}
 .comparison-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px;font-size:.83rem}
 .comparison-row{display:contents}.comparison-grid>*{min-width:0;overflow-wrap:anywhere}
+
+.professional-patient{display:flex;flex-direction:row;align-items:center;text-align:left;color:var(--ink);gap:12px;width:100%;min-height:72px}.professional-patient>span:nth-child(2){flex:1;min-width:0}.professional-patient>svg{width:20px;height:20px;color:var(--muted)}

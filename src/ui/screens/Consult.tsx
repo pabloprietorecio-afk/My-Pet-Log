@@ -15,6 +15,7 @@ import { reportToText } from '../../report/text'
 import { Sheet } from '../components'
 import { tl } from '../../i18n'
 import { ClinicalTimeline } from '../ClinicalTimeline'
+import { ClinicalExport } from '../ClinicalExport'
 
 /** Vista temporal de consulta en el teléfono del dueño; no autentica a un profesional. */
 export function Consult(){
@@ -32,6 +33,7 @@ function ClinicalView({pet}:{pet:Pet}){
   const records=useHealthItems(pet.id)
   const [busy,setBusy]=useState(false)
   const [options,setOptions]=useState(false)
+  const [clinicalExport,setClinicalExport]=useState(false)
   const [fallback,setFallback]=useState(false)
   const [error,setError]=useState('')
   const title=tl('Informe de {0} · {1}',pet.name,period.label)
@@ -70,11 +72,13 @@ function ClinicalView({pet}:{pet:Pet}){
         <section className="health-card"><h2>{tl('Resumen del periodo')}</h2>{model?.summary.map((s,i)=><div className="clinical-line health-row" key={i}><span className="health-grow">{s.label}</span><b>{s.value}</b></div>)}</section>
         <section className="health-card"><h2>{tl('Archivo sanitario')}</h2>{(records??[]).filter(r=>r.completedAt&&clinicalItem(r)).slice().reverse().map(r=><div key={r.id} className="clinical-line"><b>{r.title}</b><small>{healthLabel(r.kind)} · {formatDateTime(r.completedAt!)}</small>{r.note&&<p>{r.note}</p>}{r.attachment&&<small>{tl('Documento aportado por el propietario')}</small>}</div>)}</section>
         <ClinicalTimeline pet={pet}/>
+        <button className="btn block" onClick={()=>setClinicalExport(true)}>{tl('Copia clínica cifrada')}</button>
         <p className="hint">{model?.disclaimer}</p>
       </div>
       {error&&<p className="error">{error}</p>}
       <button className="btn primary block" disabled={!model||busy} onClick={()=>{setOptions(true);setFallback(false);setError('')}}><IconShare/>{tl('Compartir informe')}</button>
     </main>
+    {clinicalExport&&<ClinicalExport pet={pet} onClose={()=>setClinicalExport(false)}/>}
     {options&&model&&<Sheet title={tl('Compartir informe')} onClose={()=>{if(!busy)setOptions(false)}}>
       <p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p>
       <button className="btn primary block" disabled={busy} onClick={()=>void exportFile('pdf')}><IconShare/>{tl('Compartir informe en PDF')}</button>
