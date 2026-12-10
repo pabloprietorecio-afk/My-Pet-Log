@@ -1,7 +1,7 @@
 import {professionalAlias} from './alias'
 import {initializeApp,getApps,type FirebaseApp,type FirebaseOptions} from 'firebase/app'
 import {initializeAuth,getAuth,signInAnonymously,EmailAuthProvider,linkWithCredential,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
-import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,query,where,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
+import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,query,where,orderBy,startAt,endAt,limit,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
 import {FIREBASE_CONFIG} from '../sync/config'
 import {importKeys,newRawKey,randomToken,seal,open} from '../sync/crypto'
 import {parseClinicalSnapshot,type ClinicalSnapshot} from '../domain/clinicalSnapshot'
@@ -122,11 +122,18 @@ export class ClinicalAccess {
   await batch.commit()
   return profile
  }
- async findProfessional(alias:string):Promise<VetIdentity>{
+ async findProfessionals(input:string):Promise<VetIdentity[]>{
   if(this.role!=='owner')throw deny()
-  const s=await getDoc(doc(this.db,'professionalAliases',professionalAlias(alias)))
-  if(!s.exists())throw deny()
-  return s.data() as VetIdentity
+  const term=input.trim().normalize('NFKC').replace(/\s+/g,' ')
+  if(!term)return []
+  const lower=term.toLocaleLowerCase('es')
+  const variants=new Set([term,lower,lower.replace(/^./u,c=>c.toUpperCase()),lower.replace(/(^| )\S/gu,c=>c.toUpperCase()),term.toUpperCase()])
+  const directory=collection(this.db,'professionalAliases')
+  const prefix=(field:string,value:string)=>getDocs(query(directory,orderBy(field),startAt(value),endAt(value+'\uf8ff'),limit(25)))
+  const pages=await Promise.all([prefix('alias',lower.replace(/ /g,'-')),...Array.from(variants).flatMap(v=>[prefix('name',v),prefix('clinic',v)])])
+  const matches=new Map<string,VetIdentity>()
+  for(const page of pages)for(const d of page.docs)matches.set(d.id,d.data() as VetIdentity)
+  return [...matches.values()].sort((a,b)=>a.name.localeCompare(b.name,'es')||(a.alias??'').localeCompare(b.alias??'','es'))
  }
  async resetPassword(email:string){await sendPasswordResetEmail(this.auth,email.trim())}
  async listOwnerGrants(){

@@ -81,6 +81,7 @@ service cloud.firestore {
       return ownerAccount() && clinicalGrant(id).owner == request.auth.uid;
     }
     match /professionalAliases/{alias} {
+      allow list: if ownerAccount() && request.query.limit <= 25;
       allow get: if ownerAccount();
       allow create: if clinicalAccount() && validProfile(request.resource.data, request.auth.uid, alias)
         && getAfter(/databases/$(database)/documents/professionalProfiles/$(request.auth.uid)).data == request.resource.data;

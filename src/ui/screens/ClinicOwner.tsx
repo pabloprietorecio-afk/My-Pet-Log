@@ -17,6 +17,7 @@ export function ClinicOwner(){
  const {petId}=useParams(),pet=usePet(petId)
  const [session,setSession]=useState<Session|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[reader,setReader]=useState(''),[days,setDays]=useState(30),[docs,setDocs]=useState(false),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[rows,setRows]=useState<ServerGrant[]>([]),[local,setLocal]=useState<OwnerGrant[]>([]),[code,setCode]=useState(''),[notes,setNotes]=useState<ClinicalConsultation[]|null>(null)
  const [recover,setRecover]=useState(false)
+ const [matches,setMatches]=useState<VetIdentity[]|null>(null)
  const [recipient,setRecipient]=useState<VetIdentity|null>(null)
  async function refresh(uid:string){
   const access=ownerAccess()
@@ -39,7 +40,7 @@ export function ClinicOwner(){
  const subject=pet
  async function create(){
   if(!session||!consent||!recipient)return
-  await run(async()=>{try{setCode(await createGrant(subject.id,recipient.uid,docs,days,recipient.alias));setRecipient(null);setReader('');setConsent(false)}finally{await refresh(session.uid)}})
+  await run(async()=>{try{setCode(await createGrant(subject.id,recipient.uid,docs,days,recipient.alias));setMatches(null);setRecipient(null);setReader('');setConsent(false)}finally{await refresh(session.uid)}})
  }
  async function exportNote(n:ClinicalConsultation,format:'pdf'|'html'|'text'){
   await run(async()=>{
@@ -62,8 +63,11 @@ export function ClinicOwner(){
  <label>Contraseña de recuperación (mínimo 8 caracteres)<input className="input" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
  <button className="btn" disabled={busy||!email.trim()||password.length<8} onClick={()=>void run(async()=>{await ownerAccess().linkOwnerRecovery(email,password);setRecover(false);setPassword('');setSession(null);setMessage('Verifica el correo y entra con tu cuenta para recuperar tus permisos.')})}>Vincular correo</button></>}</>}
  {session.email&&<button className="btn" disabled={busy} onClick={()=>void run(async()=>{await ownerAccess().logout();setSession(null);setRows([]);setLocal([]);setNotes(null);setCode('');setConsent(false)})}>{tl('Cerrar sesión')}</button>}</section>
- <section className="health-card"><h2>{tl('Autorizar veterinario')}</h2><label className="field"><span className="lbl">{'Alias del profesional'}</span><input className="input" autoComplete="off" disabled={busy} maxLength={128} value={reader} onChange={e=>{setReader(e.target.value);setRecipient(null);setConsent(false)}}/></label><button className="btn" disabled={busy||!reader.trim()} onClick={()=>void run(async()=>setRecipient(await ownerAccess().findProfessional(reader)))}>Buscar profesional</button>
- {recipient&&<p>{recipient.name} · {recipient.clinic} · {recipient.alias}</p>}
+ <section className="health-card"><h2>{tl('Autorizar veterinario')}</h2><label className="field"><span className="lbl">Nombre, clínica o alias</span><input className="input" autoComplete="off" disabled={busy} maxLength={128} value={reader} onChange={e=>{setReader(e.target.value);setMatches(null);setRecipient(null);setConsent(false)}}/></label><button className="btn" disabled={busy||!reader.trim()} onClick={()=>void run(async()=>{setConsent(false);setRecipient(null);setMatches(null);setMatches(await ownerAccess().findProfessionals(reader))})}>Buscar profesional</button>
+ {matches&&<fieldset><legend>Selecciona un profesional</legend>
+ {matches.length===0&&<p role="status">No se encontraron profesionales. Prueba con el comienzo del nombre, la clínica o el alias.</p>}
+ {matches.map(v=><label key={v.uid} className="health-check"><input type="radio" name="profesional" checked={recipient?.uid===v.uid} onChange={()=>{setRecipient(v);setConsent(false)}}/><span><b>{v.name}</b> · {v.clinic} · @{v.alias}</span></label>)}
+ </fieldset>}
  <p className="hint">Confirma el alias con tu clínica y envíale el código de acceso por el canal habitual.</p><label className="field"><span className="lbl">{tl('Duración del acceso')}</span><select className="input" value={days} onChange={e=>{setDays(Number(e.target.value));setConsent(false)}}>{[7,30,90].map(n=><option key={n} value={n}>{tl('{0} días',n)}</option>)}</select></label>
  <label className="health-check"><input type="checkbox" checked={docs} onChange={e=>{setDocs(e.target.checked);setConsent(false)}}/>{tl('Incluir fotos y documentos originales')}</label>
  <p className="hint">{tl('Se compartirán los datos sanitarios y las notas del diario. Las actualizaciones requieren conexión. Los archivos que ya se hayan descargado no pueden recuperarse.')}</p>
