@@ -1062,6 +1062,17 @@ const d: Record<string, string> = {
  "Código clínico no válido.": "Invalid clinical code.",
  "La historia clínica es demasiado grande. Prueba sin los archivos adjuntos.": "The clinical history is too large. Try without attachments.",
  "Nuevo paciente": "New patient",
- "El propietario no necesita instalar Mimuko para recibir un informe de consulta.": "The owner does not need to install Mimuko to receive a consultation report."
+ "El propietario no necesita instalar Mimuko para recibir un informe de consulta.": "The owner does not need to install Mimuko to receive a consultation report.",
+ "Datos del producto": "Product details",
+ "Producto": "Product",
+ "Fabricante": "Manufacturer",
+ "Lote": "Batch",
+ "Lote: {0}": "Batch: {0}",
+ "Administrado por": "Administered by",
+ "Administrado por: {0}": "Administered by: {0}",
+ "Tipo de desparasitación": "Parasite control type",
+ "Interna": "Internal",
+ "Externa": "External",
+ "Calendario": "Calendar"
 }
 export default d

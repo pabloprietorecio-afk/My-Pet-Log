@@ -14,3 +14,10 @@ export const clinicalItem = (item: HealthItem) => !item.deletedAt && item.kind !
 export function healthEmoji(k:HealthKind):string {
   return ({vaccine:'💉',deworming:'🛡',visit:'🩺',lab:'🧪',document:'📄',surgery:'✚',routine:'🐾',insurance:'📑',microchip:'▣',condition:'♡'})[k] ?? '•'
 }
+
+/** Datos declarados, nunca una pauta calculada por la aplicación. */
+export function preventionDetail(h:HealthItem):string {
+ const p=h.prevention
+ if(!p)return ''
+ return [p.product,p.manufacturer,p.lot&&tl('Lote: {0}',p.lot),p.route==='internal'?tl('Interna'):p.route==='external'?tl('Externa'):undefined,p.administeredBy&&tl('Administrado por: {0}',p.administeredBy)].filter(Boolean).join(' · ')
+}

@@ -1,4 +1,4 @@
-import { clinicalItem, healthLabel, healthEmoji } from './health'
+import { clinicalItem, healthLabel, healthEmoji, preventionDetail } from './health'
 import type { HealthItem } from './types'
 /**
  * Informe veterinario: convierte los datos del propietario en un `ReportModel`.
@@ -245,7 +245,7 @@ export function buildReport(input: ReportInput): ReportModel {
     const at = new Date(h.completedAt)
     if (!Number.isFinite(at.getTime()) || at < period.from || at > period.to) continue
     items.push({at:at.toISOString(),time:formatTime(at),emoji:healthEmoji(h.kind),label:healthLabel(h.kind),
-      detail:[h.title,h.note, h.attachment ? tl('Documento aportado por el propietario') : undefined].filter(Boolean).join(' · '),kind:'event'})
+      detail:[h.title,preventionDetail(h),h.note, h.attachment ? tl('Documento aportado por el propietario') : undefined].filter(Boolean).join(' · '),kind:'event'})
   }
   items.sort((a, b) => a.at.localeCompare(b.at))
   const byDay = new Map<LocalDate, TimelineItem[]>()
@@ -491,7 +491,7 @@ export function buildReport(input: ReportInput): ReportModel {
   const clinicalRecords = (input.healthItems ?? [])
     .filter(h => h.petId === pet.id && clinicalItem(h) && !!h.completedAt && h.completedAt >= fromIso && h.completedAt <= toIso)
     .sort((a,b) => b.completedAt!.localeCompare(a.completedAt!))
-    .map(h => ({when:formatDateTime(h.completedAt!),label:healthLabel(h.kind),title:h.title,note:h.note,document:!!h.attachment}))
+    .map(h => ({when:formatDateTime(h.completedAt!),label:healthLabel(h.kind),title:h.title,note:[preventionDetail(h),h.note].filter(Boolean).join(' · ')||undefined,document:!!h.attachment}))
   return {
     clinicalRecords,
     generatedAt: formatDateTime(now.toISOString()),

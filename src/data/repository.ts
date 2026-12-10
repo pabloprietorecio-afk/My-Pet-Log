@@ -500,6 +500,7 @@ export class LocalRepository {
       if (!pet || !live(pet)) throw new Error(tl('Mascota no encontrada'))
       const row = this.stamp<HealthItem>({...input, title:input.title.trim(), recordedBy: settings.deviceId})
       await this.db.healthItems.add(row)
+      await this.ensureHealthFollowup(row)
       return row
     }))
   }
@@ -511,6 +512,7 @@ export class LocalRepository {
       const next = {...row, ...patch, petId:row.petId, recordedBy:row.recordedBy, updatedAt:new Date().toISOString()}
       this.checkHealthItem(next)
       await this.db.healthItems.put(next)
+      await this.ensureHealthFollowup(next)
       return next
     }))
   }
@@ -522,14 +524,15 @@ export class LocalRepository {
       if (!row || !live(row) || row.completedAt) return
       const now = new Date().toISOString()
       await this.db.healthItems.put({...row, completedAt:now, updatedAt:now})
-      if (row.nextDate) {
-        const nextId = 'followup-' + row.id
-        if (!(await this.db.healthItems.get(nextId))) {
-          await this.db.healthItems.add({id:nextId, petId:row.petId, kind:row.kind, title:row.title, date:row.nextDate,
-            time:row.time, source:'owner', recordedBy:row.recordedBy, createdAt:now, updatedAt:now})
-        }
-      }
+      await this.ensureHealthFollowup({...row, completedAt:now, updatedAt:now})
     }))
+  }
+
+  private async ensureHealthFollowup(row:HealthItem) {
+    if(!row.completedAt||!row.nextDate)return
+    const id='followup-'+row.id
+    if(await this.db.healthItems.get(id))return
+    await this.db.healthItems.add({id,petId:row.petId,kind:row.kind,title:row.title,date:row.nextDate,time:row.time,source:'owner',recordedBy:row.recordedBy,createdAt:row.updatedAt,updatedAt:row.updatedAt})
   }
 
   async deleteHealthItem(id: string): Promise<void> {

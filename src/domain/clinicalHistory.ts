@@ -1,6 +1,6 @@
 import type {DoseLog,EventType,HealthItem,LogEvent,Treatment} from './types'
 import {describeEvent} from './eventTypes'
-import {clinicalItem,healthLabel,healthEmoji} from './health'
+import {clinicalItem,healthLabel,healthEmoji,preventionDetail} from './health'
 import {doseText,recordedDose,duplicateDoseKeys,slotKey} from './schedule'
 import {parseLocalDate,toLocalDate,withTime,addDays,startOfLocalDay,endOfLocalDay} from './time'
 import {tl} from '../i18n'
@@ -44,7 +44,7 @@ export function clinicalHistory(petId:string,types:EventType[],events:LogEvent[]
  }
  for(const h of health){
    if(h.petId!==petId||!clinicalItem(h)||!h.completedAt)continue
-   entries.push({id:'health:'+h.id,at:h.completedAt,title:h.title,detail:[healthLabel(h.kind),h.note].filter(Boolean).join(' · '),category:'clinical',icon:healthEmoji(h.kind),milestone:true,source:h.source,attachment:h.attachment})
+   entries.push({id:'health:'+h.id,at:h.completedAt,title:h.title,detail:[healthLabel(h.kind),preventionDetail(h),h.note].filter(Boolean).join(' · '),category:'clinical',icon:healthEmoji(h.kind),milestone:true,source:h.source,attachment:h.attachment})
  }
  return entries.filter(e=>Number.isFinite(Date.parse(e.at))&&Date.parse(e.at)<=now.getTime()).sort((a,b)=>b.at.localeCompare(a.at)||a.id.localeCompare(b.id))
 }

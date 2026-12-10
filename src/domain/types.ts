@@ -163,6 +163,7 @@ export interface HealthItem extends Entity {
   completedAt?: ISODateTime
   /** Fecha indicada expresamente por el usuario, no calculada por la aplicación. */
   nextDate?: LocalDate
+  prevention?: {product?:string; manufacturer?:string; lot?:string; route?:'internal'|'external'|'other'; administeredBy?:string}
   note?: string
   attachment?: Attachment
   /** Transcripción automática no validada, nunca diagnóstico ni resultado confirmado. */
