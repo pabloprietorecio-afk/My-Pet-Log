@@ -1,3 +1,4 @@
+import {invitationCode} from '../clinic/invite'
 import { DictateField } from './DictateField'
 import { matchesText, searchTerms } from '../domain/clinicalSearch'
 import { useEffect, useState } from 'react'
@@ -155,6 +156,8 @@ function DeepLinks() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const open = (url?: string) => {
+      const invitation=url?.startsWith('petlog://consulta/')&&invitationCode(url)
+      if(invitation)return nav('/profesional/directo',{state:{invitation}})
       const m = url?.match(/^petlog:\/\/unirse\/(.+)$/)
       if (m) return nav(`/compartir?codigo=${encodeURIComponent(decodeURIComponent(m[1]))}`)
       // Ventana flotante de voz → «Abrir»: petlog://abrir/<ruta de la app>

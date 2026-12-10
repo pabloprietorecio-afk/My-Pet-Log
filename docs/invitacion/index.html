@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Invitación clínica · Mimuko</title>
+<style>body{font:18px/1.5 system-ui;color:#193952;background:#f5f8f6;max-width:28rem;margin:12vh auto;padding:1.5rem}a{display:inline-block;background:#193952;color:white;padding:.75em 1.2em;border-radius:.75em;text-decoration:none}</style>
+<h1>Invitación clínica</h1><p id="status">Abre la invitación en el teléfono donde usas Mimuko Profesional.</p><a id="open" hidden>Abrir en Mimuko</a>
+<script>
+const code=location.hash.slice(1),link=document.getElementById('open');
+if(/^MC1\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(code)){
+ link.href='petlog://consulta/'+code;link.hidden=false;
+}else{link.remove();document.getElementById('status').textContent='El enlace está incompleto. Pide al dueño que vuelva a compartirlo.'}
+</script></html>

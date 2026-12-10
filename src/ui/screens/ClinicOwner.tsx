@@ -1,10 +1,11 @@
+import {invitationLink} from '../../clinic/invite'
 import {useEffect,useState} from 'react'
 import {Link,Navigate,useParams} from 'react-router-dom'
 import {usePet} from '../../data/hooks'
 import {formatDateTime} from '../../domain/time'
 import {CLINIC_ENABLED,ownerAccess,grantCode,type VetIdentity,type OwnerGrant,type ClinicalConsultation} from '../../clinic/access'
 import {createGrant,refreshGrant,revokeGrant,savedGrants,syncClinicalGrants} from '../../clinic/grants'
-import {shareFile,shareText,copyText} from '../../platform/files'
+import {shareFile,shareText,copyText,openExternal,whatsappUrl} from '../../platform/files'
 import {notePdf,noteText,noteHtml} from '../../report/clinicalNote'
 import {safeFileName} from '../../report/export'
 import {confirmDialog,Sheet} from '../components'
@@ -15,6 +16,7 @@ type ServerGrant=Awaited<ReturnType<ReturnType<typeof ownerAccess>['listOwnerGra
 export function ClinicOwner(){
  const {petId}=useParams(),pet=usePet(petId)
  const [session,setSession]=useState<Session|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[reader,setReader]=useState(''),[days,setDays]=useState(30),[docs,setDocs]=useState(false),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[rows,setRows]=useState<ServerGrant[]>([]),[local,setLocal]=useState<OwnerGrant[]>([]),[code,setCode]=useState(''),[notes,setNotes]=useState<ClinicalConsultation[]|null>(null)
+ const [recover,setRecover]=useState(false)
  const [recipient,setRecipient]=useState<VetIdentity|null>(null)
  async function refresh(uid:string){
   const access=ownerAccess()
@@ -49,12 +51,17 @@ export function ClinicOwner(){
  }
  return <div className="app clinical-app"><header className="topbar"><Link to={`/consulta/${subject.id}`} className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><h1>{tl('Accesos veterinarios')}</h1></header><main className="screen"><div className="health-scroll">
  <section className="health-card clinical-hero"><h2>{subject.name}</h2><p>{tl('Acceso temporal a la historia clínica, sin compartir gastos ni seguros.')}</p></section>
- {!CLINIC_ENABLED?<section className="health-card"><p>{tl('El acceso en directo aún no está habilitado. Puedes compartir el PDF o una copia clínica cifrada.')}</p></section>:!session?<section className="health-card"><h2>{tl('Cuenta del propietario')}</h2><p className="hint">{tl('La cuenta solo es necesaria para el acceso clínico remoto. Confirma tu correo para poder gestionar y recuperar los permisos.')}</p><label className="field"><span className="lbl">{tl('Correo')}</span><input type="email" autoComplete="email" className="input" value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Contraseña')}</span><input type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+ {!CLINIC_ENABLED?<section className="health-card"><p>{tl('El acceso en directo aún no está habilitado. Puedes compartir el PDF o una copia clínica cifrada.')}</p></section>:!session?<section className="health-card"><h2>Dar acceso a mi veterinario</h2><button className="btn primary block" disabled={busy} onClick={()=>void run(async()=>{const s=await ownerAccess().deviceOwner();setSession(s);await refresh(s.uid)})}>Continuar con este móvil</button><p className="hint">Este móvil recordará tus permisos. Puedes añadir un correo de recuperación después.</p><details><summary>Ya tengo una cuenta de propietario</summary><label className="field"><span className="lbl">{tl('Correo')}</span><input type="email" autoComplete="email" className="input" value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Contraseña')}</span><input type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>
  <button className="btn primary" disabled={busy||!email.trim()||!password} onClick={()=>void run(async()=>{const s=await ownerAccess().ownerLogin(email,password);setSession(s);setPassword('');await refresh(s.uid);void syncClinicalGrants()})}>{tl('Iniciar sesión')}</button>
  <p className="hint">Para crear una cuenta, usa una contraseña de al menos 8 caracteres.</p>
  <button className="btn" disabled={busy||!email.trim()||password.length<8} onClick={()=>void run(async()=>{await ownerAccess().registerOwner(email,password);setPassword('');setMessage(tl('Confirma tu correo y después inicia sesión.'))})}>{tl('Crear cuenta')}</button>
- <button className="btn" disabled={busy||!email.trim()} onClick={()=>void run(async()=>{await ownerAccess().resetPassword(email);setMessage(tl('Consulta tu correo para recuperar la contraseña.'))})}>{tl('Recuperar contraseña')}</button></section>:<>
- <section className="health-card"><small>{session.email}</small><button className="btn" disabled={busy} onClick={()=>void run(async()=>{await ownerAccess().logout();setSession(null);setRows([]);setLocal([]);setNotes(null);setCode('');setConsent(false)})}>{tl('Cerrar sesión')}</button></section>
+ <button className="btn" disabled={busy||!email.trim()} onClick={()=>void run(async()=>{await ownerAccess().resetPassword(email);setMessage(tl('Consulta tu correo para recuperar la contraseña.'))})}>{tl('Recuperar contraseña')}</button></details></section>:<>
+ <section className="health-card"><small>{session.email||'Permisos guardados en este móvil'}</small>
+ {!session.email&&<><button className="btn" onClick={()=>setRecover(!recover)}>Añadir recuperación por correo</button>
+ {recover&&<><label>Correo de recuperación<input className="input" type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+ <label>Contraseña de recuperación (mínimo 8 caracteres)<input className="input" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+ <button className="btn" disabled={busy||!email.trim()||password.length<8} onClick={()=>void run(async()=>{await ownerAccess().linkOwnerRecovery(email,password);setRecover(false);setPassword('');setSession(null);setMessage('Verifica el correo y entra con tu cuenta para recuperar tus permisos.')})}>Vincular correo</button></>}</>}
+ {session.email&&<button className="btn" disabled={busy} onClick={()=>void run(async()=>{await ownerAccess().logout();setSession(null);setRows([]);setLocal([]);setNotes(null);setCode('');setConsent(false)})}>{tl('Cerrar sesión')}</button>}</section>
  <section className="health-card"><h2>{tl('Autorizar veterinario')}</h2><label className="field"><span className="lbl">{'Alias del profesional'}</span><input className="input" autoComplete="off" disabled={busy} maxLength={128} value={reader} onChange={e=>{setReader(e.target.value);setRecipient(null);setConsent(false)}}/></label><button className="btn" disabled={busy||!reader.trim()} onClick={()=>void run(async()=>setRecipient(await ownerAccess().findProfessional(reader)))}>Buscar profesional</button>
  {recipient&&<p>{recipient.name} · {recipient.clinic} · {recipient.alias}</p>}
  <p className="hint">Confirma el alias con tu clínica y envíale el código de acceso por el canal habitual.</p><label className="field"><span className="lbl">{tl('Duración del acceso')}</span><select className="input" value={days} onChange={e=>{setDays(Number(e.target.value));setConsent(false)}}>{[7,30,90].map(n=><option key={n} value={n}>{tl('{0} días',n)}</option>)}</select></label>
@@ -70,7 +77,7 @@ export function ClinicOwner(){
  })}</section></>}
  {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status">{message}</p>}
  </div></main>
- {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.')}</p><textarea className="input" readOnly value={code} rows={3}/><button className="btn primary block" onClick={()=>void shareText(tl('Accesos veterinarios'),code)}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(code)}>{tl('Copiar texto')}</button></Sheet>}
+ {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.')}</p><input className="input" aria-label="Enlace de invitación" readOnly value={invitationLink(code)}/><button className="btn primary block" onClick={()=>void run(async()=>{const link=invitationLink(code);if(!await openExternal(whatsappUrl(link)))await shareText('Invitación de Mimuko',link)})}>Enviar por WhatsApp</button><button className="btn primary block" onClick={()=>void shareText(tl('Accesos veterinarios'),invitationLink(code))}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(invitationLink(code))}>{tl('Copiar texto')}</button></Sheet>}
  {notes&&<Sheet title={tl('Consultas')} onClose={()=>setNotes(null)}>{notes.length===0&&<p>{tl('Sin datos')}</p>}{notes.map(n=><section className="health-card" key={n.id}><b>{n.name} · {n.clinic}</b><small>{formatDateTime(n.at)}</small><p className="health-note">{[n.reason,n.findings,n.assessment,n.plan,n.followup].filter(Boolean).join('\n\n')}</p><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'pdf')}>{tl('Compartir informe en PDF')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'html')}>{tl('Compartir archivo HTML')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'text')}>{tl('Compartir resumen de texto')}</button></section>)}</Sheet>}
  </div>
 }

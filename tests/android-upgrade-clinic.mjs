@@ -58,13 +58,14 @@ try {
   const ownerRoute = '/accesos/' + data.pet.id
   await route(vetRoute)
   await login(qa.vet)
-  const uid = await page.locator('.clinical-hero .health-note').innerText()
+  const alias = qa.vet.alias ?? await page.locator('.clinical-hero .health-note').innerText()
   await route(ownerRoute)
-  await login(qa.owner)
-  await page.getByLabel('Identificador del veterinario').fill(uid)
+  await button('Continuar con este móvil').click()
+  await page.getByLabel('Alias del profesional').fill(alias)
+  await button('Buscar profesional').click()
   await page.getByLabel('Autorizo expresamente este acceso').check()
   await button('Conceder acceso').click()
-  const invitation = await page.locator('textarea[readonly]').inputValue()
+  const invitation = await page.getByLabel('Enlace de invitación').inputValue()
   const open = async () => {
     await page.getByLabel('Código clínico').fill(invitation)
     await button('Abrir historia clínica').click()
@@ -77,9 +78,8 @@ try {
   }
   let revoked = false
   try {
-    await route(vetRoute)
+    adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d','petlog://consulta/'+new URL(invitation).hash.slice(1),pkg)
     await login(qa.vet)
-    await open()
     await page.getByRole('heading',{name:data.pet.name}).waitFor()
     await button('Nueva consulta').click()
     await page.getByLabel('Motivo de consulta').fill('Revisión Android QA')

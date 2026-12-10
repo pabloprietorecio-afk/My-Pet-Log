@@ -152,3 +152,21 @@ test('el alias identifica una cuenta y el dueño concede y revoca el permiso',as
  await assertSucceeds(setDoc(grant(owner),{active:false,updatedAt:serverTimestamp()},{merge:true}))
  await assertFails(getDoc(grant(vet)))
 })
+
+test('el dueño del dispositivo conserva control exclusivo sobre la invitación',async()=>{
+ const device=(id)=>env.authenticatedContext(id,{firebase:{sign_in_provider:'anonymous'}}).firestore()
+ const owner=device('movil1'),otro=device('movil2')
+ const vet=env.authenticatedContext('eva',{email_verified:true}).firestore()
+ const p={uid:'eva',alias:'eva-prueba',name:'Eva',clinic:'Clínica'}
+ const batch=writeBatch(vet)
+ batch.set(doc(vet,'professionalProfiles','eva'),p)
+ batch.set(doc(vet,'professionalAliases',p.alias),p)
+ await batch.commit()
+ const g=db=>doc(db,'clinicalGrants','prueba-dispositivo')
+ await assertSucceeds(getDoc(doc(owner,'professionalAliases',p.alias)))
+ await assertSucceeds(setDoc(g(owner),{owner:'movil1',reader:'eva',alias:p.alias,active:true,expiresAt:new Date(Date.now()+86400000),version:'',count:0,updatedAt:serverTimestamp()}))
+ await assertFails(getDoc(g(otro)))
+ await assertSucceeds(getDoc(g(vet)))
+ await assertSucceeds(setDoc(g(owner),{active:false,updatedAt:serverTimestamp()},{merge:true}))
+ await assertFails(getDoc(g(vet)))
+})

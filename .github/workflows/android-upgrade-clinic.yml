@@ -2,7 +2,7 @@ name: Actualización Android y consulta veterinaria
 on:
   workflow_dispatch:
   push:
-    branches: ['develop/mimuko-2']
+    branches: [main, 'develop/mimuko-2']
     paths: ['.github/workflows/android-upgrade-clinic.yml', 'tests/android-upgrade-clinic.mjs']
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
         with:
-          ref: 15154549052c64fa88a1f8721874a953e37ef723
+          ref: fbeb539f3a83a025a79034e22360a1bf6e1890da
           path: anterior
       - uses: actions/setup-node@v5
         with:

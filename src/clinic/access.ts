@@ -1,6 +1,6 @@
 import {professionalAlias} from './alias'
 import {initializeApp,getApps,type FirebaseApp,type FirebaseOptions} from 'firebase/app'
-import {initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
+import {initializeAuth,getAuth,signInAnonymously,EmailAuthProvider,linkWithCredential,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
 import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,query,where,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
 import {FIREBASE_CONFIG} from '../sync/config'
 import {importKeys,newRawKey,randomToken,seal,open} from '../sync/crypto'
@@ -57,7 +57,8 @@ export class ClinicalAccess {
  async uid():Promise<string>{
   await this.auth.authStateReady()
   const u=this.auth.currentUser
-  if(!u||u.isAnonymous)throw deny()
+  if(!u)throw deny()
+  if(u.isAnonymous&&this.role==='owner')return u.uid
   const token=await getIdTokenResult(u)
   if(token.claims.email_verified!==true)throw deny()
   return u.uid
@@ -66,10 +67,25 @@ export class ClinicalAccess {
   if(this.role!=='owner')throw deny()
   await this.auth.authStateReady()
   const u=this.auth.currentUser
-  if(!u||u.isAnonymous)return null
+  if(!u)return null
+  if(u.isAnonymous)return {uid:u.uid,email:''}
   await u.reload()
   const token=await getIdTokenResult(u,true)
   return token.claims.email_verified===true?{uid:u.uid,email:u.email??''}:null
+ }
+ async deviceOwner(){
+  if(this.role!=='owner')throw deny()
+  const existing=await this.ownerSession()
+  if(existing)return existing
+  if(this.auth.currentUser)throw deny()
+  const {user}=await signInAnonymously(this.auth)
+  return {uid:user.uid,email:''}
+ }
+ async linkOwnerRecovery(email:string,password:string){
+  const u=this.auth.currentUser
+  if(this.role!=='owner'||!u?.isAnonymous)throw deny()
+  const {user}=await linkWithCredential(u,EmailAuthProvider.credential(email.trim(),password))
+  await sendEmailVerification(user)
  }
  async ownerLogin(email:string,password:string){
   if(this.role!=='owner')throw deny()
