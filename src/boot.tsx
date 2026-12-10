@@ -10,6 +10,7 @@ import { QuickVoice } from './ui/QuickVoice'
 import { App as CapApp } from '@capacitor/app'
 import { startPremium } from './monetize/premium'
 import { startAds } from './monetize/ads'
+import { startReminders } from './platform/reminders'
 
 // Solo en desarrollo: acceso al repositorio desde la consola/pruebas.
 if (import.meta.env.DEV) Object.defineProperty(window, '__petlog', { get: () => ({ repo }) })
@@ -20,6 +21,7 @@ void isQuickVoice().then((quick) => {
   initStorage()
     .catch((e) => console.error('No se pudo iniciar el almacenamiento', e))
     .finally(() => {
+      startReminders(quick)
       if (quick) {
         // Solo micro y resultado: sin sincronización ni navegación. «Atrás» cierra la ventana.
         void CapApp.addListener('backButton', () => void closeQuickVoice()).catch(() => {})

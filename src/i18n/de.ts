@@ -999,6 +999,18 @@ const d: Record<string, string> = {
  "Cifrar con contraseña": "Mit Passwort verschlüsseln",
  "Contraseña": "Passwort",
  "Repetir contraseña": "Passwort wiederholen",
- "Descifrar y restaurar": "Entschlüsseln und wiederherstellen"
+ "Descifrar y restaurar": "Entschlüsseln und wiederherstellen",
+ "Recordatorios": "Erinnerungen",
+ "Activados": "Aktiviert",
+ "Desactivados": "Deaktiviert",
+ "Activar avisos del teléfono": "Telefonbenachrichtigungen aktivieren",
+ "Antelación del aviso": "Vorlaufzeit der Erinnerung",
+ "A la hora prevista": "Zur geplanten Zeit",
+ "{0} minutos antes": "{0} Minuten vorher",
+ "Android puede retrasar los avisos. Abre Mimuko regularmente para actualizar los próximos 60 días. Los avisos no sustituyen la pauta veterinaria.": "Android kann Hinweise verzögern. Öffnen Sie Mimuko regelmäßig für die nächsten 60 Tage. Erinnerungen ersetzen keine tierärztlichen Anweisungen.",
+ "No se pudieron activar los avisos. Revisa los permisos de notificación en Android.": "Hinweise konnten nicht aktiviert werden. Prüfen Sie die Android-Benachrichtigungsrechte.",
+ "Mimuko · Recordatorio": "Mimuko · Erinnerung",
+ "Revisa las tomas y cuidados pendientes. Comprueba el historial antes de administrar medicación.": "Prüfen Sie offene Gaben und Pflegeaufgaben. Prüfen Sie den Verlauf vor der Medikamentengabe.",
+ "Abre Mimuko para actualizar los horarios tras cambiar la hora del teléfono.": "Öffnen Sie Mimuko nach der Änderung der Telefonzeit, um die Zeiten zu aktualisieren."
 }
 export default d

@@ -999,6 +999,18 @@ const d: Record<string, string> = {
  "Cifrar con contraseña": "Encrypt with password",
  "Contraseña": "Password",
  "Repetir contraseña": "Repeat password",
- "Descifrar y restaurar": "Decrypt and restore"
+ "Descifrar y restaurar": "Decrypt and restore",
+ "Recordatorios": "Reminders",
+ "Activados": "Enabled",
+ "Desactivados": "Disabled",
+ "Activar avisos del teléfono": "Enable phone notifications",
+ "Antelación del aviso": "Reminder lead time",
+ "A la hora prevista": "At the scheduled time",
+ "{0} minutos antes": "{0} minutes before",
+ "Android puede retrasar los avisos. Abre Mimuko regularmente para actualizar los próximos 60 días. Los avisos no sustituyen la pauta veterinaria.": "Android may delay alerts. Open Mimuko regularly to refresh the next 60 days. Reminders do not replace veterinary instructions.",
+ "No se pudieron activar los avisos. Revisa los permisos de notificación en Android.": "Could not enable alerts. Check Android notification permissions.",
+ "Mimuko · Recordatorio": "Mimuko · Reminder",
+ "Revisa las tomas y cuidados pendientes. Comprueba el historial antes de administrar medicación.": "Review pending doses and care tasks. Check the history before administering medication.",
+ "Abre Mimuko para actualizar los horarios tras cambiar la hora del teléfono.": "Open Mimuko to refresh schedules after the phone clock changes."
 }
 export default d

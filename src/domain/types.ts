@@ -177,6 +177,7 @@ export interface Settings {
   tapMode: 'instant' | 'sheet'
   /** Leer en voz alta lo que se anota por voz. */
   voiceSpeak?: boolean
+  reminders?: {enabled:boolean;medication:boolean;agenda:boolean;leadMinutes:number}
   deviceId: string
   schemaVersion: number
 }

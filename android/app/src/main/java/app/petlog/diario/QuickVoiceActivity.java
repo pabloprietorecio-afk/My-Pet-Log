@@ -17,6 +17,7 @@ public class QuickVoiceActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(VoicePlugin.class);
+        registerPlugin(RemindersPlugin.class);
         registerPlugin(QuickVoicePlugin.class);
         super.onCreate(savedInstanceState);
         // La web pinta sus propias ventanas: el resto debe dejar ver lo que hay detrás.

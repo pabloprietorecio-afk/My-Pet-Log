@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppIconPlugin.class);
         registerPlugin(VoicePlugin.class);
+        registerPlugin(RemindersPlugin.class);
         registerPlugin(WidgetsPlugin.class);
         registerPlugin(ShortcutPlugin.class);
         registerPlugin(QuickVoicePlugin.class);
