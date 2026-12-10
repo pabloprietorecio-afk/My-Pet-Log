@@ -1,0 +1,66 @@
+name: Actualización Android y consulta veterinaria
+on:
+  workflow_dispatch:
+  push:
+    branches: ['develop/mimuko-2']
+    paths: ['.github/workflows/android-upgrade-clinic.yml', 'tests/android-upgrade-clinic.mjs']
+permissions:
+  contents: read
+concurrency:
+  group: mimuko-android-clinic
+  cancel-in-progress: false
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          ref: 15154549052c64fa88a1f8721874a953e37ef723
+          path: anterior
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Compilar los dos APK de validación con la misma firma temporal
+        run: |
+          set -euo pipefail
+          for directory in anterior .; do
+            (
+              cd "$directory"
+              npm ci
+              # Solo en los APK debug del emulador: preparar y verificar la ficha anterior.
+              sed -i "s/if (import.meta.env.DEV) Object.defineProperty/if (true) Object.defineProperty/" src/boot.tsx
+              VITE_MIMUKO_CLINIC_ENABLED=true npm run build
+              npx cap sync android
+              cd android
+              if [ "$directory" = anterior ]; then version=37; output=previous; else version=100; output=candidate; fi
+              GITHUB_RUN_NUMBER=$version bash gradlew :app:assembleDebug
+              cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/$output.apk"
+            )
+            if [ "$directory" = anterior ]; then mv anterior "$RUNNER_TEMP/mimuko-anterior-src"; fi
+          done
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Actualizar la instalación y recorrer las pantallas clínicas
+        uses: reactivecircus/android-emulator-runner@e89f39f1abbbd05b1113a29cf4db69e7540cae5a
+        env:
+          PREVIOUS_APK: ${{ runner.temp }}/previous.apk
+          CANDIDATE_APK: ${{ runner.temp }}/candidate.apk
+          MIMUKO_ANDROID_QA: ${{ secrets.MIMUKO_ANDROID_QA }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-boot-timeout: 600
+          script: node tests/android-upgrade-clinic.mjs
