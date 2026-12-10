@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { memoryMode } from '../../data/instance'
+import { useNow } from '../../data/hooks'
 import { makePeriod, type PeriodPreset } from '../../domain/report'
 import type { Pet } from '../../domain/types'
 import { addDays, toLocalDate } from '../../domain/time'
@@ -25,8 +26,7 @@ export function Report() {
   const [zoom, setZoom] = useState(false)
   const [fallback, setFallback] = useState<{ via: 'WhatsApp' | 'correo'; url: string; text: string } | null>(null)
   const [copied, setCopied] = useState(false)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const now = useMemo(() => new Date(), [preset, from, to])
+  const now = useNow()
   const period = useMemo(() => makePeriod(preset, now, { from, to }), [preset, now, from, to])
   const model = useReportModel(pet, period, now)
   // El mismo HTML sirve para la miniatura (portada) y para la vista completa.

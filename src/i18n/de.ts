@@ -990,6 +990,15 @@ const d: Record<string, string> = {
  "El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.": "Der Empfänger kann den Bericht öffnen, ohne Mimuko zu installieren oder ein Konto zu erstellen.",
  "Compartir archivo HTML": "HTML-Datei teilen",
  "Compartir resumen de texto": "Textzusammenfassung teilen",
- "Consulta el informe completo para ver todos los registros.": "Alle Einträge finden Sie im vollständigen Bericht."
+ "Consulta el informe completo para ver todos los registros.": "Alle Einträge finden Sie im vollständigen Bericht.",
+ "Usa una contraseña de al menos 12 caracteres.": "Verwenden Sie ein Passwort mit mindestens 12 Zeichen.",
+ "Contraseña incorrecta o copia cifrada dañada.": "Falsches Passwort oder beschädigte verschlüsselte Sicherung.",
+ "Las contraseñas deben coincidir y tener al menos 12 caracteres.": "Passwörter müssen übereinstimmen und mindestens 12 Zeichen haben.",
+ "La copia sin contraseña contiene datos privados legibles. ¿Continuar?": "Eine ungeschützte Sicherung enthält lesbare private Daten. Fortfahren?",
+ "Guarda una copia protegida. Si pierdes la contraseña, no podrás recuperarla.": "Erstellen Sie eine geschützte Sicherung. Ohne Passwort ist sie nicht wiederherstellbar.",
+ "Cifrar con contraseña": "Mit Passwort verschlüsseln",
+ "Contraseña": "Passwort",
+ "Repetir contraseña": "Passwort wiederholen",
+ "Descifrar y restaurar": "Entschlüsseln und wiederherstellen"
 }
 export default d

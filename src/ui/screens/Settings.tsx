@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { backupFileName, createBackup, restoreBackup, serializeBackup } from '../../data/backup'
+import { encryptBackup, decryptBackup, encryptedBackup } from '../../data/encryptedBackup'
 import { memoryMode, mirrorStatus, repo } from '../../data/instance'
 import { useSettings } from '../../data/hooks'
 import { isNative, pickTextFile, saveFile } from '../../platform/files'
@@ -36,6 +37,12 @@ export function Settings() {
   const nav = useNavigate()
   const [panel, setPanel] = useState<Panel>(null)
   const premium = usePremium()
+  const [password,setPassword]=useState('')
+  const [repeat,setRepeat]=useState('')
+  const [protect,setProtect]=useState(true)
+  const [backupBusy,setBackupBusy]=useState(false)
+  const [pendingRestore,setPendingRestore]=useState<string|null>(null)
+  const closeBackup=()=>{setPanel(null);setPassword('');setRepeat('');setPendingRestore(null);setMsg(null)}
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const iconSupported = canChangeAppIcon()
   const [icon, setIcon] = useState<PetKind | null>(null)
@@ -61,24 +68,35 @@ export function Settings() {
   }
 
   const backup = async () => {
+    if(backupBusy)return
+    if(protect && (password.length<12 || password!==repeat)){
+      setMsg({ok:false,text:tl('Las contraseñas deben coincidir y tener al menos 12 caracteres.')});return
+    }
+    if(!protect && !(await confirmDialog(tl('La copia sin contraseña contiene datos privados legibles. ¿Continuar?'))))return
+    setBackupBusy(true);setMsg(null)
     try {
       const file = await createBackup(repo)
-      const blob = new Blob([serializeBackup(file)], { type: 'application/json' })
-      await saveFile(blob, backupFileName(), tl('Copia de seguridad de Mimuko'))
-      setMsg({ ok: true, text: tl('Copia generada. Guárdala en un lugar seguro: contiene datos privados.') })
+      const blob = new Blob([protect?await encryptBackup(file,password):serializeBackup(file)], { type: 'application/json' })
+      const result=await saveFile(blob, protect?backupFileName().replace('.json','-cifrada.json'):backupFileName(), tl('Copia de seguridad de Mimuko'))
+      if(result!=='cancelled')setMsg({ ok: true, text: tl('Copia generada. Guárdala en un lugar seguro: contiene datos privados.') })
+      setPassword('');setRepeat('')
     } catch (e) {
       setMsg({ ok: false, text: tl('No se pudo crear la copia: {0}', e instanceof Error ? e.message : 'error') })
-    }
+    } finally {setBackupBusy(false)}
   }
   const restore = async () => {
-    const text = await pickTextFile()
-    if (text === null) return
+    if(backupBusy)return
+    setBackupBusy(true);setMsg(null)
     try {
-      const r = await restoreBackup(repo, text)
+      const text = pendingRestore ?? await pickTextFile()
+      if (text === null) return
+      if(encryptedBackup(text) && !pendingRestore){setPendingRestore(text);setPassword('');setRepeat('');return}
+      const r = encryptedBackup(text)?await repo.importMerge((await decryptBackup(text,password)).data):await restoreBackup(repo,text)
+      setPendingRestore(null);setPassword('');setRepeat('')
       setMsg({ ok: true, text: tl('Copia restaurada: {0} registros nuevos, {1} actualizados.', r.added, r.updated) })
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : tl('No se pudo restaurar la copia.') })
-    }
+    } finally {setBackupBusy(false)}
   }
 
   const storage = isNative()
@@ -209,14 +227,18 @@ export function Settings() {
         </Sheet>
       )}
       {panel === 'backup' && (
-        <Sheet title={tl('Copia de seguridad')} onClose={() => setPanel(null)}>
-          <p className="muted">{tl('Tus datos viven solo en este dispositivo. Haz copias para no perderlos si cambias de móvil.')}</p>
-          <button className="btn primary block" onClick={backup} disabled={memoryMode}>
+        <Sheet title={tl('Copia de seguridad')} onClose={()=>{if(!backupBusy)closeBackup()}}>
+          <p className="muted">{tl('Guarda una copia protegida. Si pierdes la contraseña, no podrás recuperarla.')}</p>
+          {!pendingRestore&&<label className="health-check"><input type="checkbox" checked={protect} onChange={e=>setProtect(e.target.checked)}/>{tl('Cifrar con contraseña')}</label>}
+          {(protect||pendingRestore)&&<label className="field"><span className="lbl">{tl('Contraseña')}</span><input type="password" autoComplete={pendingRestore?'current-password':'new-password'} className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>}
+          {protect&&!pendingRestore&&<label className="field"><span className="lbl">{tl('Repetir contraseña')}</span><input type="password" autoComplete="new-password" className="input" value={repeat} onChange={e=>setRepeat(e.target.value)}/></label>}
+          {!pendingRestore&&<button className="btn primary block" onClick={backup} disabled={memoryMode||backupBusy}>
             {tl('Guardar copia en un archivo')}
+          </button>}
+          <button className="btn block" onClick={restore} disabled={memoryMode||backupBusy}>
+            {pendingRestore?tl('Descifrar y restaurar'):tl('Restaurar o combinar una copia')}
           </button>
-          <button className="btn block" onClick={restore} disabled={memoryMode}>
-            {tl('Restaurar o combinar una copia')}
-          </button>
+          {pendingRestore&&<button className="btn" onClick={()=>{setPendingRestore(null);setPassword('');setMsg(null)}} disabled={backupBusy}>{tl('Cancelar')}</button>}
           {msg ? (
             <p role="status" className={msg.ok ? 'status ok' : 'status err'}>
               {msg.text}
