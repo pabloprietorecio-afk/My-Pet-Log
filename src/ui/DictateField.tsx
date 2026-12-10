@@ -8,7 +8,12 @@ let canDictate: Promise<boolean> | null = null
 const dictationAvailable = () => (canDictate ??= voiceAvailable().then((a) => a.recognition))
 
 interface Props {
-  id: string
+  id?: string
+  autoComplete?: string
+  inputMode?: "tel" | "decimal"
+  className?: string
+  "aria-label"?: string
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>
   value: string
   onChange: (v: string) => void
   multiline?: boolean
@@ -25,19 +30,20 @@ interface Props {
  * Campo de nota con dictado: el micro de la derecha escribe lo que dices (en el idioma de la app) detrás de lo que ya
  * hubiera. Mientras escucha, la onda sigue tu voz dentro del campo; con texto, se encoge junto al botón.
  */
-export function DictateField({ id, value, onChange, multiline, rows, style, placeholder, autoFocus, maxLength, grow }: Props) {
+export function DictateField({ id, value, onChange, multiline, rows, style, placeholder, autoFocus, maxLength, grow, autoComplete, inputMode, className = "input", onKeyDown, "aria-label": ariaLabel }: Props) {
   const [ok, setOk] = useState(false)
   const [on, setOn] = useState(false)
   const [error, setError] = useState('')
   const wave = useRef<VoiceWaveHandle>(null)
   const alive = useRef(true)
+  const listening = useRef(false)
 
   useEffect(() => {
     alive.current = true
     void dictationAvailable().then((a) => alive.current && setOk(a))
     return () => {
       alive.current = false
-      void cancelListening()
+      if (listening.current) void cancelListening()
     }
   }, [])
 
@@ -52,6 +58,7 @@ export function DictateField({ id, value, onChange, multiline, rows, style, plac
       const out = base ? `${base} ${piece}` : piece
       return maxLength ? out.slice(0, maxLength) : out
     }
+    listening.current = true
     setOn(true)
     try {
       const text = await listen({
@@ -74,6 +81,7 @@ export function DictateField({ id, value, onChange, multiline, rows, style, plac
               : tl('No se pudo usar el dictado.'),
         )
     } finally {
+      listening.current = false
       if (alive.current) {
         wave.current?.settle()
         setOn(false)
@@ -83,7 +91,8 @@ export function DictateField({ id, value, onChange, multiline, rows, style, plac
 
   const common = {
     id,
-    className: `input${grow ? ' grow' : ''}${ok ? ' with-mic' : ''}`,
+    autoComplete, inputMode, "aria-label": ariaLabel,
+    className: `${className}${grow ? ' grow' : ''}${ok ? ' with-mic' : ''}`,
     value,
     placeholder: on && !value ? '' : placeholder,
     autoFocus,
@@ -94,7 +103,7 @@ export function DictateField({ id, value, onChange, multiline, rows, style, plac
   return (
     <>
       <div className={`dictate${on ? ' on' : ''}${multiline ? ' multi' : ''}${grow ? ' grow' : ''}`}>
-        {multiline ? <textarea {...common} rows={rows} /> : <input {...common} />}
+        {multiline ? <textarea {...common} rows={rows} /> : <input {...common} onKeyDown={onKeyDown} />}
         {on && <VoiceWave ref={wave} compact={!!value} className="dictate-wave" />}
         {ok && (
           <button

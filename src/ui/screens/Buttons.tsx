@@ -1,3 +1,4 @@
+import { DictateField } from '../DictateField'
 import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { repo } from '../../data/instance'
@@ -37,7 +38,7 @@ function NewButton({ petId, onClose }: { petId: string; onClose: () => void }) {
         <label htmlFor="b-label" className="lbl">
           {tl('Nombre')}
         </label>
-        <input id="b-label" className="input" value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} placeholder={tl('p. ej. Cojera')} autoFocus />
+        <DictateField id="b-label" value={label} maxLength={20} onChange={text => setLabel(text)} placeholder={tl('p. ej. Cojera')} autoFocus />
       </div>
       <Field label={tl('Icono')}>
         <div className="chips" role="radiogroup" aria-label={tl('Icono')}>
@@ -65,7 +66,7 @@ function NewButton({ petId, onClose }: { petId: string; onClose: () => void }) {
           <label htmlFor="b-unit" className="lbl">
             {tl('Unidad')}
           </label>
-          <input id="b-unit" className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder={tl('p. ej. respiraciones/min')} />
+          <DictateField id="b-unit" value={unit} onChange={text => setUnit(text)} placeholder={tl('p. ej. respiraciones/min')} />
         </div>
       )}
       <p className="hint">{tl('Los botones con número generan una gráfica de evolución; los demás, un recuento por día.')}</p>

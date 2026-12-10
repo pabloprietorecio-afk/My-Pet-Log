@@ -1,3 +1,4 @@
+import { DictateField } from './DictateField'
 import {
   createContext,
   useCallback,
@@ -190,12 +191,12 @@ export function TagInput({
         </div>
       )}
       <div className="row">
-        <input
-          className="input"
+        <DictateField
+
           value={draft}
           placeholder={placeholder}
           aria-label={label}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={text => setDraft(text)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()

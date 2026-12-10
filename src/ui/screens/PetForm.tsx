@@ -129,12 +129,12 @@ export function PetForm({ pet }: { pet?: Pet }) {
                 <label htmlFor="p-name" className="lbl">
                   {tl('Nombre')}
                 </label>
-                <input
+                <DictateField
                   id="p-name"
-                  className="input"
+
                   value={name}
-                  onChange={(e) => {
-                    setName(e.target.value)
+                  onChange={text => {
+                    setName(text)
                     setError('')
                   }}
                   autoComplete="off"
@@ -176,19 +176,19 @@ export function PetForm({ pet }: { pet?: Pet }) {
                   <label htmlFor="p-breed" className="lbl">
                     {tl('Raza')}
                   </label>
-                  <input id="p-breed" className="input" value={breed} onChange={(e) => setBreed(e.target.value)} />
+                  <DictateField id="p-breed" value={breed} onChange={text => setBreed(text)} />
                 </div>
               ) : (
                 <div className="field">
                   <label htmlFor="p-weight" className="lbl">
                     {tl('Peso (')}{SPECIES[species].weightUnit})
                   </label>
-                  <input
+                  <DictateField
                     id="p-weight"
-                    className="input"
+
                     inputMode="decimal"
                     value={weight}
-                    onChange={(e) => setWeight(e.target.value)}
+                    onChange={text => setWeight(text)}
                     placeholder={SPECIES[species].weightUnit === 'g' ? 'p. ej. 120' : 'p. ej. 4,2'}
                   />
                 </div>
@@ -201,7 +201,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                 <label htmlFor="p-breed" className="lbl">
                   {tl('Raza (opcional)')}
                 </label>
-                <input id="p-breed" className="input" value={breed} onChange={(e) => setBreed(e.target.value)} />
+                <DictateField id="p-breed" value={breed} onChange={text => setBreed(text)} />
               </div>
             )}
           </>
@@ -214,7 +214,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                 <label htmlFor="p-breed" className="lbl">
                   {tl('Raza (opcional)')}
                 </label>
-                <input id="p-breed" className="input" value={breed} onChange={(e) => setBreed(e.target.value)} />
+                <DictateField id="p-breed" value={breed} onChange={text => setBreed(text)} />
               </div>
             )}
             <TagInput label={tl('Patologías')} values={conditions} onChange={setConditions} placeholder={tl('p. ej. Insuficiencia renal')} />
@@ -234,19 +234,19 @@ export function PetForm({ pet }: { pet?: Pet }) {
               <label htmlFor="p-vet" className="lbl">
                 {tl('Veterinario')}
               </label>
-              <input id="p-vet" className="input" value={vetName} onChange={(e) => setVetName(e.target.value)} />
+              <DictateField id="p-vet" value={vetName} onChange={text => setVetName(text)} />
             </div>
             <div className="field">
               <label htmlFor="p-clinic" className="lbl">
                 {tl('Clínica')}
               </label>
-              <input id="p-clinic" className="input" value={clinic} onChange={(e) => setClinic(e.target.value)} />
+              <DictateField id="p-clinic" value={clinic} onChange={text => setClinic(text)} />
             </div>
             <div className="field">
               <label htmlFor="p-phone" className="lbl">
                 {tl('Teléfono')}
               </label>
-              <input id="p-phone" className="input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
+              <DictateField id="p-phone" value={phone} onChange={text => setPhone(text)} inputMode="tel" />
             </div>
             <p className="hint">{tl('Estos datos aparecen en la cabecera del informe.')}</p>
           </>

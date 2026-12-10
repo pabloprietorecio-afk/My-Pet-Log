@@ -1,11 +1,12 @@
 /** Filas de la cronología (registros y tomas), compartidas por Hoy e Historial. */
-import { useMemo } from 'react'
+import { DictateField } from "./DictateField"
+import { useMemo, useState } from 'react'
 import { repo } from '../data/instance'
 import { useDoseLogs, useEventTypes, useEvents, useTreatments } from '../data/hooks'
 import { describeEvent } from '../domain/eventTypes'
 import { recordedDose, duplicateDoseKeys, slotKey } from '../domain/schedule'
 import type { DoseLog, EventType, LogEvent, Treatment } from '../domain/types'
-import { formatDateTime, formatTime } from '../domain/time'
+import { fromInputDateTime, toInputDateTime, formatTime } from '../domain/time'
 import { Sheet, confirmDialog } from './components'
 import { TypeIcon } from './art/TypeIcon'
 import { EventSheet } from './EventSheet'
@@ -88,19 +89,44 @@ export function entryLabel(e: Entry, trById: Map<string, Treatment>) {
 /** Hoja de edición para una entrada (registro o toma). */
 export function EntryEditor({ petId, entry, trById, onClose }: { petId: string; entry: Entry; trById: Map<string, Treatment>; onClose: () => void }) {
   if (entry.kind === 'event') return <EventSheet petId={petId} type={entry.type} event={entry.ev} onClose={onClose} />
-  const { name, dose } = doseName(entry.log, trById)
-  const skipped = entry.log.status === 'skipped'
+  return <DoseEditor key={entry.log.id} log={entry.log} conflict={entry.conflict} treatment={trById.get(entry.log.treatmentId??'')} onClose={onClose}/>
+}
+
+function DoseEditor({log, conflict, treatment, onClose}:{log:DoseLog; conflict?:boolean; treatment?:Treatment; onClose:()=>void}){
+  const [name,setName]=useState(recordedDose(log,treatment).name)
+  const [dose,setDose]=useState(String(log.reportedDose?.dose??log.adHoc?.dose??''))
+  const [unit,setUnit]=useState(log.reportedDose?.unit??log.adHoc?.unit??log.prescription?.unit??'')
+  const [note,setNote]=useState(log.note??'')
+  const [when,setWhen]=useState(toInputDateTime(log.at))
+  const [status,setStatus]=useState(log.status)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  async function save(){
+    const amount=dose.trim()?Number(dose.replace(',','.')):undefined
+    if(!when||(!log.treatmentId&&!name.trim())||(amount!==undefined&&(!Number.isFinite(amount)||amount<=0))){
+      setError(tl('Revisa los datos.'));return
+    }
+    setBusy(true)
+    try{
+      await repo.updateDoseLog(log.id,{
+        at:when===toInputDateTime(log.at)?log.at:fromInputDateTime(when), status,note:note.trim()||undefined,
+        adHoc:log.treatmentId?log.adHoc:{name:name.trim(),dose:amount,unit:unit.trim()},
+        reportedDose:log.treatmentId&&status==='given'&&amount!==undefined?{dose:amount,unit:unit.trim()}:undefined,
+      })
+      onClose()
+    }catch{setError(tl('No se pudo guardar.'));setBusy(false)}
+  }
   return (
     <Sheet
       title={tl('Toma')}
       icon={<TypeIcon k="medication" size={30} />}
       onClose={onClose}
-      foot={
+      foot={<>
         <button
           className="btn danger block"
           onClick={async () => {
             if (await confirmDialog(tl('¿Eliminar este registro de toma?'))) {
-              await repo.deleteDoseLog(entry.log.id)
+              await repo.deleteDoseLog(log.id)
               onClose()
             }
           }}
@@ -108,23 +134,17 @@ export function EntryEditor({ petId, entry, trById, onClose }: { petId: string; 
           <IconTrash />
           {tl('Eliminar registro')}
         </button>
+        <button className="btn primary" disabled={busy} onClick={save}>{tl('Guardar cambios')}</button></>
       }
     >
-      <div className="list">
-        <div className="list-item">
-          <span className="txt">
-            <b>
-              {name} {dose}
-            </b>
-            <small>
-              {skipped ? tl('Omitida') : tl('Administrada')} · {formatDateTime(entry.log.at)}
-            </small>
-          </span>
-          <span className={`badge ${skipped ? '' : 'ok'}`}>{skipped ? tl('Omitida') : tl('Dada')}</span>
-        </div>
-      </div>
-      {entry.conflict && <p role="alert" className="error">{tl('Posible duplicado: revisar historial')}</p>}
-      <p className="hint">{tl('Para corregir una toma, elimínala y vuelve a registrarla desde Medicación.')}</p>
+      {log.treatmentId?<b>{name}</b>:<label className="field">{tl('Medicamento')}<DictateField value={name} onChange={setName}/></label>}
+      <label className="field">{tl('Fecha y hora')}<input className="input" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/></label>
+      <label className="field">{tl('Estado')}<select className="input" value={status} onChange={e=>setStatus(e.target.value as DoseLog['status'])}><option value="given">{tl('Administrada')}</option><option value="skipped">{tl('Omitida')}</option></select></label>
+      <label className="field">{tl('Dosis (opcional)')}<DictateField inputMode="decimal" value={dose} onChange={setDose}/></label>
+      <label className="field">{tl('Unidad')}<DictateField value={unit} onChange={setUnit}/></label>
+      <label className="field">{tl('Notas')}<DictateField multiline value={note} onChange={setNote}/></label>
+      {conflict&&<p role="alert">{tl('Posible duplicado: revisar historial')}</p>}
+      {error&&<p role="alert">{error}</p>}
     </Sheet>
   )
 }

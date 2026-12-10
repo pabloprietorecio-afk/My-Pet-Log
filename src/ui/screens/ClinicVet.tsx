@@ -1,9 +1,10 @@
+import { DictateField } from '../DictateField'
 import {useEffect,useRef,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {CLINIC_ENABLED,vetAccess,parseGrantCode,type VetIdentity,type GrantRef,type ConsultationInput,type ClinicalConsultation} from '../../clinic/access'
 import {clinicalHistory,type ClinicalEntry} from '../../domain/clinicalHistory'
 import {isTreatmentActive,doseText,scheduleText} from '../../domain/schedule'
-import {formatDateTime} from '../../domain/time'
+import {toInputDateTime,fromInputDateTime,formatDateTime} from '../../domain/time'
 import {notePdf,noteHtml,noteText} from '../../report/clinicalNote'
 import {safeFileName} from '../../report/export'
 import {copyText,shareFile,shareText} from '../../platform/files'
@@ -45,12 +46,12 @@ export function ClinicVet(){
  const current=data?.snapshot
  const entries:ClinicalEntry[]=current?[
   ...clinicalHistory(current.pet.id,current.types,current.events,current.treatments,current.doseLogs,current.healthItems,new Date()),
-  ...(data?.notes??[]).map(n=>({id:'verified:'+n.id,at:n.at,title:n.reason,detail:[n.name,n.clinic,n.findings,n.assessment,n.plan].filter(Boolean).join(' · '),category:'clinical' as const,icon:'🩺',milestone:true,source:'accredited' as const}))
+  ...(data?.notes??[]).map(n=>({id:'verified:'+n.id,at:n.at,title:n.reason,detail:[n.name,n.clinic,n.findings,n.assessment,n.plan,n.followup].filter(Boolean).join(' · '),category:'clinical' as const,icon:'🩺',milestone:true,source:'accredited' as const}))
  ].sort((a,b)=>b.at.localeCompare(a.at)):[]
  async function sendNote(n:ConsultationInput){
   if(!grant||!current)throw Error('Missing patient')
-  await vetAccess().addConsultation(grant,n)
-  setEditor(false);await load(grant)
+  await vetAccess().addConsultation(grant,n,note?.id)
+  setEditor(false);setNote(null);await load(grant)
  }
  async function exportNote(n:ClinicalConsultation,format:'pdf'|'html'|'text'){
   if(!grant||!current)return
@@ -69,18 +70,19 @@ export function ClinicVet(){
  {!current?<section className="health-card"><h2>{tl('Abrir historia clínica')}</h2><label className="field"><span className="lbl">{tl('Código clínico')}</span><textarea rows={3} className="input" value={code} onChange={e=>setCode(e.target.value)}/></label><button className="btn primary" disabled={busy||!code.trim()} onClick={()=>void run(async()=>{await load(parseGrantCode(code));setCode('')})}>{tl('Abrir historia clínica')}</button><p className="hint">{tl('Por privacidad, no se guarda una copia remota descifrada en el dispositivo.')}</p></section>:<>
  <div className="two"><button className="btn" disabled={busy} onClick={clear}>{tl('Cerrar historia clínica')}</button><button className="btn" disabled={busy} onClick={()=>grant&&void run(()=>load(grant))}>{tl('Actualizar')}</button></div>
  <section className="health-card"><div className="health-row"><Avatar pet={current.pet}/><h2>{current.pet.name}</h2></div><p>{tl('Datos recibidos el {0}',formatDateTime(current.exportedAt))}</p><small>{tl('Caduca el {0}',formatDateTime(new Date(data?.expiresAt??0).toISOString()))}</small><h3>{tl('Alergias')}</h3><p>{current.pet.allergies.join(' · ')||tl('Sin datos')}</p><h3>{tl('Patologías')}</h3><p>{current.pet.conditions.join(' · ')||tl('Sin datos')}</p><h3>{tl('Tratamientos en curso')}</h3>{current.treatments.filter(t=>isTreatmentActive(t,new Date())).map(t=><p key={t.id}>{t.name} · {doseText(t)} · {scheduleText(t)}</p>)}</section>
- <HistoryView key={grant?.id} entries={entries} now={new Date()}/>
+ <HistoryView key={grant?.id} patient={current.pet.name} entries={entries} now={new Date()} onConsultation={id=>setNote(data?.notes.find(n=>n.id===id)??null)}/>
  <section className="health-card"><h2>{tl('Consultas')}</h2><button className="btn primary" disabled={busy} onClick={()=>setEditor(true)}><IconPlus/>{tl('Nueva consulta')}</button>{(data?.notes??[]).map(n=><button className="list-item" key={n.id} onClick={()=>setNote(n)}><span className="txt"><b>{n.reason}</b><small>{n.name} · {formatDateTime(n.at)}</small></span></button>)}</section>
  </>}
  </>}
  {busy&&<p role="status">{tl('Preparando…')}</p>}{error&&<p role="alert" className="error">{error}</p>}
  </div></main>
- {editor&&grant&&current&&<ClinicNoteEditor onClose={()=>setEditor(false)} onSave={sendNote}/>}
- {note&&current&&<Sheet title={tl('Informe de consulta')} onClose={()=>setNote(null)}><p>{note.name} · {note.clinic}</p><p className="health-note">{[note.reason,note.findings,note.assessment,note.plan,note.followup].filter(Boolean).join('\n\n')}</p><button className="btn primary" disabled={busy} onClick={()=>void exportNote(note,'pdf')}>{tl('Compartir informe en PDF')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(note,'html')}>{tl('Compartir archivo HTML')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(note,'text')}>{tl('Compartir resumen de texto')}</button></Sheet>}
+ {editor&&grant&&current&&<ClinicNoteEditor initial={note} onClose={()=>{setEditor(false);setNote(null)}} onSave={sendNote}/>}
+ {note&&!editor&&current&&<Sheet title={tl('Informe de consulta')} onClose={()=>setNote(null)}>{note.author===identity?.uid&&<button className="btn" onClick={()=>setEditor(true)}>{tl('Editar')}</button>}<p>{note.name} · {note.clinic}</p><p className="health-note">{[note.reason,note.findings,note.assessment,note.plan,note.followup].filter(Boolean).join('\n\n')}</p><button className="btn primary" disabled={busy} onClick={()=>void exportNote(note,'pdf')}>{tl('Compartir informe en PDF')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(note,'html')}>{tl('Compartir archivo HTML')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(note,'text')}>{tl('Compartir resumen de texto')}</button></Sheet>}
  </div>
 }
-function ClinicNoteEditor({onClose,onSave}:{onClose:()=>void;onSave:(n:ConsultationInput)=>Promise<void>}){
- const [data,setData]=useState<ConsultationInput>({reason:'',findings:'',assessment:'',plan:'',followup:''}),[busy,setBusy]=useState(false),[error,setError]=useState(false)
+function ClinicNoteEditor({initial,onClose,onSave}:{initial:ClinicalConsultation|null;onClose:()=>void;onSave:(n:ConsultationInput)=>Promise<void>}){
+ const [data,setData]=useState<ConsultationInput>({reason:initial?.reason??'',findings:initial?.findings??'',assessment:initial?.assessment??'',plan:initial?.plan??'',followup:initial?.followup??''}),[busy,setBusy]=useState(false),[error,setError]=useState(false)
+ const [when,setWhen]=useState(toInputDateTime(initial?.at??new Date().toISOString()))
  const fields=[['reason',tl('Motivo de consulta')],['findings',tl('Exploración y hallazgos')],['assessment',tl('Valoración clínica')],['plan',tl('Plan y seguimiento')]] as const
- return <Sheet title={tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}>{fields.map(([k,label])=><label key={k} className="field"><span className="lbl">{label}</span><textarea rows={3} className="input" maxLength={5000} value={data[k]} onChange={e=>setData(d=>({...d,[k]:e.target.value}))}/></label>)}<label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value}))}/></label>{error&&<p role="alert" className="error">{tl('No se pudo guardar.')}</p>}<button className="btn primary" disabled={busy||!data.reason.trim()} onClick={async()=>{setBusy(true);try{await onSave(data)}catch{setError(true);setBusy(false)}}}>{tl('Guardar')}</button></Sheet>
+ return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}>{fields.map(([k,label])=><label key={k} className="field"><span className="lbl">{label}</span><DictateField multiline rows={3} maxLength={5000} value={data[k]} onChange={text =>setData(d=>({...d,[k]:text}))}/></label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value}))}/></label>{error&&<p role="alert" className="error">{tl('No se pudo guardar.')}</p>}<button className="btn primary" disabled={busy||!when||!data.reason.trim()} onClick={async()=>{setBusy(true);try{await onSave({...data,visitAt:initial&&when===toInputDateTime(initial.at)?initial.at:fromInputDateTime(when)})}catch{setError(true);setBusy(false)}}}>{tl('Guardar')}</button></Sheet>
 }

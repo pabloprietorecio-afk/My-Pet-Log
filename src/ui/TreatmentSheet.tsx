@@ -91,14 +91,14 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
         <label htmlFor="tr-name" className="lbl">
           {tl('Medicamento')}
         </label>
-        <input id="tr-name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={tl('p. ej. Prednisona')} autoFocus={!treatment} />
+        <DictateField id="tr-name" value={name} onChange={text => setName(text)} placeholder={tl('p. ej. Prednisona')} autoFocus={!treatment} />
       </div>
       <div className="two">
         <div className="field">
           <label htmlFor="tr-dose" className="lbl">
             {tl('Dosis')}
           </label>
-          <input id="tr-dose" className="input" inputMode="decimal" value={dose} onChange={(e) => setDose(e.target.value)} placeholder="5" />
+          <DictateField id="tr-dose" inputMode="decimal" value={dose} onChange={text => setDose(text)} placeholder="5" />
         </div>
         <div className="field">
           <label htmlFor="tr-unit" className="lbl">

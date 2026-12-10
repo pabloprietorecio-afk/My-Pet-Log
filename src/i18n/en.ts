@@ -1,5 +1,15 @@
 // Traducción generada desde las claves tl() (i18ntool/build.py). La clave es el texto en español.
 const d: Record<string, string> = {
+ "No se pudieron cargar las consultas compartidas.": "Shared consultations could not be loaded.",
+ "Buscar mascota": "Search pets",
+ "Buscar en todo el historial": "Search all history",
+ "Medicamento, motivo o palabra": "Medication, reason or keyword",
+ "Buscar pacientes o consultas": "Search patients or consultations",
+ "Nombre, medicamento o palabra": "Name, medication or keyword",
+ "Sin resultados": "No results",
+ "Editar ficha": "Edit profile",
+ "Revisa los datos.": "Check the details.",
+ "Tipo de registro": "Entry type",
  "Evolución del peso": "Weight trend",
  "Mediciones registradas ({0}).": "Recorded measurements ({0}).",
  "Evolución del peso: {0} mediciones, la última {1} {2}.": "Weight trend: {0} measurements, the latest {1} {2}.",

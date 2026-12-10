@@ -1,7 +1,7 @@
 import {repo} from './instance'
 import type {ClinicalSnapshot} from '../domain/clinicalSnapshot'
 import {seedEventTypes} from '../domain/eventTypes'
-import type {Entity,Pet,Species,Sex} from '../domain/types'
+import type {Entity,Pet} from '../domain/types'
 import {newId} from '../domain/ids'
 export interface ProfessionalNote {id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
 export interface ProfessionalCase extends Entity {snapshot:ClinicalSnapshot;notes:ProfessionalNote[]}
@@ -17,21 +17,40 @@ export async function importClinicalCase(snapshot:ClinicalSnapshot):Promise<stri
   const id=newId();await repo.db.professionalCases.add({id,snapshot,notes:[],createdAt:now,updatedAt:now});return id
  }).then(id=>{repo.touch();return id})
 }
-export async function createProfessionalPatient(input:{name:string;species:Species;sex:Sex;breed?:string;birthDate?:string;conditions:string[];allergies:string[]}){
+type PatientFields = Pick<Pet,'name'|'species'|'sex'|'breed'|'birthDate'|'conditions'|'allergies'>
+export async function updateProfessionalPatient(id:string,fields:PatientFields){
+ await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
+  const c=await repo.db.professionalCases.get(id)
+  if(!c||c.deletedAt||!fields.name.trim())throw Error('Missing patient')
+  const updatedAt=new Date().toISOString()
+  await repo.db.professionalCases.put({...c,updatedAt,snapshot:{...c.snapshot,pet:{...c.snapshot.pet,...fields,updatedAt}}})
+ })
+ repo.touch()
+ return id
+}
+export async function createProfessionalPatient(input:PatientFields){
  const now=new Date().toISOString()
  const pet:Pet={...input,name:input.name.trim(),id:newId(),createdAt:now,updatedAt:now,vet:{}}
  if(!pet.name)throw Error('Missing patient')
  const snapshot:ClinicalSnapshot={format:'mimuko-clinical-v1',exportedAt:now,pet,types:seedEventTypes(pet.id,now,pet.species),events:[],treatments:[],doseLogs:[],healthItems:[]}
  return importClinicalCase(snapshot)
 }
-export async function appendProfessionalNote(caseId:string,data:Omit<ProfessionalNote,'id'|'at'>):Promise<ProfessionalNote>{
- const note={...data,id:newId(),at:new Date().toISOString()}
+export async function appendProfessionalNote(caseId:string,data:Omit<ProfessionalNote,'id'|'at'>,at=new Date().toISOString()):Promise<ProfessionalNote>{
+ const note={...data,id:newId(),at}
  await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
   const c=await repo.db.professionalCases.get(caseId)
   if(!c||c.deletedAt)throw Error('Patient not found')
-  await repo.db.professionalCases.put({...c,notes:[...c.notes,note],updatedAt:note.at})
+  await repo.db.professionalCases.put({...c,notes:[...c.notes,note],updatedAt:new Date().toISOString()})
  })
  repo.touch();return note
+}
+export async function updateProfessionalNote(caseId:string,note:ProfessionalNote){
+ await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
+  const c=await repo.db.professionalCases.get(caseId)
+  if(!c||c.deletedAt||!c.notes.some(n=>n.id===note.id))throw Error('Consultation not found')
+  await repo.db.professionalCases.put({...c,notes:c.notes.map(n=>n.id===note.id?note:n),updatedAt:new Date().toISOString()})
+ })
+ repo.touch()
 }
 export async function removeProfessionalCase(id:string){
  const now=new Date().toISOString()

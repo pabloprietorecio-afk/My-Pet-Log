@@ -1,3 +1,4 @@
+import { DictateField } from './DictateField'
 import { useState } from 'react'
 import { repo } from '../data/instance'
 import { useNow, useTreatments } from '../data/hooks'
@@ -49,14 +50,14 @@ export function MedSheet({ petId, onClose, onNewTreatment }: { petId: string; on
             <label htmlFor="ad-name" className="lbl">
               {tl('Medicamento')}
             </label>
-            <input id="ad-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <DictateField id="ad-name" value={name} onChange={text => setName(text)} autoFocus />
           </div>
           <div className="two">
             <div className="field">
               <label htmlFor="ad-dose" className="lbl">
                 {tl('Dosis (opcional)')}
               </label>
-              <input id="ad-dose" className="input" inputMode="decimal" value={dose} onChange={(e) => setDose(e.target.value)} />
+              <DictateField id="ad-dose" inputMode="decimal" value={dose} onChange={text => setDose(text)} />
             </div>
             <div className="field">
               <label htmlFor="ad-unit" className="lbl">
