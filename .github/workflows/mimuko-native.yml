@@ -59,7 +59,7 @@ jobs:
             timeout 30s adb shell getprop ro.build.version.release > native-evidence/android-version.txt;
             timeout 30s adb shell input keyevent 82;
             chmod +x android/gradlew;
-            (cd android && ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace)'
+            (cd android && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace)'
       - name: Evidencias del emulador
         if: always()
         timeout-minutes: 2
