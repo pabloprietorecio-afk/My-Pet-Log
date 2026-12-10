@@ -9,6 +9,11 @@ on:
       - 'tests/firebase-real.test.ts'
       - '.github/workflows/firebase-real.yml'
   workflow_dispatch:
+    inputs:
+      clinic:
+        description: Validar el acceso veterinario con las cuentas de prueba
+        type: boolean
+        default: false
 
 jobs:
   real:
@@ -25,3 +30,13 @@ jobs:
         env:
           PETLOG_REAL: '1'
         run: npx vitest run tests/firebase-real.test.ts --reporter=verbose
+
+      - name: Consulta veterinaria y revocación en petloj-72431
+        if: github.event_name == 'workflow_dispatch' && inputs.clinic
+        env:
+          MIMUKO_CLINIC_REAL: '1'
+          MIMUKO_TEST_OWNER_EMAIL: ${{ secrets.MIMUKO_TEST_OWNER_EMAIL }}
+          MIMUKO_TEST_OWNER_PASSWORD: ${{ secrets.MIMUKO_TEST_OWNER_PASSWORD }}
+          MIMUKO_TEST_VET_EMAIL: ${{ secrets.MIMUKO_TEST_VET_EMAIL }}
+          MIMUKO_TEST_VET_PASSWORD: ${{ secrets.MIMUKO_TEST_VET_PASSWORD }}
+        run: npx vitest run tests/firebase-real.test.ts -t 'Consulta veterinaria en Firebase real'
