@@ -37,8 +37,7 @@ export function MedSheet({ petId, onClose, onNewTreatment }: { petId: string; on
             <button
               className="btn primary sm"
               onClick={async () => {
-                await act.give(t, nearestOpenSlot(t, logs ?? [], now))
-                onClose()
+                if (await act.give(t, nearestOpenSlot(t, logs ?? [], now))) onClose()
               }}
             >
               {tl('Dada ahora')}

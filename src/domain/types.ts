@@ -115,6 +115,10 @@ export interface DoseLog extends Entity {
   /** Toma programada a la que corresponde (instante exacto del hueco). */
   scheduledAt?: ISODateTime
   status: DoseStatus
+  /** Pauta registrada en ese instante; las tomas antiguas pueden no tenerla. */
+  prescription?: { name: string; dose: number; unit: string; graceMinutes: number }
+  /** Identificador local del dispositivo, no identidad profesional verificada. */
+  recordedBy?: string
   /** Toma suelta, sin tratamiento asociado. */
   adHoc?: { name: string; dose?: number; unit?: string }
   note?: string

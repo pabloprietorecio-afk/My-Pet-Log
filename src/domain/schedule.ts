@@ -54,7 +54,7 @@ export function doseState(
   if (log) {
     if (log.status === 'skipped') return 'skipped'
     const delayMin = (Date.parse(log.at) - scheduled) / 60_000
-    return delayMin > graceMinutes ? 'late' : 'given'
+    return delayMin > (log.prescription?.graceMinutes ?? graceMinutes) ? 'late' : 'given'
   }
   const diffMin = (now.getTime() - scheduled) / 60_000
   if (diffMin < -graceMinutes) return 'upcoming'
@@ -80,16 +80,38 @@ export function doseStateLabel(state: DoseState, scheduledAt: ISODateTime, now: 
   }
 }
 
-/** Mapa hueco → log (si hay duplicados gana el más reciente). */
+/** Mapa hueco → registro. No se oculta una administración por una omisión concurrente. */
 export function indexLogs(logs: DoseLog[]): Map<string, DoseLog> {
   const map = new Map<string, DoseLog>()
   for (const l of logs) {
     if (l.deletedAt || !l.treatmentId || !l.scheduledAt) continue
     const k = slotKey(l.treatmentId, l.scheduledAt)
     const prev = map.get(k)
-    if (!prev || prev.updatedAt < l.updatedAt) map.set(k, l)
+    if (!prev || (l.status === 'given' && prev.status !== 'given') || (l.status === prev.status && (prev.updatedAt < l.updatedAt || (prev.updatedAt === l.updatedAt && prev.id < l.id)))) map.set(k, l)
   }
   return map
+}
+
+/** Dos dispositivos sin conexión pueden registrar el mismo hueco. Se conservan ambos para revisión. */
+export function duplicateDoseKeys(logs: DoseLog[]): Set<string> {
+  const seen = new Set<string>(), duplicates = new Set<string>()
+  for (const l of logs) {
+    if (l.deletedAt || !l.treatmentId || !l.scheduledAt) continue
+    const key = slotKey(l.treatmentId, l.scheduledAt)
+    if (seen.has(key)) duplicates.add(key)
+    seen.add(key)
+  }
+  return duplicates
+}
+
+/** Nunca presentar la pauta actual como si fuera una dosis histórica comprobada. */
+export function recordedDose(log: DoseLog, treatment?: Treatment): { name: string; dose: string } {
+  const p = log.prescription ?? log.adHoc
+  return {
+    name: p?.name ?? treatment?.name ?? tl('Medicamento'),
+    dose: p?.dose !== undefined ? `${formatNumber(p.dose)} ${p.unit ?? ''}`.trim() :
+      log.treatmentId ? tl('Dosis histórica no registrada') : '',
+  }
 }
 
 export interface AdherenceRow {
@@ -127,6 +149,7 @@ export function adherence(
     let unrecorded = 0
     let pending = 0
     const matched = new Set<string>()
+    const matchedSlots = new Set(slots.map(s => s.scheduledAt))
     for (const s of slots) {
       const k = slotKey(t.id, s.scheduledAt)
       const log = index.get(k)
@@ -145,6 +168,7 @@ export function adherence(
         l.treatmentId === t.id &&
         l.status === 'given' &&
         !matched.has(l.id) &&
+        (!l.scheduledAt || !matchedSlots.has(l.scheduledAt)) &&
         l.at >= fromIso &&
         l.at <= toIso,
     ).length

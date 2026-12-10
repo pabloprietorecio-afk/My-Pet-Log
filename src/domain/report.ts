@@ -5,7 +5,7 @@
  * No diagnostica, no interpreta y no recomienda. Los textos fijos son neutros.
  */
 import { SPECIES, describeEvent, levelOptions } from './eventTypes'
-import { adherence, doseState, doseText, isTreatmentActive, scheduleText } from './schedule'
+import { adherence, doseState, doseText, isTreatmentActive, scheduleText, recordedDose, duplicateDoseKeys, slotKey } from './schedule'
 import { countPerDay, countPerWeek, daysWithRecords, frequencyByType, levelAveragePerDay, valueSeries } from './stats'
 import type { DoseLog, EventKey, EventType, LocalDate, LogEvent, Pet, Species, Treatment } from './types'
 import {
@@ -215,15 +215,16 @@ export function buildReport(input: ReportInput): ReportModel {
     const detail = describeEvent(t, { ...e, note: e.note ? short(e.note, 80) : undefined })
     items.push({ at: e.at, time: formatTime(e.at), emoji: t.emoji, label: t.label, detail, kind: 'event' })
   }
+  const conflicts = duplicateDoseKeys(allLogs)
   for (const l of logs) {
     const t = l.treatmentId ? treatmentById.get(l.treatmentId) : undefined
-    const name = t?.name ?? l.adHoc?.name ?? tl('Medicamento')
-    const dose = t ? doseText(t) : l.adHoc?.dose !== undefined ? `${formatNumber(l.adHoc.dose)} ${l.adHoc.unit ?? ''}`.trim() : ''
+    const { name, dose } = recordedDose(l, t)
     let state = l.status === 'skipped' ? tl('omitida') : tl('administrada')
     if (t && l.scheduledAt) {
       const st = doseState({ scheduledAt: l.scheduledAt }, l, t.graceMinutes, now)
       if (st === 'late') state = tl('administrada con retraso (prevista {0})', formatTime(l.scheduledAt))
     }
+    if (l.treatmentId && l.scheduledAt && conflicts.has(slotKey(l.treatmentId, l.scheduledAt))) state += ` · ${tl('Posible duplicado: revisar historial')}`
     const note = l.note ? ` · ${short(l.note, 80)}` : ''
     items.push({
       at: l.at,

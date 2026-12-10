@@ -10,7 +10,7 @@ export function useReportModel(pet: Pet, period: Period, now: Date): ReportModel
   const types = useEventTypes(pet.id)
   const events = useEvents(pet.id, eventsFrom, period.to)
   const treatments = useTreatments(pet.id)
-  const logs = useDoseLogs(pet.id, period.from, period.to)
+  const logs = useDoseLogs(pet.id)
   return useMemo(() => {
     if (!types || !events || !treatments || !logs) return undefined
     return buildReport({ pet, types, events, treatments, doseLogs: logs, period, now })

@@ -3,9 +3,9 @@
  */
 import { repo } from '../data/instance'
 import { describeEvent } from '../domain/eventTypes'
-import { doseText, indexLogs, isTreatmentActive, slotKey, slotsInRange } from '../domain/schedule'
+import { doseText, isTreatmentActive, slotsInRange } from '../domain/schedule'
 import { addDays, endOfLocalDay, formatTime, startOfLocalDay, startOfWeek } from '../domain/time'
-import type { DoseLog, EventType, Pet, Treatment } from '../domain/types'
+import type { EventType, Pet, Treatment } from '../domain/types'
 import { parseVoice, type VoiceAction, type VoiceContext, type VoiceQuery, type VoiceResult } from './parse'
 import { locale, lowerName, tl } from '../i18n'
 
@@ -59,17 +59,15 @@ function when(at: Date, now: Date, said: boolean): string {
 }
 
 /** Hueco de la toma más cercano a la hora dicha (o a ahora) que aún no está registrado. */
-function slotFor(t: Treatment, logs: DoseLog[], at: Date) {
-  const index = indexLogs(logs)
+function slotFor(t: Treatment, at: Date) {
   const slots = slotsInRange(t, addDays(startOfLocalDay(at), -1), endOfLocalDay(at))
-    .filter((s) => !index.has(slotKey(t.id, s.scheduledAt)))
     .sort((a, b) => Math.abs(a.at.getTime() - at.getTime()) - Math.abs(b.at.getTime() - at.getTime()))
   const best = slots[0]
   const limit = Math.max(t.graceMinutes * 2, 180) * 60_000
   return best && Math.abs(best.at.getTime() - at.getTime()) <= limit ? best : null
 }
 
-async function apply(petId: string, a: VoiceAction, ctx: VoiceContext): Promise<Done | 'needsTreatment'> {
+async function apply(petId: string, a: VoiceAction, ctx: VoiceContext): Promise<Done | 'needsTreatment' | 'duplicate' | 'noSlot'> {
   if (a.kind === 'event') {
     const type = ctx.types(petId).find((t) => t.id === a.typeId)!
     const ev = await repo.addEvent({ petId, typeId: a.typeId, at: a.at.toISOString(), level: a.level, value: a.value, unit: a.unit, note: a.note })
@@ -82,10 +80,11 @@ async function apply(petId: string, a: VoiceAction, ctx: VoiceContext): Promise<
   }
   if (!a.treatmentId) return 'needsTreatment'
   const t = ctx.treatments(petId).find((x) => x.id === a.treatmentId)!
-  const logs = await repo.listDoseLogs(petId, addDays(a.at, -2), addDays(a.at, 1))
-  const slot = t.mode === 'scheduled' ? slotFor(t, logs, a.at) : null
+  const slot = t.mode === 'scheduled' ? slotFor(t, a.at) : null
+  if (t.mode === 'scheduled' && !slot) return 'noSlot'
   // Sin hora dicha, una toma programada se apunta a su hora de registro real (ahora); con hora dicha, a esa hora.
-  const log = await repo.logDose({ petId, treatmentId: t.id, scheduledAt: slot?.scheduledAt, status: a.status, at: (a.status === 'skipped' && slot ? slot.at : a.at).toISOString() })
+  const { log, created } = await repo.logDoseResult({ petId, treatmentId: t.id, scheduledAt: slot?.scheduledAt, status: a.status, at: (a.status === 'skipped' && slot ? slot.at : a.at).toISOString() })
+  if (!created) return 'duplicate'
   const verb = a.status === 'given' ? tl('dada') : tl('sin dar')
   return { kind: 'dose', id: log.id, typeKey: 'medication', at: a.at, text: `${t.name} ${doseText(t)} ${verb}${slot ? tl(' (toma de las {0})', hhmm(slot.at)) : when(a.at, ctx.now, a.timeSaid)}` }
 }
@@ -118,7 +117,7 @@ async function answer(petId: string, q: VoiceQuery, ctx: VoiceContext): Promise<
       .sort((a, b) => b.at.localeCompare(a.at))
     const l = logs[0]
     if (!l) return tl('No hay tomas dadas registradas{0} en los últimos 60 días.', q.treatmentId ? tl(' de ese tratamiento') : '')
-    const name = l.adHoc?.name ?? ctx.treatments(petId).find((t) => t.id === l.treatmentId)?.name ?? tl('Medicación')
+    const name = l.prescription?.name ?? l.adHoc?.name ?? ctx.treatments(petId).find((t) => t.id === l.treatmentId)?.name ?? tl('Medicación')
     return tl('Última toma: {0}, {1}.', name, when(new Date(l.at), now, true).replace(' · ', ''))
   }
   const type = ctx.types(petId).find((t) => t.id === q.typeId)!
@@ -142,13 +141,17 @@ export async function runVoice(text: string, currentPetId: string): Promise<Outc
   if (r.kind === 'query') return { kind: 'answer', petId: r.petId, text: await answer(r.petId, r.query, ctx) }
   const done: Done[] = []
   let needsTreatment = false
+  const warnings: string[] = []
   for (const a of r.actions) {
     const d = await apply(r.petId, a, ctx)
     if (d === 'needsTreatment') needsTreatment = true
+    else if (d === 'duplicate') warnings.push(tl('Esta toma ya tiene un registro. Revisa el historial.'))
+    else if (d === 'noSlot') warnings.push(tl('Revisa las tomas programadas antes de registrar otra.'))
     else done.push(d)
   }
-  if (done.length) lastBatch = done
-  return { kind: 'saved', petId: r.petId, done, ignored: r.ignored, needsTreatment }
+  lastBatch = done
+  if (!done.length && warnings.length) return { kind: 'answer', petId: r.petId, text: warnings.join(' ') }
+  return { kind: 'saved', petId: r.petId, done, ignored: [...r.ignored, ...warnings], needsTreatment }
 }
 
 /** Frase corta para leer en voz alta. */

@@ -944,6 +944,10 @@ const d: Record<string, string> = {
  "No te he oído. Toca el micro y habla.": "Non ti ho sentito. Tocca il microfono e parla.",
  "Mimuko necesita permiso para usar el micrófono.": "Mimuko ha bisogno del permesso per usare il microfono.",
  "El dictado necesita conexión en este teléfono.": "La dettatura richiede una connessione su questo telefono.",
- "No se pudo usar el dictado.": "Impossibile usare la dettatura."
+ "No se pudo usar el dictado.": "Impossibile usare la dettatura.",
+ "Dosis histórica no registrada": "Dose storica non registrata",
+ "Posible duplicado: revisar historial": "Possibile duplicato: controlla lo storico",
+ "Revisa las tomas programadas antes de registrar otra.": "Controlla le somministrazioni previste prima di registrarne un’altra.",
+ "Esta toma ya tiene un registro. Revisa el historial.": "Questa somministrazione è già registrata. Controlla lo storico."
 }
 export default d

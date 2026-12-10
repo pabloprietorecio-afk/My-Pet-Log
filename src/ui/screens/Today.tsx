@@ -135,7 +135,8 @@ export function Today() {
 
   const visible = (types ?? []).filter((t) => !t.hidden)
   const active = (treatments ?? []).filter((t) => isTreatmentActive(t, now))
-  const slots = todaySlots(active, logs ?? [], now)
+  const slotLogs = useDoseLogs(pet.id)
+  const slots = todaySlots(active, slotLogs ?? [], now)
   const pending = slots.filter((x) => x.state === 'due' || x.state === 'overdue').length
   const doneSlots = slots.filter((x) => x.state === 'given' || x.state === 'late' || x.state === 'skipped').length
   const focus = focusSlot(slots)
@@ -187,7 +188,9 @@ export function Today() {
 
   return (
     <>
-      {focus ? (
+      {slots.some(s => s.conflict) ? (
+        <button className="strip alert" onClick={() => setSheet({ kind: 'doses' })}>{tl('Posible duplicado: revisar historial')}</button>
+      ) : focus ? (
         <div className={`strip${focus.state === 'overdue' ? ' alert' : ''}`}>
           <button className="main" onClick={() => setSheet({ kind: 'doses' })} aria-label={tl('Tomas de hoy: {0}. Ver todas', slots.length)}>
             <span className="time">{formatTime(focus.slot.at)}</span>

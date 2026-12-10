@@ -394,32 +394,30 @@ export class LocalRepository {
     return rows.filter(live)
   }
 
-  /**
-   * Registra una toma. Si ya hay un registro vivo para ese hueco, lo actualiza
-   * (evita duplicados por doble toque).
-   */
-  async logDose(input: Omit<NewEntity<DoseLog>, 'at'> & { at?: ISODateTime }): Promise<DoseLog> {
-    return this.mutate(async () => {
+  /** Escritura atómica. Una toma existente nunca se cambia por un toque repetido. */
+  async logDoseResult(input: Omit<NewEntity<DoseLog>, 'at'> & { at?: ISODateTime }): Promise<{ log: DoseLog; created: boolean }> {
+    const settings = await this.ensureSettings()
+    return this.mutate(() => this.db.transaction('rw', this.db.doseLogs, this.db.treatments, async () => {
       if (input.treatmentId && input.scheduledAt) {
-        const dup = (
-          await this.db.doseLogs.where('treatmentId').equals(input.treatmentId).filter((l) => live(l) && l.scheduledAt === input.scheduledAt).toArray()
-        )[0]
-        if (dup) {
-          const next: DoseLog = {
-            ...dup,
-            status: input.status,
-            at: input.at ?? new Date().toISOString(),
-            note: input.note ?? dup.note,
-            updatedAt: new Date().toISOString(),
-          }
-          await this.db.doseLogs.put(next)
-          return next
-        }
+        const dup = await this.db.doseLogs.where('treatmentId').equals(input.treatmentId)
+          .filter(l => live(l) && l.petId === input.petId && l.scheduledAt === input.scheduledAt).first()
+        if (dup) return { log: dup, created: false }
       }
-      const log = this.stamp<DoseLog>({ ...input, at: input.at ?? new Date().toISOString() })
+      const t = input.treatmentId ? await this.db.treatments.get(input.treatmentId) : undefined
+      if (input.treatmentId && (!t || !live(t) || t.petId !== input.petId)) throw new Error(tl('Tratamiento no encontrado'))
+      const log = this.stamp<DoseLog>({
+        ...input,
+        at: input.at ?? new Date().toISOString(),
+        recordedBy: settings.deviceId,
+        prescription: t ? { name: t.name, dose: t.dose, unit: t.unit, graceMinutes: t.graceMinutes } : undefined,
+      })
       await this.db.doseLogs.add(log)
-      return log
-    })
+      return { log, created: true }
+    }))
+  }
+
+  async logDose(input: Omit<NewEntity<DoseLog>, 'at'> & { at?: ISODateTime }): Promise<DoseLog> {
+    return (await this.logDoseResult(input)).log
   }
 
   async deleteDoseLog(id: string): Promise<void> {

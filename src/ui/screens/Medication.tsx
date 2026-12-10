@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useDoseLogs, useNow, useTreatments } from '../../data/hooks'
-import { adherence, doseStateLabel, doseText, isTreatmentActive, scheduleText } from '../../domain/schedule'
+import { adherence, doseStateLabel, doseText, isTreatmentActive, scheduleText, recordedDose } from '../../domain/schedule'
 import type { Pet, Treatment } from '../../domain/types'
 import { addDays, endOfLocalDay, formatDateShort, formatTime, startOfLocalDay } from '../../domain/time'
 import { Empty, Seg } from '../components'
@@ -29,7 +29,8 @@ export function Medication() {
   const all = treatments ?? []
   const active = all.filter((t) => isTreatmentActive(t, now))
   const ended = all.filter((t) => !isTreatmentActive(t, now))
-  const slots = todaySlots(active, logs ?? [], now)
+  const slotLogs = useDoseLogs(pet.id)
+  const slots = todaySlots(active, slotLogs ?? [], now)
   const [picked, setTab] = useState<Tab | null>(null)
   // Por defecto, las tomas de hoy si las hay (se decide cuando los datos ya han cargado).
   const tab: Tab = picked ?? (slots.length ? 'today' : 'plans')
@@ -45,19 +46,19 @@ export function Medication() {
           <span className="time">{at}</span>
           <span style={{ minWidth: 0 }}>
             <span className="name" style={{ display: 'block' }}>
-              {it.treatment.name}
+              {it.log ? recordedDose(it.log, it.treatment).name : it.treatment.name}
             </span>
             <span className="hint" style={{ fontWeight: 650, marginRight: 6 }}>
-              {doseText(it.treatment)}
+              {it.log ? recordedDose(it.log, it.treatment).dose : doseText(it.treatment)}
             </span>
             <span className={`badge ${badge[it.state]}`}>
-              {doseStateLabel(it.state, it.slot.scheduledAt, now)}
+              {it.conflict ? tl('Posible duplicado: revisar historial') : doseStateLabel(it.state, it.slot.scheduledAt, now)}
               {it.log && it.state !== 'skipped' ? ` · ${formatTime(it.log.at)}` : ''}
             </span>
           </span>
           <span className="actions">
             {done ? (
-              <button className="btn sm" onClick={() => act.remove(it.log!)} aria-label={tl('Deshacer {0} de las {1}', it.treatment.name, at)}>
+              <button disabled={it.conflict} className="btn sm" onClick={() => act.remove(it.log!)} aria-label={tl('Deshacer {0} de las {1}', it.treatment.name, at)}>
                 {tl('Deshacer')}
               </button>
             ) : (
