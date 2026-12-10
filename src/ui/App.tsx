@@ -40,9 +40,7 @@ import { ClinicalHistory } from './screens/ClinicalHistory'
 import { Professional } from './screens/Professional'
 import { ClinicOwner } from './screens/ClinicOwner'
 import { ClinicVet } from './screens/ClinicVet'
-import { listenShareIn } from '../platform/shareIn'
-import { useToast } from './components'
-import { repo } from '../data/instance'
+import { ShareIn } from './ShareIn'
 import { usePremium } from '../monetize/hooks'
 import { FREE_PETS } from '../monetize/config'
 
@@ -176,28 +174,6 @@ function DeepLinks() {
       void h.then((x) => x.remove())
     }
   }, [nav])
-  return null
-}
-
-/** Factura compartida desde otra app → «Nuevo gasto» de la última mascota abierta (o la única). */
-function ShareIn() {
-  const nav = useNavigate()
-  const toast = useToast()
-  useEffect(
-    () =>
-      listenShareIn(
-        () => {
-          void repo.listPets().then((pets) => {
-            const last = lastPet()
-            const pet = pets.find((p) => p.id === last) ?? pets[0]
-            if (!pet) return toast.show(tl('Crea primero una mascota para guardar sus facturas.'))
-            nav(`/pet/${pet.id}/gastos?factura=1`)
-          })
-        },
-        (msg) => toast.show(msg ?? tl('No se pudo leer el archivo compartido.')),
-      ),
-    [nav, toast],
-  )
   return null
 }
 

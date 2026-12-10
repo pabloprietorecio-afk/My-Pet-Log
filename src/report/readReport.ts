@@ -14,6 +14,12 @@ export async function fromText(text:string,filename:string):Promise<Incoming>{
   return {report:{version:1,patient:'',notes:[entry(id,new Date().toISOString(),filename,body)]}}
 }
 export async function readReport(file:File,password?:string):Promise<Incoming>{
+  if(file.type.startsWith('image/')){
+    const original=await fileToAttachment(file)
+    const result=await fromText(await recognizeText(original)||file.name,file.name)
+    result.report.notes[0].id=(await fromText(original.data,file.name)).report.notes[0].id
+    return {...result,original}
+  }
   if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){
     const {PDFDocument}=await import('pdf-lib')
     const doc=await PDFDocument.load(await file.arrayBuffer(),{updateMetadata:false})
