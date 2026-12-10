@@ -1,0 +1,73 @@
+name: Validación Android instrumentada
+on:
+  push:
+    branches: ['develop/mimuko-2']
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'package-lock.json'
+      - '.github/workflows/mimuko-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mimuko-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Compilar aplicación
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run build
+          npx cap sync android
+      - name: Preparar emulador Android
+        run: |
+          set -e
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$SDK/sdkmanager" --licenses >/dev/null || true
+          "$SDK/sdkmanager" 'system-images;android-35;google_apis;x86_64' emulator platform-tools
+          echo no | "$SDK/avdmanager" create avd --force -n mimuko-ci -k 'system-images;android-35;google_apis;x86_64'
+          nohup "$ANDROID_HOME/emulator/emulator" -avd mimuko-ci -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/mimuko-emulator.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 180); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+      - name: Pruebas nativas
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace
+      - name: Evidencias del emulador
+        if: always()
+        run: |
+          mkdir -p native-evidence
+          adb logcat -d > native-evidence/logcat.txt || true
+          cp /tmp/mimuko-emulator.log native-evidence/ || true
+          adb shell getprop ro.build.version.release > native-evidence/android-version.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Mimuko-native-evidence
+          path: |
+            android/app/build/outputs/androidTest-results/
+            android/app/build/reports/androidTests/
+            native-evidence/
