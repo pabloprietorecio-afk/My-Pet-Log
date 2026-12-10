@@ -44,7 +44,9 @@ jobs:
           "$SDK/sdkmanager" 'system-images;android-35;google_apis;x86_64' emulator platform-tools
           echo no | "$SDK/avdmanager" create avd --force -n mimuko-ci -k 'system-images;android-35;google_apis;x86_64'
           nohup "$ANDROID_HOME/emulator/emulator" -avd mimuko-ci -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/mimuko-emulator.log 2>&1 &
-          adb wait-for-device
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          timeout 180 adb wait-for-device
           for i in $(seq 1 180); do
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
             sleep 2
