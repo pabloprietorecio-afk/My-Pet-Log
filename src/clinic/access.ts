@@ -10,7 +10,7 @@ export const CLINIC_ENABLED=import.meta.env.VITE_MIMUKO_CLINIC_ENABLED==='true'&
 export type GrantRef={id:string;key:string}
 export type OwnerGrant=GrantRef&{owner:string;petId:string;reader:string;documents:boolean;expiresAt:number;digest?:string}
 export type VetIdentity={uid:string;name:string;clinic:string;alias?:string}
-export interface ConsultationInput{reason:string;findings:string;assessment:string;plan:string;followup?:string;visitAt?:string}
+export interface ConsultationInput{reason:string;findings:string;assessment:string;plan:string;followup?:string;followupTime?:string;visitAt?:string}
 export interface ClinicalConsultation extends ConsultationInput {id:string;author:string;name:string;clinic:string;at:string}
 type Grant={owner:string;reader:string;active:boolean;expiresAt:Timestamp;version:string;count:number;updatedAt:Timestamp}
 type Chunk={index:number;iv:string;ct:string}
@@ -225,7 +225,7 @@ export class ClinicalAccess {
    const row=d.data() as {author:string;name:string;clinic:string;at:Timestamp;iv:string;ct:string}
    const value=await open<ConsultationInput&{grant:string;id:string}>(k,row)
    if(value.grant!==ref.id||value.id!==d.id)throw deny()
-   out.push({id:d.id,author:row.author,name:row.name,clinic:row.clinic,at:value.visitAt??row.at.toDate().toISOString(),reason:value.reason,findings:value.findings,assessment:value.assessment,plan:value.plan,followup:value.followup})
+   out.push({id:d.id,author:row.author,name:row.name,clinic:row.clinic,at:value.visitAt??row.at.toDate().toISOString(),reason:value.reason,findings:value.findings,assessment:value.assessment,plan:value.plan,followup:value.followup,followupTime:value.followupTime})
   }
   return out.sort((a,b)=>b.at.localeCompare(a.at))
  }

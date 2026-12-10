@@ -1,5 +1,6 @@
+import {syncPetAppointments} from '../../clinic/grants'
 import { DictateField } from '../DictateField'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useHealthItems, useTreatments, useDoseLogs } from '../../data/hooks'
 import { repo } from '../../data/instance'
@@ -78,6 +79,14 @@ function HealthEditor({pet,item,onClose}:{pet:Pet;item?:HealthItem;onClose:()=>v
 
 export function Agenda(){
   const {pet}=useOutletContext<{pet:Pet}>()
+  useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==='visible')void syncPetAppointments(pet.id).catch(()=>{})}
+    refresh()
+    const timer=setInterval(refresh,30000)
+    window.addEventListener('online',refresh)
+    document.addEventListener('visibilitychange',refresh)
+    return ()=>{clearInterval(timer);window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',refresh)}
+  },[pet.id])
   const items=useHealthItems(pet.id)
   const [tab,setTab]=useState<'planned'|'completed'|'calendar'>('planned')
   const [kind,setKind]=useState<HealthKind|'all'>('all')

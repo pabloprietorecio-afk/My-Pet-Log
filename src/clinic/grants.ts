@@ -1,3 +1,4 @@
+import {receiveAppointments} from '../data/clinicalAppointments'
 import {repo} from '../data/instance'
 import {clinicalSnapshot} from '../domain/clinicalSnapshot'
 import {b64url} from '../sync/crypto'
@@ -25,6 +26,7 @@ async function forget(g:OwnerGrant){
 async function update(g:OwnerGrant,force=false){
  const access=ownerAccess(),uid=await access.uid()
  if(uid!==g.owner)throw Error('Account changed')
+ if(!force)await receiveAppointments(g,await access.consultations(g))
  const state=await access.status(g)
  if(!state.active||state.expiresAt.toMillis()<=Date.now()){await forget(g);return false}
  const data=await repo.exportAll()
@@ -56,7 +58,7 @@ export function revokeGrant(id:string){
   await access.revoke({id})
   const g=(await savedGrants(uid)).find(g=>g.id===id)
   // Retener la clave en el teléfono del titular para leer las consultas recibidas.
-  if(g)await store({...g,expiresAt:0})
+  if(g){await receiveAppointments(g,await access.consultations(g));await store({...g,expiresAt:0})}
  })
 }
 export function syncClinicalGrants(){
@@ -65,7 +67,7 @@ export function syncClinicalGrants(){
   let uid:string
   try{uid=await ownerAccess().uid()}catch{return}
   for(const g of await savedGrants(uid)){
-   if(g.expiresAt<=Date.now())continue
+   if(g.expiresAt===0)continue
    try{await update(g)}catch{/* Se conserva el acceso local y se vuelve a intentar al regresar la red. */}
   }
  })
@@ -78,4 +80,14 @@ export function startClinicalSync(){
  document.addEventListener('visibilitychange',refresh)
  window.addEventListener('online',refresh)
  refresh()
+}
+
+export function syncPetAppointments(petId:string){
+ if(!CLINIC_ENABLED)return Promise.resolve()
+ return serial(async()=>{
+   const access=ownerAccess(),uid=await access.uid()
+   for(const g of await savedGrants(uid)){
+     if(g.petId===petId&&g.expiresAt>0)await receiveAppointments(g,await access.consultations(g))
+   }
+ })
 }
