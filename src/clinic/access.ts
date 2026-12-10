@@ -234,8 +234,9 @@ export class ClinicalAccess {
   if(!n.reason.trim()||[n.reason,n.findings,n.assessment,n.plan].some(s=>s.length>5000))throw deny()
   const id=existingId??randomToken(16),box=await seal(await importKeys(ref.key),{...n,grant:ref.id,id})
   const target=doc(this.grant(ref.id),'consultations',id)
-  if(existingId){await updateDoc(target,{...box});return}
+  if(existingId){await updateDoc(target,{...box});return id}
   await setDoc(target,{author:vet.uid,name:vet.name,clinic:vet.clinic,at:serverTimestamp(),...box})
+  return id
  }
 }
 let owner:ClinicalAccess|undefined,vet:ClinicalAccess|undefined

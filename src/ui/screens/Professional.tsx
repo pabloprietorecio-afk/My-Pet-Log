@@ -3,7 +3,7 @@ import {ImportReport} from '../ImportReport'
 import {matchesEntry,matchesText,searchTerms} from '../../domain/clinicalSearch'
 import { DictateField } from '../DictateField'
 import {useEffect,useMemo,useState} from 'react'
-import {Link} from 'react-router-dom'
+import {Link,useNavigate} from 'react-router-dom'
 import {repo} from '../../data/instance'
 import {professionalCases,importClinicalCase,createProfessionalPatient,updateProfessionalPatient,updateProfessionalNote,appendProfessionalNote,removeProfessionalCase,type ProfessionalCase,type ProfessionalNote} from '../../data/professional'
 import {CLINICAL_FORMAT,decryptPortable} from '../../data/encryptedBackup'
@@ -25,11 +25,13 @@ function caseHistory(c:ProfessionalCase,now:Date){
 }
 type AuthorDetails=Pick<ProfessionalNote,'author'|'clinic'>
 export function Professional(){
+ const navigate=useNavigate()
+ const [reader,setReader]=useState(''),[section,setSection]=useState<'local'|'shared'>('local')
  const [author,setAuthor]=useState<AuthorDetails>({author:'',clinic:''})
  useEffect(()=>{
    let active=true
    if(CLINIC_ENABLED)void vetAccess().professionalSession().then(identity=>{
-     if(active&&identity)setAuthor({author:identity.name,clinic:identity.clinic})
+     if(active&&identity){setReader(identity.uid);setAuthor({author:identity.name,clinic:identity.clinic})}
    }).catch(()=>{})
    return ()=>{active=false}
  },[])
@@ -70,11 +72,17 @@ export function Professional(){
  return <div className="app clinical-app">
  <header className="topbar">{c?<button className="icon-btn" onClick={()=>{setSelected('');setError('')}} aria-label={tl('Volver')}><IconBack/></button>:<Link to="/" className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link>}<h1>{tl('Mimuko Profesional')}</h1></header>
  <main className="screen"><div className="health-scroll">
- <section className="health-card clinical-hero"><h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2><p className="hint">{tl('Archivo local de copias clínicas autorizadas. Identidad profesional no verificada. No es acceso en directo.')}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
+ <section className="health-card clinical-hero"><h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2><p className="hint">{c?'Ficha local · Solo en este dispositivo':'Busca por paciente, medicamento o cualquier palabra del historial.'}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
  {c&&<ImportReport target={c.id} name={c.snapshot.pet.name} professional/>}
  {!c?<><label className="field"><span className="lbl">{tl('Buscar pacientes o consultas')}</span><DictateField value={query} onChange={setQuery} placeholder={tl('Nombre, medicamento o palabra')}/></label>
+ <div className="health-row" role="group" aria-label="Tipo de ficha">{(['local','shared'] as const).map(key=><button key={key} aria-pressed={section===key} className={'btn '+(section===key?'primary':'')} onClick={()=>{setSection(key);setQuery('')}}>{key==='local'?'Fichas locales':'Fichas compartidas'}</button>)}</div>
+ {(section==='shared'||query.trim())&&patients.filter(({item})=>item.shared&&item.shared.reader===reader&&item.shared.expiresAt>Date.now()).map(({item,match})=><button className="health-card professional-patient" key={'shared:'+item.id} onClick={()=>{
+ const grant=item.shared!,key=localStorage.getItem('clinic-link:'+reader+':'+grant.grantId)
+ navigate('/profesional/directo',{state:key?{invitation:'MC1.'+grant.grantId+'.'+key}:null})
+ }}><Avatar pet={item.snapshot.pet}/><span><b>{item.snapshot.pet.name}</b><small>Ficha compartida · Abrir con permiso del dueño</small>{match&&<small>{match.title}</small>}</span><IconNext/></button>)}
+ {section==='shared'&&!query.trim()&&!patients.some(({item})=>item.shared?.reader===reader&&item.shared.expiresAt>Date.now())&&<p>No hay fichas compartidas abiertas previamente con esta cuenta.</p>}
  {query.trim()&&!patients.length&&<p role="status">{tl('Sin resultados')}</p>}
- {patients.map(({item:x,match,historyQuery})=><button className="health-card professional-patient" key={x.id} onClick={()=>{setInitialSearch(historyQuery);setSelected(x.id)}}><Avatar pet={x.snapshot.pet}/><span><b>{x.snapshot.pet.name}</b><small>{match?formatDateTime(match.at)+' · '+match.title:formatDateTime(x.snapshot.exportedAt)}</small></span><IconNext/></button>)}<button className="btn primary block" onClick={()=>setNewPatient(true)}><IconPlus/>{tl('Nuevo paciente')}</button><button className="btn block" onClick={()=>void pick()}>{tl('Importar copia clínica')}</button><Link className="btn block" to="/profesional/directo">{tl('Acceso profesional')}</Link><p className="hint">{tl('Pide al propietario una copia clínica cifrada desde el modo consulta. Los informes PDF y HTML no requieren instalar Mimuko.')}</p></>:<>
+ {(section==='local'||query.trim())&&patients.map(({item:x,match,historyQuery})=><button className="health-card professional-patient" key={x.id} onClick={()=>{setInitialSearch(historyQuery);setSelected(x.id)}}><Avatar pet={x.snapshot.pet}/><span><b>{x.snapshot.pet.name}</b><small>Ficha local · Solo en este dispositivo</small><small>{match?formatDateTime(match.at)+' · '+match.title:formatDateTime(x.snapshot.exportedAt)}</small></span><IconNext/></button>)}<button className="btn primary block" onClick={()=>setNewPatient(true)}><IconPlus/>{tl('Nuevo paciente')}</button><button className="btn block" onClick={()=>void pick()}>{tl('Importar copia clínica')}</button><Link className="btn block" to="/profesional/directo">{tl('Acceso profesional')}</Link><p className="hint">{tl('Pide al propietario una copia clínica cifrada desde el modo consulta. Los informes PDF y HTML no requieren instalar Mimuko.')}</p></>:<>
  <button className="btn block" onClick={()=>setNewPatient(true)}>{tl('Editar ficha')}</button><section className="health-card"><h2>{tl('Alergias')}</h2><p>{c.snapshot.pet.allergies.join(' · ')||tl('Sin datos')}</p><h2>{tl('Patologías')}</h2><p>{c.snapshot.pet.conditions.join(' · ')||tl('Sin datos')}</p></section>
  <section className="health-card"><h2>{tl('Consultas')}</h2><button className="btn primary block" onClick={()=>setEdit(true)}><IconPlus/>{tl('Nueva consulta')}</button>{c.notes.slice().reverse().map(n=><button className="list-item" key={n.id} onClick={()=>{setNote(n);setError('')}}><IconDoc/><span className="txt"><b>{n.reason||tl('Informe de consulta')}</b><small>{formatDateTime(n.at)} · {n.author}</small></span><IconNext/></button>)}</section>
  <HistoryView key={c.id} initialQuery={initialSearch} patient={c.snapshot.pet.name} entries={entries} now={now} onConsultation={id=>setNote(c.notes.find(n=>n.id===id)??null)}/>

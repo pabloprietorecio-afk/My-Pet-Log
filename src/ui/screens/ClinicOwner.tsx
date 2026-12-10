@@ -70,7 +70,7 @@ export function ClinicOwner(){
  </fieldset>}
  <p className="hint">Confirma el alias con tu clínica y envíale el código de acceso por el canal habitual.</p><label className="field"><span className="lbl">{tl('Duración del acceso')}</span><select className="input" value={days} onChange={e=>{setDays(Number(e.target.value));setConsent(false)}}>{[7,30,90].map(n=><option key={n} value={n}>{tl('{0} días',n)}</option>)}</select></label>
  <label className="health-check"><input type="checkbox" checked={docs} onChange={e=>{setDocs(e.target.checked);setConsent(false)}}/>{tl('Incluir fotos y documentos originales')}</label>
- <p className="hint">{tl('Se compartirán los datos sanitarios y las notas del diario. Las actualizaciones requieren conexión. Los archivos que ya se hayan descargado no pueden recuperarse.')}</p>
+ <p className="hint">{'El profesional conservará en su dispositivo una copia del historial y las consultas. Al revocar el permiso se interrumpen el acceso en directo y las actualizaciones. La copia ya recibida permanece en su archivo.'}</p>
  <label className="health-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{tl('Autorizo expresamente este acceso')}</label><button className="btn primary" disabled={busy||!recipient||!consent} onClick={()=>void create()}>{tl('Conceder acceso')}</button></section>
  <section className="health-card"><h2>{tl('Permisos de la cuenta')}</h2><button className="btn" disabled={busy} onClick={()=>void run(()=>refresh(session.uid))}>{tl('Actualizar')}</button>{rows.filter(r=>!local.some(g=>g.id===r.id&&g.petId!==subject.id)).map(r=>{
   const g=local.find(g=>g.id===r.id),active=r.active&&r.expiresAt.toMillis()>Date.now()

@@ -2,7 +2,7 @@ import {describe,it,expect,vi} from 'vitest'
 import {freshRepo} from './helpers'
 vi.mock('../src/data/instance',async()=>({repo:(await import('./helpers')).freshRepo()}))
 import {repo} from '../src/data/instance'
-import {createProfessionalPatient,appendProfessionalNote,professionalCases,removeProfessionalCase} from '../src/data/professional'
+import {archiveSharedCase,createProfessionalPatient,appendProfessionalNote,professionalCases,removeProfessionalCase} from '../src/data/professional'
 import {createBackup,serializeBackup,restoreBackup} from '../src/data/backup'
 import {notePdf,noteText,noteHtml} from '../src/report/clinicalNote'
 describe('pacientes profesionales independientes',()=>{
@@ -19,4 +19,15 @@ describe('pacientes profesionales independientes',()=>{
   await removeProfessionalCase(id);expect(await professionalCases()).toHaveLength(0)
   await b.wipeAll();expect(await b.db.professionalCases.count()).toBe(0)
  })
+})
+
+it('conserva las consultas locales y actualiza la compartida sin duplicarla',async()=>{
+ const id=await createProfessionalPatient({name:'Oso',species:'dog',sex:'male',allergies:[],conditions:[]})
+ const local=await appendProfessionalNote(id,{author:'Eva',clinic:'Centro',reason:'Local',findings:'',assessment:'',plan:''})
+ const snapshot=(await repo.db.professionalCases.get(id))!.snapshot
+ const grant={reader:'vet',grantId:'grant',expiresAt:Date.now()+10000}
+ const shared={...local,id:'shared-note',reason:'Vacuna'}
+ await archiveSharedCase(snapshot,[shared],grant)
+ await archiveSharedCase(snapshot,[{...shared,reason:'Revisión'}],grant)
+ expect((await repo.db.professionalCases.get(id))?.notes.map(n=>n.reason)).toEqual(['Local','Revisión'])
 })

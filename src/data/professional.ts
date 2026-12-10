@@ -4,7 +4,7 @@ import {seedEventTypes} from '../domain/eventTypes'
 import type {Entity,Pet} from '../domain/types'
 import {newId} from '../domain/ids'
 export interface ProfessionalNote {id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
-export interface ProfessionalCase extends Entity {snapshot:ClinicalSnapshot;notes:ProfessionalNote[]}
+export interface ProfessionalCase extends Entity {snapshot:ClinicalSnapshot;notes:ProfessionalNote[];shared?:{reader:string;grantId:string;expiresAt:number}}
 /** Archivo local separado del diario. No se sincroniza como mascota ni se usa en widgets/voz. */
 export async function professionalCases():Promise<ProfessionalCase[]>{
  return (await repo.db.professionalCases.toArray()).filter(c=>!c.deletedAt).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))
@@ -56,4 +56,20 @@ export async function removeProfessionalCase(id:string){
  const now=new Date().toISOString()
  await repo.db.professionalCases.update(id,{deletedAt:now,updatedAt:now})
  repo.touch()
+}
+
+export async function archiveSharedCase(snapshot:ClinicalSnapshot, notes:ProfessionalNote[], shared:NonNullable<ProfessionalCase['shared']>){
+ const changed=await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
+  const rows=await repo.db.professionalCases.toArray()
+  const old=rows.find(c=>!c.deletedAt&&c.snapshot.pet.id===snapshot.pet.id&&c.shared?.reader===shared.reader)
+   ??rows.find(c=>!c.deletedAt&&!c.shared&&c.snapshot.pet.id===snapshot.pet.id)
+  const merged=new Map(old?.notes.map(note=>[note.id,note]))
+  for(const note of notes)merged.set(note.id,note)
+  const updates={snapshot,notes:Array.from(merged.values()),shared}
+  if(old&&JSON.stringify([old.snapshot,old.notes,old.shared])===JSON.stringify([snapshot,updates.notes,shared]))return false
+  const now=new Date().toISOString()
+  await repo.db.professionalCases.put({...old,id:old?.id??newId(),createdAt:old?.createdAt??now,updatedAt:now,...updates})
+  return true
+ })
+ if(changed)repo.touch()
 }

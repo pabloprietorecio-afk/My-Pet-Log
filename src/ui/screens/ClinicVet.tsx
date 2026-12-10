@@ -1,3 +1,4 @@
+import {archiveSharedCase} from '../../data/professional'
 import {invitationCode} from '../../clinic/invite'
 import { DictateField } from '../DictateField'
 import {useEffect,useRef,useState} from 'react'
@@ -52,7 +53,12 @@ export function ClinicVet(){
   const n=++generation.current
   try{
    const next=await vetAccess().read(g)
-   if(mounted.current&&generation.current===n&&document.visibilityState==='visible'){setGrant(g);setData(next)}
+   if(mounted.current&&generation.current===n&&document.visibilityState==='visible'){
+    if(!identity)return
+    await archiveSharedCase(next.snapshot,next.notes.map(n=>({...n,author:n.name})),{reader:identity.uid,grantId:g.id,expiresAt:next.expiresAt})
+    localStorage.setItem('clinic-link:'+identity.uid+':'+g.id,g.key)
+    if(mounted.current&&generation.current===n){setGrant(g);setData(next)}
+   }
   }catch(e){if(mounted.current&&generation.current===n){clear();setError(tl('Acceso clínico no disponible o revocado.'))}throw e}
  }
  useEffect(()=>{
@@ -79,9 +85,12 @@ export function ClinicVet(){
    void run(()=>load(parseGrantCode(pending)))
  },[identity,pending])
  async function sendNote(n:ConsultationInput){
-  if(!grant||!current)throw Error('Missing patient')
-  await vetAccess().addConsultation(grant,n,note?.id)
-  setEditor(false);setNote(null);await load(grant)
+  if(!grant||!current||!data||!identity)throw Error('Missing patient')
+  const id=await vetAccess().addConsultation(grant,n,note?.id)
+  const saved={...n,id,at:n.visitAt??note?.at??new Date().toISOString(),author:identity.name,clinic:identity.clinic}
+  setEditor(false);setNote(null)
+  await archiveSharedCase(current,[saved],{reader:identity.uid,grantId:grant.id,expiresAt:data.expiresAt})
+  await load(grant)
  }
  async function exportNote(n:ClinicalConsultation,format:'pdf'|'html'|'text'){
   if(!grant||!current)return
@@ -106,9 +115,9 @@ export function ClinicVet(){
  <button className="btn primary" disabled={busy||!email.trim()||!password||!alias.trim()||!name.trim()||!clinic.trim()} onClick={()=>void run(async()=>{setIdentity(await vetAccess().claimAlias(email,password,alias,name,clinic));setPassword('')})}>Guardar perfil</button>
  </>}</section>:<>
  <section className="health-card clinical-hero"><h2>{identity.name}</h2><p>{identity.clinic}</p><small>{identity.alias?'Alias profesional':tl('Identificador del veterinario')}</small><p className="health-note">{identity.alias??identity.uid}</p><div className="two"><button className="btn" onClick={()=>void copyText(identity.alias??identity.uid)}>{tl('Copiar texto')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{clear();await vetAccess().logout();setIdentity(null)})}>{tl('Cerrar sesión')}</button></div></section>
- {!current?<section className="health-card"><h2>{tl('Abrir historia clínica')}</h2><label className="field"><span className="lbl">{tl('Código clínico')}</span><textarea rows={3} className="input" value={code} onChange={e=>setCode(e.target.value)}/></label><button className="btn primary" disabled={busy||!code.trim()} onClick={()=>void run(async()=>{await load(parseGrantCode(invitationCode(code)??code));setCode('')})}>{tl('Abrir historia clínica')}</button><p className="hint">{tl('Por privacidad, no se guarda una copia remota descifrada en el dispositivo.')}</p></section>:<>
+ {!current?<section className="health-card"><h2>{tl('Abrir historia clínica')}</h2><label className="field"><span className="lbl">{tl('Código clínico')}</span><textarea rows={3} className="input" value={code} onChange={e=>setCode(e.target.value)}/></label><button className="btn primary" disabled={busy||!code.trim()} onClick={()=>void run(async()=>{await load(parseGrantCode(invitationCode(code)??code));setCode('')})}>{tl('Abrir historia clínica')}</button><p className="hint">{'Al abrir la ficha se conserva una copia de la historia y las consultas en este dispositivo.'}</p></section>:<>
  <div className="two"><button className="btn" disabled={busy} onClick={clear}>{tl('Cerrar historia clínica')}</button><button className="btn" disabled={busy} onClick={()=>grant&&void run(()=>load(grant))}>{tl('Actualizar')}</button></div>
- <section className="health-card"><div className="health-row"><Avatar pet={current.pet}/><h2>{current.pet.name}</h2></div><p>{tl('Datos recibidos el {0}',formatDateTime(current.exportedAt))}</p><small>{tl('Caduca el {0}',formatDateTime(new Date(data?.expiresAt??0).toISOString()))}</small><h3>{tl('Alergias')}</h3><p>{current.pet.allergies.join(' · ')||tl('Sin datos')}</p><h3>{tl('Patologías')}</h3><p>{current.pet.conditions.join(' · ')||tl('Sin datos')}</p><h3>{tl('Tratamientos en curso')}</h3>{current.treatments.filter(t=>isTreatmentActive(t,new Date())).map(t=><p key={t.id}>{t.name} · {doseText(t)} · {scheduleText(t)}</p>)}</section>
+ <section className="health-card"><div className="health-row"><Avatar pet={current.pet}/><h2>{current.pet.name}</h2><strong>Compartida con el dueño</strong></div><p>{tl('Datos recibidos el {0}',formatDateTime(current.exportedAt))}</p><small>{tl('Caduca el {0}',formatDateTime(new Date(data?.expiresAt??0).toISOString()))}</small><h3>{tl('Alergias')}</h3><p>{current.pet.allergies.join(' · ')||tl('Sin datos')}</p><h3>{tl('Patologías')}</h3><p>{current.pet.conditions.join(' · ')||tl('Sin datos')}</p><h3>{tl('Tratamientos en curso')}</h3>{current.treatments.filter(t=>isTreatmentActive(t,new Date())).map(t=><p key={t.id}>{t.name} · {doseText(t)} · {scheduleText(t)}</p>)}</section>
  <HistoryView key={grant?.id} patient={current.pet.name} entries={entries} now={new Date()} onConsultation={id=>setNote(data?.notes.find(n=>n.id===id)??null)}/>
  <section className="health-card"><h2>{tl('Consultas')}</h2><button className="btn primary" disabled={busy} onClick={()=>setEditor(true)}><IconPlus/>{tl('Nueva consulta')}</button>{(data?.notes??[]).map(n=><button className="list-item" key={n.id} onClick={()=>setNote(n)}><span className="txt"><b>{n.reason}</b><small>{n.name} · {formatDateTime(n.at)}</small></span></button>)}</section>
  </>}
