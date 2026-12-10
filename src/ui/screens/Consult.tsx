@@ -5,7 +5,7 @@ import { makePeriod, type PeriodPreset } from '../../domain/report'
 import { clinicalItem, healthLabel } from '../../domain/health'
 import type { Pet } from '../../domain/types'
 import { formatDateTime } from '../../domain/time'
-import { useReportModel } from '../reportData'
+import { useReportModel,selectReportContent } from '../reportData'
 import { Avatar, Seg } from '../components'
 import { IconBack, IconShare, IconCode, IconChat, IconMail } from '../icons'
 import { htmlBlob, pdfBlob, reportFileName } from '../../report/export'
@@ -15,6 +15,7 @@ import { reportToText } from '../../report/text'
 import { Sheet } from '../components'
 import { tl } from '../../i18n'
 import { ClinicalTimeline } from '../ClinicalTimeline'
+import { EmergencyCard } from '../EmergencyCard'
 import { ClinicalExport } from '../ClinicalExport'
 
 /** Vista temporal de consulta en el teléfono del dueño; no autentica a un profesional. */
@@ -29,11 +30,15 @@ function ClinicalView({pet}:{pet:Pet}){
   const now=useNow()
   const [preset,setPreset]=useState<PeriodPreset>('7d')
   const period=useMemo(()=>makePeriod(preset,now),[preset,now])
-  const model=useReportModel(pet,period,now)
+  const rawModel=useReportModel(pet,period,now)
+  const model=useMemo(()=>rawModel?selectReportContent(rawModel,{photos,contact}):undefined,[rawModel,photos,contact])
   const records=useHealthItems(pet.id)
   const [busy,setBusy]=useState(false)
   const [options,setOptions]=useState(false)
   const [clinicalExport,setClinicalExport]=useState(false)
+  const [emergency,setEmergency]=useState(false)
+  const [photos,setPhotos]=useState(true)
+  const [contact,setContact]=useState(true)
   const [fallback,setFallback]=useState(false)
   const [error,setError]=useState('')
   const title=tl('Informe de {0} · {1}',pet.name,period.label)
@@ -71,16 +76,17 @@ function ClinicalView({pet}:{pet:Pet}){
         <section className="health-card"><h2>{tl('Tratamientos en curso')}</h2>{model?.currentTreatments.length?model.currentTreatments.map((t,i)=><div key={i} className="clinical-line"><b>{t.name} · {t.dose}</b><small>{t.schedule}</small>{t.notes&&<p>{t.notes}</p>}</div>):<p className="muted">{tl('Sin datos')}</p>}</section>
         <section className="health-card"><h2>{tl('Resumen del periodo')}</h2>{model?.summary.map((s,i)=><div className="clinical-line health-row" key={i}><span className="health-grow">{s.label}</span><b>{s.value}</b></div>)}</section>
         <section className="health-card"><h2>{tl('Archivo sanitario')}</h2>{(records??[]).filter(r=>r.completedAt&&clinicalItem(r)).slice().reverse().map(r=><div key={r.id} className="clinical-line"><b>{r.title}</b><small>{healthLabel(r.kind)} · {formatDateTime(r.completedAt!)}</small>{r.note&&<p>{r.note}</p>}{r.attachment&&<small>{tl('Documento aportado por el propietario')}</small>}</div>)}</section>
-        <ClinicalTimeline pet={pet}/>
+        <button className="btn block" onClick={()=>setEmergency(true)}>{tl('Ficha de urgencias')}</button><ClinicalTimeline pet={pet}/>
         <button className="btn block" onClick={()=>setClinicalExport(true)}>{tl('Copia clínica cifrada')}</button>
         <p className="hint">{model?.disclaimer}</p>
       </div>
       {error&&<p className="error">{error}</p>}
       <button className="btn primary block" disabled={!model||busy} onClick={()=>{setOptions(true);setFallback(false);setError('')}}><IconShare/>{tl('Compartir informe')}</button>
     </main>
+    {emergency&&<EmergencyCard pet={pet} onClose={()=>setEmergency(false)}/>}
     {clinicalExport&&<ClinicalExport pet={pet} onClose={()=>setClinicalExport(false)}/>}
     {options&&model&&<Sheet title={tl('Compartir informe')} onClose={()=>{if(!busy)setOptions(false)}}>
-      <p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p>
+      <p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p><label className="health-check"><input type="checkbox" checked={photos} onChange={e=>setPhotos(e.target.checked)}/>{tl('Incluir fotografías')}</label><label className="health-check"><input type="checkbox" checked={contact} onChange={e=>setContact(e.target.checked)}/>{tl('Incluir contacto veterinario')}</label>
       <button className="btn primary block" disabled={busy} onClick={()=>void exportFile('pdf')}><IconShare/>{tl('Compartir informe en PDF')}</button>
       <button className="btn block" disabled={busy} onClick={()=>void exportFile('html')}><IconCode/>{tl('Compartir archivo HTML')}</button>
       <div className="two"><button className="btn" disabled={busy} onClick={()=>void sendSummary('whatsapp')}><IconChat/>{tl('WhatsApp')}</button><button className="btn" disabled={busy} onClick={()=>void sendSummary('email')}><IconMail/>{tl('Correo')}</button></div>

@@ -1085,6 +1085,13 @@ const d: Record<string, string> = {
  "Valor fuera de la escala.": "Valore fuori scala.",
  "Observación": "Osservazione",
  "Presente": "Presente",
- "Duración (minutos)": "Durata (minuti)"
+ "Duración (minutos)": "Durata (minuti)",
+ "Ficha de urgencias": "Scheda di emergenza",
+ "Última administración registrada": "Ultima somministrazione registrata",
+ "Datos aportados por el propietario; confirma su vigencia con el veterinario. En una urgencia, contacta con un servicio veterinario. Esta ficha no indica qué medicación administrar.": "Dati dichiarati dal proprietario; confermarli con il veterinario. In emergenza contattare un servizio veterinario. Questa scheda non indica quali farmaci somministrare.",
+ "Llamar al veterinario": "Chiama il veterinario",
+ "Personalizar informe": "Personalizza il rapporto",
+ "Incluir fotografías": "Includi fotografie",
+ "Incluir contacto veterinario": "Includi contatto veterinario"
 }
 export default d

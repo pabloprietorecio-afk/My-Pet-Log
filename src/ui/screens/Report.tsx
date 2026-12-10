@@ -12,7 +12,7 @@ import { reportToText } from '../../report/text'
 import { reportArt } from '../art/reportArt'
 import { Seg, Sheet } from '../components'
 import { IconChat, IconCode, IconDownload, IconEyeOpen, IconMail, IconShare } from '../icons'
-import { useReportModel } from '../reportData'
+import { useReportModel,selectReportContent } from '../reportData'
 import { tl } from '../../i18n'
 
 export function Report() {
@@ -28,7 +28,11 @@ export function Report() {
   const [copied, setCopied] = useState(false)
   const now = useNow()
   const period = useMemo(() => makePeriod(preset, now, { from, to }), [preset, now, from, to])
-  const model = useReportModel(pet, period, now)
+  const rawModel = useReportModel(pet, period, now)
+  const [photos,setPhotos]=useState(true)
+  const [contact,setContact]=useState(true)
+  const [options,setOptions]=useState(false)
+  const model=useMemo(()=>rawModel?selectReportContent(rawModel,{photos,contact}):undefined,[rawModel,photos,contact])
   // El mismo HTML sirve para la miniatura (portada) y para la vista completa.
   const html = useMemo(() => (model ? renderHtml(model, reportArt) : ''), [model])
 
@@ -92,6 +96,7 @@ export function Report() {
         </div>
       )}
 
+      <div className="bar"><button className="link-btn" onClick={()=>setOptions(true)}>{tl('Personalizar informe')}</button></div>
       <div className="bar">
         <h2 className="eyebrow">{tl('Vista previa')}</h2>
         <span className="rthumb-range">{model ? `${model.period.fromDay} – ${model.period.toDay}` : ''}</span>
@@ -145,6 +150,7 @@ export function Report() {
             : tl('WhatsApp y Correo envían un resumen en texto; el PDF va con «Compartir».') + ' ' + tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}
       </p>
 
+      {options&&<Sheet title={tl('Personalizar informe')} onClose={()=>setOptions(false)}><label className="health-check"><input type="checkbox" checked={photos} onChange={e=>setPhotos(e.target.checked)}/>{tl('Incluir fotografías')}</label><label className="health-check"><input type="checkbox" checked={contact} onChange={e=>setContact(e.target.checked)}/>{tl('Incluir contacto veterinario')}</label></Sheet>}
       {fallback && (
         <Sheet
           title={tl('Enviar por {0}', fallback.via)}

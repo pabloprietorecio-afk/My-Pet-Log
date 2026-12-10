@@ -70,15 +70,15 @@ class Writer {
   kv(rows: [string, string][]) {
     for (const [k, v] of rows) {
       const vl = this.lines(v, CW - 48, 10, 'bold')
-      this.ensure(vl.length * 4.2 + 1)
+      this.ensure(5.2)
       this.doc.setFont('helvetica', 'normal')
       this.doc.setFontSize(10)
       this.doc.setTextColor(...MUTED)
       this.doc.text(pdfSafe(k), M, this.y + 3.4)
       this.doc.setFont('helvetica', 'bold')
       this.doc.setTextColor(...INK)
-      vl.forEach((l, i) => this.doc.text(l, M + 48, this.y + 3.4 + i * 4.2))
-      this.y += vl.length * 4.2 + 1
+      for(const l of vl){this.ensure(4.2);this.doc.text(l,M+48,this.y+3.4);this.y+=4.2}
+      this.y+=1
     }
   }
 
@@ -104,25 +104,20 @@ class Writer {
     drawHeader()
     for (const r of rows) {
       const cells = r.map((c, i) => this.lines(c, widths[i] - pad * 2, size))
-      const h = Math.max(...cells.map((c) => c.length)) * 3.7 + pad * 1.4
-      if (this.y + h > BOTTOM) {
-        this.doc.addPage()
-        this.y = M
-        drawHeader()
+      const maxLines=Math.max(1,...cells.map(c=>c.length))
+      let offset=0
+      while(offset<maxLines){
+        if(this.y+8>BOTTOM){this.doc.addPage();this.y=M;drawHeader()}
+        const count=Math.max(1,Math.min(maxLines-offset,Math.floor((BOTTOM-this.y-pad*2)/3.7)))
+        this.doc.setFont('helvetica','normal');this.doc.setFontSize(size);this.doc.setTextColor(...INK)
+        let x=M
+        cells.forEach((lines,i)=>{
+          lines.slice(offset,offset+count).forEach((l,li)=>this.doc.text(l,cols[i].right?x+widths[i]-pad:x+pad,this.y+pad+2.6+li*3.7,{align:cols[i].right?'right':'left'}))
+          x+=widths[i]
+        })
+        this.y+=count*3.7+pad*2;offset+=count
+        if(offset<maxLines){this.doc.addPage();this.y=M;drawHeader()}
       }
-      this.doc.setFont('helvetica', 'normal')
-      this.doc.setFontSize(size)
-      this.doc.setTextColor(...INK)
-      let x = M
-      cells.forEach((lines, i) => {
-        lines.forEach((l, li) =>
-          this.doc.text(l, cols[i].right ? x + widths[i] - pad : x + pad, this.y + pad + 2.6 + li * 3.7, {
-            align: cols[i].right ? 'right' : 'left',
-          }),
-        )
-        x += widths[i]
-      })
-      this.y += h
       this.doc.setDrawColor(...LINE)
       this.doc.setLineWidth(0.2)
       this.doc.line(M, this.y, M + CW, this.y)
@@ -214,14 +209,14 @@ export async function renderPdf(m: ReportModel, art?: ReportArt): Promise<Blob> 
     for (const it of day.items) {
       const detail = `${it.label}${it.detail ? ' - ' + it.detail : ''}`
       const ls = w.lines(detail, CW - 18, 9.5)
-      w.ensure(ls.length * 4 + 0.6)
+      w.ensure(4.6)
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(9.5)
       doc.setTextColor(...MUTED)
       doc.text(it.time, M, w.y + 3.2)
       doc.setTextColor(...INK)
-      ls.forEach((l, i) => doc.text(l, M + 16, w.y + 3.2 + i * 4))
-      w.y += ls.length * 4 + 0.6
+      for(const l of ls){w.ensure(4);doc.text(l,M+16,w.y+3.2);w.y+=4}
+      w.y+=0.6
     }
   }
 

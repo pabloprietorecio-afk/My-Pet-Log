@@ -17,3 +17,8 @@ export function useReportModel(pet: Pet, period: Period, now: Date): ReportModel
     return buildReport({ pet, types, events, treatments, doseLogs: logs, healthItems, period, now })
   }, [pet, types, events, treatments, logs, healthItems, period, now])
 }
+
+/** Solo reduce datos opcionales: no cambia medicación, patologías ni alergias. */
+export function selectReportContent(m:ReportModel,options:{photos:boolean;contact:boolean}):ReportModel {
+ return {...m,pet:{...m.pet,photo:options.photos?m.pet.photo:undefined,vet:options.contact?m.pet.vet:{}},photos:options.photos?m.photos:[]}
+}
