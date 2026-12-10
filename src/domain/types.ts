@@ -149,6 +149,26 @@ export interface Expense extends Entity {
   attachment?: Attachment
 }
 
+/** Registros preventivos y clínicos introducidos por propietario/cuidador. */
+export type HealthKind = 'vaccine' | 'deworming' | 'visit' | 'lab' | 'document' | 'surgery' | 'routine' | 'insurance' | 'microchip' | 'condition'
+
+export interface HealthItem extends Entity {
+  petId: string
+  kind: HealthKind
+  title: string
+  date: LocalDate
+  time?: string
+  completedAt?: ISODateTime
+  /** Fecha indicada expresamente por el usuario, no calculada por la aplicación. */
+  nextDate?: LocalDate
+  note?: string
+  attachment?: Attachment
+  /** Transcripción automática no validada, nunca diagnóstico ni resultado confirmado. */
+  extractedText?: string
+  source: 'owner' | 'document'
+  recordedBy?: string
+}
+
 export interface Settings {
   theme: 'system' | 'light' | 'dark'
   /** instant: el toque registra. sheet: abre la hoja de detalle primero. */
@@ -159,4 +179,4 @@ export interface Settings {
   schemaVersion: number
 }
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2

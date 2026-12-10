@@ -66,6 +66,7 @@ export function parseBackup(text: string): BackupFile {
   checkRows('treatments', data.treatments, ['petId', 'name'])
   checkRows('doseLogs', data.doseLogs, ['petId', 'at', 'status'])
   if (data.expenses !== undefined) checkRows('expenses', data.expenses, ['petId', 'date', 'currency', 'category'])
+  if (data.healthItems !== undefined) checkRows('healthItems', data.healthItems, ['petId', 'kind', 'title', 'date', 'source'])
   return raw as unknown as BackupFile
 }
 
