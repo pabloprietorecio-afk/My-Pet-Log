@@ -37,3 +37,6 @@ export const IconStethoscope = make(<>
   <path d="M5 3H3v4a5 5 0 0 0 10 0V3h-2M8 12v3a5 5 0 0 0 10 0v-2" />
   <circle cx="18" cy="10.5" r="2.5" />
 </>)
+
+export const IconDevice = make(<><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 5h4m-3 13.5h2"/></>)
+export const IconLink = make(<><path d="m9 15 6-6m-2.5-2.5 2-2a4.2 4.2 0 0 1 6 6l-3 3a4.2 4.2 0 0 1-6 0m0 4-2 2a4.2 4.2 0 0 1-6-6l3-3a4.2 4.2 0 0 1 6 0"/></>)
