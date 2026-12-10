@@ -1,0 +1,24 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WhatsApp de la clínica · Mimuko</title>
+<style>body{font:1.1rem system-ui;max-width:34rem;margin:10vh auto;padding:1rem;color:#202942}button{background:#374493;color:white;border:0;border-radius:1rem;padding:1rem;font:inherit}</style>
+<h1>WhatsApp de la clínica</h1><p>Autoriza a Mimuko a enviar los recordatorios desde el número de tu clínica.</p><button disabled id="connect">Conectar con Meta</button><p role="status" id="status"></p>
+<script>
+const settings=__CONFIG__,ticket=location.hash.slice(1),button=document.querySelector('button'),statusText=document.querySelector('#status')
+history.replaceState(null,'',location.pathname)
+let code,waba,phone,sending=false
+async function finish(){
+ if(!code||!phone||!waba||sending)return
+ sending=true
+ try{
+  const res=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket,code,waba,phone})})
+  if(!res.ok)throw Error()
+  statusText.textContent='Número conectado. Puedes volver a Mimuko.'
+ }catch{statusText.textContent='No se pudo completar la conexión. Vuelve a iniciarla desde Mimuko.'}
+}
+window.addEventListener('message',e=>{
+ if(!['https://www.facebook.com','https://web.facebook.com','https://business.facebook.com'].includes(e.origin))return
+ try{const msg=typeof e.data==='string'?JSON.parse(e.data):e.data
+ if(msg.type==='WA_EMBEDDED_SIGNUP'&&['FINISH','FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING'].includes(msg.event)){phone=msg.data.phone_number_id;waba=msg.data.waba_id;finish()}}catch{}
+})
+window.fbAsyncInit=()=>{FB.init({appId:settings.appId,version:settings.version});button.disabled=!ticket
+ button.onclick=()=>FB.login(r=>{code=r.authResponse?.code;if(code){button.disabled=true;finish()}},{config_id:settings.config,response_type:'code',override_default_response_type:true,extras:{setup:{},featureType:'whatsapp_business_app_onboarding',sessionInfoVersion:'3'}})}
+</script><script async defer src="https://connect.facebook.net/es_ES/sdk.js"></script></html>

@@ -1,0 +1,153 @@
+import {initializeApp} from 'firebase-admin/app'
+import {getFirestore,FieldValue,Timestamp} from 'firebase-admin/firestore'
+import {onCall,onRequest,HttpsError} from 'firebase-functions/v2/https'
+import {onSchedule} from 'firebase-functions/v2/scheduler'
+import {randomBytes,createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {normalizePhone,reminderDates} from './reminders.js'
+initializeApp()
+const db=getFirestore(),region='europe-west1'
+const hash=s=>createHash('sha256').update(s).digest('hex')
+const graph=()=> 'https://graph.facebook.com/'+(process.env.META_GRAPH_VERSION||'v24.0')
+const channel=uid=>db.collection('clinicWhatsAppChannels').doc(uid)
+const jobs=db.collection('clinicWhatsAppReminders')
+const tickets=db.collection('clinicWhatsAppTickets')
+async function professional(req){
+ const uid=req.auth?.uid
+ if(!uid||req.auth.token.email_verified!==true||!(await db.doc('professionalProfiles/'+uid).get()).exists)throw new HttpsError('permission-denied','Se necesita una cuenta profesional verificada.')
+ return uid
+}
+const templateName=()=>process.env.WHATSAPP_TEMPLATE||'mimuko_recordatorio_cita'
+const templateLang=()=>process.env.WHATSAPP_TEMPLATE_LANG||'es'
+async function templateStatus(waba,token,create){
+ const endpoint=graph()+'/'+waba+'/message_templates',headers={Authorization:'Bearer '+token}
+ const query=new URLSearchParams({name:templateName(),fields:'name,status,language'})
+ const response=await fetch(endpoint+'?'+query,{headers})
+ if(!response.ok)throw Error('No se pudo consultar la plantilla')
+ const found=(await response.json()).data.find(t=>t.name===templateName()&&t.language===templateLang())
+ if(found)return found.status
+ if(!create)return 'MISSING'
+ const submitted=await fetch(endpoint,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({
+  name:templateName(),category:'UTILITY',language:templateLang(),components:[{type:'BODY',text:'Te recordamos tu cita en nuestra clínica el {{1}}. Si necesitas cambiarla, responde a este mensaje.',example:{body_text:[['20/12/2026 a las 10:30']]}}]
+ })})
+ if(!submitted.ok)throw Error('No se pudo solicitar la plantilla')
+ return (await submitted.json()).status||'PENDING'
+}
+export const clinicWhatsApp=onCall({region},async req=>{
+ const uid=await professional(req),input=req.data??{},sender=channel(uid)
+ if(input.action==='status'){
+  const snapshot=await sender.get(),c=snapshot.data()
+  if(!c)return {number:null}
+  if(c.template!=='APPROVED'&&Date.now()-(c.checked||0)>60000){
+   const template=await templateStatus(c.waba,c.token,true)
+   await sender.update({template,checked:Date.now()},{lastUpdateTime:snapshot.updateTime}).catch(()=>{})
+   return {number:c.number,template}
+  }
+  return {number:c.number,template:c.template}
+ }
+ if(input.action==='disconnect'){await sender.delete();return {}}
+ if(input.action==='connect'){
+  if(!process.env.META_APP_ID||!process.env.META_CONFIG_ID||!process.env.WHATSAPP_SIGNUP_URL)throw new HttpsError('failed-precondition','Conexión de Meta pendiente de configuración.')
+  const ticket=randomBytes(32).toString('hex')
+  await tickets.doc(hash(ticket)).set({uid,expires:Timestamp.fromMillis(Date.now()+600000)})
+  return {url:process.env.WHATSAPP_SIGNUP_URL+'#'+ticket}
+ }
+ if(input.action!=='schedule'||!/^[-\w]{1,80}$/.test(input.id)||typeof input.id!=='string')throw new HttpsError('invalid-argument','Cita no válida.')
+ const group=input.grant||'local'
+ if(typeof group!=='string'||!/^[-\w]{1,80}$/.test(group))throw new HttpsError('invalid-argument','Ficha no válida.')
+ const key=hash(JSON.stringify([uid,group,input.id]))
+ const refs=[5,1].map(n=>jobs.doc(key+'-'+n))
+ await db.runTransaction(async tx=>{
+  const version=db.collection('clinicWhatsAppVersions').doc(key)
+  const [stamp,...previous]=await tx.getAll(version,...refs)
+  if(!Number.isSafeInteger(input.revision))throw new HttpsError('invalid-argument','Revisión no válida.')
+  if((stamp.get('revision')??0)>=input.revision)return
+  const mark=()=>tx.set(version,{revision:input.revision})
+  if(!input.enabled){mark();refs.forEach(ref=>tx.delete(ref));return}
+  if(input.consent!==true)throw new HttpsError('failed-precondition','Falta autorización para los avisos.')
+  const connection=await tx.get(sender)
+  if(!connection.exists||connection.get('template')!=='APPROVED')throw new HttpsError('failed-precondition','Conecta WhatsApp Business.')
+  let iv=null
+  if(group!=='local'){
+   const grant=db.doc('clinicalGrants/'+group)
+   const [g,n]=await tx.getAll(grant,grant.collection('consultations').doc(input.id))
+   if(g.get('reader')!==uid||!g.get('active')||g.get('expiresAt').toMillis()<=Date.now()||n.get('author')!==uid||n.get('iv')!==input.iv)throw new HttpsError('failed-precondition','La consulta ha cambiado.')
+   iv=input.iv
+  }
+  let phone,dates
+  try{phone=normalizePhone(input.phone);dates=reminderDates(input.date,input.zone)}catch{throw new HttpsError('invalid-argument','Revisa fecha, zona horaria y teléfono.')}
+  const time=input.time||''
+  if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new HttpsError('invalid-argument','Hora no válida.')
+  mark()
+  for(const [index,days] of [5,1].entries()){
+   const ref=refs[index],prev=previous[index].data(),trigger=dates.find(d=>d.days===days)
+   if(!trigger){if(prev?.due)tx.delete(ref);continue}
+   if(prev?.date===input.date&&prev?.time===time&&prev?.phone===phone&&prev?.state==='claimed')continue
+   tx.set(ref,{uid,group,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation')})
+  }
+ })
+ return {}
+})
+export const clinicWhatsAppSignup=onRequest({region,secrets:['META_APP_SECRET']},async(req,res)=>{
+ res.set('Cache-Control','no-store').set('Referrer-Policy','no-referrer')
+ if(req.method==='GET'){
+  const page=readFileSync(new URL('./signup.html',import.meta.url),'utf8')
+  return res.type('html').send(page.replace('__CONFIG__',JSON.stringify({appId:process.env.META_APP_ID,config:process.env.META_CONFIG_ID,version:process.env.META_GRAPH_VERSION||'v24.0'}).replace(/</g,'\\u003c')))
+ }
+ if(req.method!=='POST')return res.sendStatus(405)
+ const {ticket,code,waba,phone}=req.body??{}
+ if(!/^[a-f0-9]{64}$/.test(ticket)||typeof code!=='string'||!code||code.length>4096||!/^\d{1,32}$/.test(waba)||!/^\d{1,32}$/.test(phone))return res.sendStatus(400)
+ try{
+  const uid=await db.runTransaction(async tx=>{
+   const ref=tickets.doc(hash(ticket)),session=(await tx.get(ref)).data()
+   if(!session||session.expires.toMillis()<Date.now())throw Error()
+   tx.delete(ref);return session.uid
+  })
+  const exchange=await fetch(graph()+'/oauth/access_token',{method:'POST',body:new URLSearchParams({client_id:process.env.META_APP_ID,client_secret:process.env.META_APP_SECRET,code})})
+  const token=(await exchange.json()).access_token
+  if(!exchange.ok||!token)throw Error()
+  const headers={Authorization:'Bearer '+token}
+  const numbers=await fetch(graph()+'/'+waba+'/phone_numbers?fields=id,display_phone_number&limit=100',{headers})
+  const match=(await numbers.json()).data?.find(n=>n.id===phone)
+  if(!numbers.ok||!match)throw Error()
+  const sub=await fetch(graph()+'/'+waba+'/subscribed_apps',{method:'POST',headers})
+  if(!sub.ok)throw Error()
+  const template=await templateStatus(waba,token,true)
+  await channel(uid).set({template,checked:Date.now(),phoneId:phone,number:match.display_phone_number,waba,token,generation:randomBytes(16).toString('hex')})
+  res.json({ok:true})
+ }catch{res.status(400).json({error:'No se pudo vincular el número. Inicia de nuevo la conexión desde Mimuko.'})}
+})
+export const sendClinicWhatsApp=onSchedule({region,schedule:'every 5 minutes',timeZone:'UTC'},async()=>{
+ const batch=await jobs.where('due','<=',Date.now()).orderBy('due').limit(200).get()
+ for(const doc of batch.docs){
+  const task=await db.runTransaction(async tx=>{
+   const j=(await tx.get(doc.ref)).data()
+   if(!j?.due||j.due>Date.now())return
+   const c=(await tx.get(channel(j.uid))).data()
+   let valid=c?.generation===j.sender&&Date.now()-j.scheduled<12*3600000
+   if(valid&&j.group!=='local'){
+    const grant=db.doc('clinicalGrants/'+j.group)
+    const [g,n]=await tx.getAll(grant,grant.collection('consultations').doc(j.note))
+    valid=g.get('active')&&g.get('reader')===j.uid&&g.get('expiresAt').toMillis()>Date.now()&&n.get('iv')===j.iv
+   }
+   if(!valid){tx.delete(doc.ref);return}
+   // Claim before contacting Meta. An ambiguous network failure must not duplicate a reminder.
+   tx.update(doc.ref,{due:FieldValue.delete(),state:'claimed'})
+   return {j,c}
+  })
+  if(!task)continue
+  const {j,c}=task
+  try{
+   const [year,month,day]=j.date.split('-')
+   const response=await fetch(graph()+'/'+c.phoneId+'/messages',{method:'POST',headers:{Authorization:'Bearer '+c.token,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:j.phone.slice(1),type:'template',template:{name:process.env.WHATSAPP_TEMPLATE||'mimuko_recordatorio_cita',language:{code:process.env.WHATSAPP_TEMPLATE_LANG||'es'},components:[{type:'body',parameters:[{type:'text',text:day+'/'+month+'/'+year+(j.time?' a las '+j.time:'')}]}]}}),signal:AbortSignal.timeout(15000)})
+   if(!response.ok){
+    console.error('WhatsApp rechazó el aviso',doc.id,response.status)
+    if(response.status===429)await db.runTransaction(async tx=>{
+     const fresh=(await tx.get(doc.ref)).data()
+     if(fresh?.state==='claimed'&&fresh.scheduled===j.scheduled&&fresh.phone===j.phone&&fresh.iv===j.iv&&fresh.time===j.time)
+      tx.update(doc.ref,{state:'pending',due:Date.now()+300000})
+    })
+   }
+  }catch{console.error('Resultado de envío desconocido',doc.id)}
+ }
+})

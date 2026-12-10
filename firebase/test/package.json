@@ -4,7 +4,7 @@
   "description": "Pruebas de las reglas de Firestore y de la sincronización real contra los emuladores de Firebase (las lanza el CI).",
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --config ../firebase.json --only firestore,auth --project demo-petlog \"node --test && node clinic-fixtures.mjs && cd ../.. && MIMUKO_CLINIC_FIXTURES=1 npx vitest run tests/firebase-emulator.test.ts tests/clinical-emulator.test.ts\""
+    "test": "firebase emulators:exec --config ../firebase.json --only firestore,auth --project demo-petlog \"node --test && GCLOUD_PROJECT=demo-petlog node --test ../functions/dispatch.integration.mjs && node clinic-fixtures.mjs && cd ../.. && MIMUKO_CLINIC_FIXTURES=1 npx vitest run tests/firebase-emulator.test.ts tests/clinical-emulator.test.ts\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",

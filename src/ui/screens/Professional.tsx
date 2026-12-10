@@ -1,3 +1,5 @@
+import {ReminderChoice} from '../WhatsAppClinic'
+import {queueReminder,retryReminders} from '../../clinic/whatsapp'
 import {OwnerContact} from '../OwnerContact'
 import * as Actions from '../icons'
 import {CaseBadge} from '../CaseBadge'
@@ -29,6 +31,13 @@ function caseHistory(c:ProfessionalCase,now:Date){
 type AuthorDetails=Pick<ProfessionalNote,'author'|'clinic'>
 export function Professional(){
  const navigate=useNavigate()
+ useEffect(()=>{
+  if(!CLINIC_ENABLED)return
+  const retry=()=>void retryReminders().catch(()=>{})
+  retry();window.addEventListener('online',retry)
+  return ()=>window.removeEventListener('online',retry)
+ },[])
+
  const [reader,setReader]=useState(''),[section,setSection]=useState<'local'|'shared'>('local')
  const [author,setAuthor]=useState<AuthorDetails>({author:'',clinic:''})
  useEffect(()=>{
@@ -92,7 +101,13 @@ export function Professional(){
  <section className="health-card"><h2>{tl('Consultas')}</h2><button className="btn primary block" onClick={()=>setEdit(true)}><IconPlus/>{tl('Nueva consulta')}</button>{c.notes.slice().reverse().map(n=><button className="list-item" key={n.id} onClick={()=>{setNote(n);setError('')}}><IconDoc/><span className="txt"><b>{n.reason||tl('Informe de consulta')}</b><small>{formatDateTime(n.at)} · {n.author}</small></span><IconNext/></button>)}</section>
  <HistoryView key={c.id} initialQuery={initialSearch} patient={c.snapshot.pet.name} entries={entries} now={now} onConsultation={id=>setNote(c.notes.find(n=>n.id===id)??null)}/>
  <button className="btn block" onClick={()=>void pick()}><Actions.IconDownload/> {tl('Importar copia clínica')}</button>
- <button className="btn danger block" onClick={async()=>{if(await confirmDialog(tl('¿Eliminar este paciente y sus consultas locales?'))){await removeProfessionalCase(c.id);setSelected('')}}}><Actions.IconTrash/> {tl('Eliminar registro')}</button>
+ <button className="btn danger block" onClick={async()=>{if(await confirmDialog(tl('¿Eliminar este paciente y sus consultas locales?'))){const reminders=c.notes.filter(n=>n.reminderPhone)
+ if(reminders.length){
+  try{const uid=await vetAccess().uid()
+   for(const n of reminders)await queueReminder(uid,{id:n.id})
+  }catch{setError('Identifícate como profesional para cancelar los avisos antes de eliminar la ficha.');return}
+ }
+ await removeProfessionalCase(c.id);setSelected('')}}}><Actions.IconTrash/> {tl('Eliminar registro')}</button>
  </>}
  {error&&!file&&!note&&<p role="alert" className="error">{error}</p>}
  </div></main>
@@ -103,7 +118,7 @@ export function Professional(){
  </div>
 }
 function ConsultEditor({caseId,initial,onClose,author,remember}:{author:AuthorDetails;remember:(value:AuthorDetails)=>void;caseId:string;initial:ProfessionalNote|null;onClose:()=>void}){
- const [data,setData]=useState({author:initial?.author??author.author,clinic:initial?.clinic??author.clinic,reason:initial?.reason??'',findings:initial?.findings??'',assessment:initial?.assessment??'',plan:initial?.plan??'',followup:initial?.followup??''}),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [data,setData]=useState({reminderPhone:initial?.reminderPhone??'',author:initial?.author??author.author,clinic:initial?.clinic??author.clinic,reason:initial?.reason??'',findings:initial?.findings??'',assessment:initial?.assessment??'',plan:initial?.plan??'',followup:initial?.followup??''}),[busy,setBusy]=useState(false),[error,setError]=useState('')
  useEffect(()=>{
    if(!initial&&author.author)setData(d=>({...d,author:d.author||author.author,clinic:d.clinic||author.clinic}))
  },[author,initial])
@@ -112,9 +127,19 @@ function ConsultEditor({caseId,initial,onClose,author,remember}:{author:AuthorDe
  async function save(){
   if(!when||!data.author.trim()||!data.reason.trim())return
   setBusy(true)
-  try{const at=initial&&when===toInputDateTime(initial.at)?initial.at:fromInputDateTime(when);if(initial)await updateProfessionalNote(caseId,{...initial,...data,at});else {await appendProfessionalNote(caseId,data,at);remember({author:data.author,clinic:data.clinic})}onClose()}catch{setError(tl('No se pudo guardar.'));setBusy(false)}
+  try{const at=initial&&when===toInputDateTime(initial.at)?initial.at:fromInputDateTime(when);const fields={...data,reminderPhone:data.followup?data.reminderPhone:''}
+   const identity=(fields.reminderPhone||initial?.reminderPhone)?await vetAccess().professionalSession():null
+   if((fields.reminderPhone||initial?.reminderPhone)&&!identity)throw Error()
+   const saved=initial?{...initial,...fields,at}:await appendProfessionalNote(caseId,fields,at)
+   if(initial)await updateProfessionalNote(caseId,saved)
+   else remember({author:data.author,clinic:data.clinic})
+   if(identity){
+    const ok=await queueReminder(identity.uid,{id:saved.id,date:saved.followup,phone:fields.reminderPhone})
+    if(!ok)await confirmDialog('Consulta guardada. El cambio de avisos está pendiente de sincronización.')
+   }
+   onClose()}catch{setError(tl('No se pudo guardar.'));setBusy(false)}
  }
- return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}><p className="hint">{tl('Identidad del autor no verificada por Mimuko. Documento redactado por su autor, no generado como recomendación médica por la app.')}</p>{fields.map(([key,label])=><label className="field" key={key}><span className="lbl">{label}</span>{['findings','assessment','plan'].includes(key)?<DictateField multiline rows={3} maxLength={5000} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>:<DictateField maxLength={180} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>}</label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value}))}/></label>{error&&<p className="error">{error}</p>}<button className="btn primary block" disabled={busy||!data.author.trim()||!data.reason.trim()} onClick={()=>void save()}><Actions.IconCheck/> {tl('Guardar')}</button></Sheet>
+ return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}><p className="hint">{tl('Identidad del autor no verificada por Mimuko. Documento redactado por su autor, no generado como recomendación médica por la app.')}</p>{fields.map(([key,label])=><label className="field" key={key}><span className="lbl">{label}</span>{['findings','assessment','plan'].includes(key)?<DictateField multiline rows={3} maxLength={5000} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>:<DictateField maxLength={180} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>}</label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value}))}/></label>{data.followup&&<ReminderChoice caseId={caseId} phone={data.reminderPhone} onChange={reminderPhone=>setData(d=>({...d,reminderPhone}))}/>} {error&&<p className="error">{error}</p>}<button className="btn primary block" disabled={busy||!data.author.trim()||!data.reason.trim()} onClick={()=>void save()}><Actions.IconCheck/> {tl('Guardar')}</button></Sheet>
 }
 
 function NewPatient({patient,onClose,onSave}:{patient?:ProfessionalCase;onClose:()=>void;onSave:(id:string)=>void}){

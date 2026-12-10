@@ -1,3 +1,5 @@
+import {WhatsAppClinic,ReminderChoice} from '../WhatsAppClinic'
+import {queueReminder} from '../../clinic/whatsapp'
 import {OwnerContact} from '../OwnerContact'
 import * as Actions from '../icons'
 import {CaseBadge} from '../CaseBadge'
@@ -90,10 +92,14 @@ export function ClinicVet(){
  },[identity,pending])
  async function sendNote(n:ConsultationInput){
   if(!grant||!current||!data||!identity)throw Error('Missing patient')
-  const id=await vetAccess().addConsultation(grant,n,note?.id)
+  const {id,iv}=await vetAccess().saveConsultation(grant,n,note?.id)
   const saved={...n,id,at:n.visitAt??note?.at??new Date().toISOString(),author:identity.name,clinic:identity.clinic}
   setEditor(false);setNote(null)
   await archiveSharedCase(current,[saved],{reader:identity.uid,grantId:grant.id,expiresAt:data.expiresAt})
+  if(n.reminderPhone||note?.reminderPhone){
+   const ok=await queueReminder(identity.uid,{id,iv,grant:grant.id,date:n.followup,time:n.followupTime,phone:n.reminderPhone})
+   if(!ok)setError('Consulta guardada. El cambio de avisos de WhatsApp está pendiente de sincronización.')
+  }
   await load(grant)
  }
  async function exportNote(n:ClinicalConsultation,format:'pdf'|'html'|'text'){
@@ -119,6 +125,7 @@ export function ClinicVet(){
  <button className="btn primary" disabled={busy||!email.trim()||!password||!alias.trim()||!name.trim()||!clinic.trim()} onClick={()=>void run(async()=>{setIdentity(await vetAccess().claimAlias(email,password,alias,name,clinic));setPassword('')})}><Actions.IconCheck/> Guardar perfil</button>
  </>}</section>:<>
  <section className="health-card clinical-hero"><h2>{identity.name}</h2><p>{identity.clinic}</p><small>{identity.alias?'Alias profesional':tl('Identificador del veterinario')}</small><p className="health-note">{identity.alias??identity.uid}</p><div className="two"><button className="btn" onClick={()=>void copyText(identity.alias??identity.uid)}><Actions.IconCopy/> {tl('Copiar texto')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{clear();await vetAccess().logout();setIdentity(null)})}><Actions.IconClose/> {tl('Cerrar sesión')}</button></div></section>
+ {!current&&<WhatsAppClinic/>}
  {!current?<section className="health-card"><h2>{tl('Abrir historia clínica')}</h2><label className="field"><span className="lbl">{tl('Código clínico')}</span><textarea rows={3} className="input" value={code} onChange={e=>setCode(e.target.value)}/></label><button className="btn primary" disabled={busy||!code.trim()} onClick={()=>void run(async()=>{await load(parseGrantCode(invitationCode(code)??code));setCode('')})}><Actions.IconEyeOpen/> {tl('Abrir historia clínica')}</button><p className="hint">{'Al abrir la ficha se conserva una copia de la historia y las consultas en este dispositivo.'}</p></section>:<>
  <div className="two"><button className="btn" disabled={busy} onClick={clear}><Actions.IconClose/> {tl('Cerrar historia clínica')}</button><button className="btn" disabled={busy} onClick={()=>grant&&void run(()=>load(grant))}><Actions.IconRefresh/> {tl('Actualizar')}</button></div>
  <section className="health-card case-card case-shared"><div className="health-row"><Avatar pet={current.pet}/><h2>{current.pet.name}</h2></div><CaseBadge shared/><p>{tl('Datos recibidos el {0}',formatDateTime(current.exportedAt))}</p><small>{tl('Caduca el {0}',formatDateTime(new Date(data?.expiresAt??0).toISOString()))}</small><h3>{tl('Alergias')}</h3><p>{current.pet.allergies.join(' · ')||tl('Sin datos')}</p><h3>{tl('Patologías')}</h3><p>{current.pet.conditions.join(' · ')||tl('Sin datos')}</p><h3>{tl('Tratamientos en curso')}</h3>{current.treatments.filter(t=>isTreatmentActive(t,new Date())).map(t=><p key={t.id}>{t.name} · {doseText(t)} · {scheduleText(t)}</p>)}</section>
@@ -129,13 +136,13 @@ export function ClinicVet(){
  </>}
  {busy&&<p role="status">{tl('Preparando…')}</p>}{error&&<p role="alert" className="error">{error}</p>}
  </div></main>
- {editor&&grant&&current&&<ClinicNoteEditor initial={note} onClose={()=>{setEditor(false);setNote(null)}} onSave={sendNote}/>}
+ {editor&&grant&&current&&<ClinicNoteEditor caseId={caseId} initial={note} onClose={()=>{setEditor(false);setNote(null)}} onSave={sendNote}/>}
  {note&&!editor&&current&&<Sheet title={tl('Informe de consulta')} onClose={()=>setNote(null)}>{note.author===identity?.uid&&<button className="btn" onClick={()=>setEditor(true)}><Actions.IconEdit/> {tl('Editar')}</button>}<p>{note.name} · {note.clinic}</p><p className="health-note">{[note.reason,note.findings,note.assessment,note.plan,note.followup].filter(Boolean).join('\n\n')}</p><button className="btn primary" disabled={busy} onClick={()=>void exportNote(note,'pdf')}><Actions.IconShare/> {tl('Compartir informe en PDF')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(note,'html')}><Actions.IconShare/> {tl('Compartir archivo HTML')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(note,'text')}><Actions.IconShare/> {tl('Compartir resumen de texto')}</button></Sheet>}
  </div>
 }
-function ClinicNoteEditor({initial,onClose,onSave}:{initial:ClinicalConsultation|null;onClose:()=>void;onSave:(n:ConsultationInput)=>Promise<void>}){
- const [data,setData]=useState<ConsultationInput>({reason:initial?.reason??'',findings:initial?.findings??'',assessment:initial?.assessment??'',plan:initial?.plan??'',followup:initial?.followup??'',followupTime:initial?.followupTime??''}),[busy,setBusy]=useState(false),[error,setError]=useState(false)
+function ClinicNoteEditor({initial,onClose,onSave,caseId}:{caseId:string;initial:ClinicalConsultation|null;onClose:()=>void;onSave:(n:ConsultationInput)=>Promise<void>}){
+ const [data,setData]=useState<ConsultationInput>({reminderPhone:initial?.reminderPhone??'',reason:initial?.reason??'',findings:initial?.findings??'',assessment:initial?.assessment??'',plan:initial?.plan??'',followup:initial?.followup??'',followupTime:initial?.followupTime??''}),[busy,setBusy]=useState(false),[error,setError]=useState(false)
  const [when,setWhen]=useState(toInputDateTime(initial?.at??new Date().toISOString()))
  const fields=[['reason',tl('Motivo de consulta')],['findings',tl('Exploración y hallazgos')],['assessment',tl('Valoración clínica')],['plan',tl('Plan y seguimiento')]] as const
- return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}>{fields.map(([k,label])=><label key={k} className="field"><span className="lbl">{label}</span><DictateField multiline rows={3} maxLength={5000} value={data[k]} onChange={text =>setData(d=>({...d,[k]:text}))}/></label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value,followupTime:e.target.value?d.followupTime:''}))}/></label>{data.followup&&<label className="field">Hora de la cita (opcional)<input type="time" className="input" value={data.followupTime??''} onChange={e=>setData(d=>({...d,followupTime:e.target.value}))}/></label>}{error&&<p role="alert" className="error">{tl('No se pudo guardar.')}</p>}<button className="btn primary" disabled={busy||!when||!data.reason.trim()} onClick={async()=>{setBusy(true);try{await onSave({...data,visitAt:initial&&when===toInputDateTime(initial.at)?initial.at:fromInputDateTime(when)})}catch{setError(true);setBusy(false)}}}><Actions.IconCheck/> {tl('Guardar')}</button></Sheet>
+ return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}>{fields.map(([k,label])=><label key={k} className="field"><span className="lbl">{label}</span><DictateField multiline rows={3} maxLength={5000} value={data[k]} onChange={text =>setData(d=>({...d,[k]:text}))}/></label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value,followupTime:e.target.value?d.followupTime:''}))}/></label>{data.followup&&<label className="field">Hora de la cita (opcional)<input type="time" className="input" value={data.followupTime??''} onChange={e=>setData(d=>({...d,followupTime:e.target.value}))}/></label>}{data.followup&&<ReminderChoice caseId={caseId} phone={data.reminderPhone??''} onChange={reminderPhone=>setData(d=>({...d,reminderPhone}))}/>} {error&&<p role="alert" className="error">{tl('No se pudo guardar.')}</p>}<button className="btn primary" disabled={busy||!when||!data.reason.trim()} onClick={async()=>{setBusy(true);try{await onSave({...data,reminderPhone:data.followup?data.reminderPhone:'',visitAt:initial&&when===toInputDateTime(initial.at)?initial.at:fromInputDateTime(when)})}catch{setError(true);setBusy(false)}}}><Actions.IconCheck/> {tl('Guardar')}</button></Sheet>
 }

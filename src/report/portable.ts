@@ -23,7 +23,7 @@ export function ownerReport(m:ReportModel):PortableReport {
   return {version:1,patient:m.pet.name,notes,snapshot:m.snapshot}
 }
 export function encodeReport(report:PortableReport){
-  const bytes=new TextEncoder().encode(JSON.stringify(report))
+  const bytes=new TextEncoder().encode(JSON.stringify(report,(key,value)=>key==='reminderPhone'?undefined:value))
   let binary=''
   for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192))
   return prefix+btoa(binary)
@@ -33,6 +33,7 @@ export function decodeReport(value:string):PortableReport|null{
   const report=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value.slice(prefix.length)),c=>c.charCodeAt(0))))
   if(report.version!==1||typeof report.patient!=='string'||!Array.isArray(report.notes)||!report.notes.length)throw Error('Informe no válido')
   for(const n of report.notes){
+    if(n)delete n.reminderPhone
     if(!n||!['id','at','author','clinic','reason','findings','assessment','plan'].every(k=>typeof n[k]==='string')||
       !n.id||!n.reason||!Number.isFinite(Date.parse(n.at))||(n.followup!==undefined&&typeof n.followup!=='string'))throw Error('Registro no válido')
   }

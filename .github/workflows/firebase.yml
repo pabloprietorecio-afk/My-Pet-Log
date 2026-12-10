@@ -36,6 +36,8 @@ jobs:
         run: |
           npm ci
           npm ci --prefix firebase/test
+          npm ci --prefix firebase/functions
+          node --test firebase/functions/reminders.test.js
       - name: SDK administrativo solo para cuentas ficticias
         run: npm install --prefix "$RUNNER_TEMP/mimuko-admin" --ignore-scripts --no-save firebase-admin@14.6.0
       - name: Reglas y sincronización contra los emuladores

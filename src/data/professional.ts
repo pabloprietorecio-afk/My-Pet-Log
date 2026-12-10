@@ -3,7 +3,7 @@ import type {ClinicalSnapshot} from '../domain/clinicalSnapshot'
 import {seedEventTypes} from '../domain/eventTypes'
 import type {Entity,Pet} from '../domain/types'
 import {newId} from '../domain/ids'
-export interface ProfessionalNote {id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
+export interface ProfessionalNote {reminderPhone?:string;id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
 export interface ProfessionalCase extends Entity {snapshot:ClinicalSnapshot;notes:ProfessionalNote[];contact?:{name:string;phone:string};shared?:{reader:string;grantId:string;expiresAt:number}}
 /** Archivo local separado del diario. No se sincroniza como mascota ni se usa en widgets/voz. */
 export async function professionalCases():Promise<ProfessionalCase[]>{
