@@ -3,9 +3,10 @@ name: Firebase (emuladores)
 # Prueba las reglas de Firestore y la sincronización real (dos «móviles» contra los emuladores oficiales).
 on:
   push:
-    branches: [main]
+    branches: [main, 'develop/mimuko-2']
     paths:
       - 'src/sync/**'
+      - 'src/clinic/**'
       - 'src/data/**'
       - 'firebase/**'
       - 'tests/firebase-emulator.test.ts'
@@ -20,7 +21,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
