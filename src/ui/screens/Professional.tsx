@@ -1,3 +1,4 @@
+import {CLINIC_ENABLED,vetAccess} from '../../clinic/access'
 import {ImportReport} from '../ImportReport'
 import {matchesEntry,matchesText,searchTerms} from '../../domain/clinicalSearch'
 import { DictateField } from '../DictateField'
@@ -22,7 +23,16 @@ function caseHistory(c:ProfessionalCase,now:Date){
   const visits:ClinicalEntry[]=c.notes.map(n=>({id:'consult:'+n.id,at:n.at,title:n.reason,detail:[n.author,n.clinic,n.findings,n.assessment,n.plan,n.followup].filter(Boolean).join(' · '),category:'clinical',icon:'🩺',milestone:true,source:'professional'}))
   return [...rows,...visits].sort((a,b)=>b.at.localeCompare(a.at))
 }
+type AuthorDetails=Pick<ProfessionalNote,'author'|'clinic'>
 export function Professional(){
+ const [author,setAuthor]=useState<AuthorDetails>({author:'',clinic:''})
+ useEffect(()=>{
+   let active=true
+   if(CLINIC_ENABLED)void vetAccess().professionalSession().then(identity=>{
+     if(active&&identity)setAuthor({author:identity.name,clinic:identity.clinic})
+   }).catch(()=>{})
+   return ()=>{active=false}
+ },[])
  const [cases,setCases]=useState<ProfessionalCase[]>([]),[selected,setSelected]=useState(''),[file,setFile]=useState<string|null>(null),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[edit,setEdit]=useState(false),[newPatient,setNewPatient]=useState(false),[note,setNote]=useState<ProfessionalNote|null>(null)
  useEffect(()=>{const refresh=()=>void professionalCases().then(setCases);refresh();return repo.subscribe(refresh)},[])
  const c=cases.find(x=>x.id===selected)
@@ -75,18 +85,21 @@ export function Professional(){
  </div></main>
  {file&&<Sheet title={tl('Importar copia clínica')} onClose={()=>{if(!busy){setFile(null);setPassword('');setError('')}}}><label className="field"><span className="lbl">{tl('Contraseña')}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p role="alert" className="error">{error}</p>}<button disabled={busy} className="btn primary block" onClick={()=>void load()}>{tl('Importar')}</button></Sheet>}
  {newPatient&&<NewPatient patient={c} onClose={()=>setNewPatient(false)} onSave={id=>{setSelected(id);setNewPatient(false)}}/>}
- {edit&&c&&<ConsultEditor caseId={c.id} initial={note} onClose={()=>{setEdit(false);setNote(null)}}/>}
+ {edit&&c&&<ConsultEditor author={author} remember={setAuthor} caseId={c.id} initial={note} onClose={()=>{setEdit(false);setNote(null)}}/>}
  {note&&!edit&&c&&<Sheet title={tl('Informe de consulta')} onClose={()=>{if(!busy)setNote(null)}}><button className="btn" onClick={()=>setEdit(true)}>{tl('Editar')}</button><p className="hint">{formatDateTime(note.at)} · {note.author}</p><p className="health-note">{[note.reason,note.findings,note.assessment,note.plan,note.followup].filter(Boolean).join('\n\n')}</p><button className="btn primary block" disabled={busy} onClick={()=>void exportNote('pdf')}><IconShare/>{tl('Compartir informe en PDF')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('html')}>{tl('Compartir archivo HTML')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('text')}>{tl('Compartir resumen de texto')}</button><p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p>{error&&<p role="alert" className="error">{error}</p>}</Sheet>}
  </div>
 }
-function ConsultEditor({caseId,initial,onClose}:{caseId:string;initial:ProfessionalNote|null;onClose:()=>void}){
- const [data,setData]=useState({author:initial?.author??'',clinic:initial?.clinic??'',reason:initial?.reason??'',findings:initial?.findings??'',assessment:initial?.assessment??'',plan:initial?.plan??'',followup:initial?.followup??''}),[busy,setBusy]=useState(false),[error,setError]=useState('')
+function ConsultEditor({caseId,initial,onClose,author,remember}:{author:AuthorDetails;remember:(value:AuthorDetails)=>void;caseId:string;initial:ProfessionalNote|null;onClose:()=>void}){
+ const [data,setData]=useState({author:initial?.author??author.author,clinic:initial?.clinic??author.clinic,reason:initial?.reason??'',findings:initial?.findings??'',assessment:initial?.assessment??'',plan:initial?.plan??'',followup:initial?.followup??''}),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ useEffect(()=>{
+   if(!initial&&author.author)setData(d=>({...d,author:d.author||author.author,clinic:d.clinic||author.clinic}))
+ },[author,initial])
  const [when,setWhen]=useState(toInputDateTime(initial?.at??new Date().toISOString()))
  const fields=[['author',tl('Profesional (identidad declarada)')],['clinic',tl('Clínica')],['reason',tl('Motivo de consulta')],['findings',tl('Exploración y hallazgos')],['assessment',tl('Valoración clínica')],['plan',tl('Plan y seguimiento')]] as const
  async function save(){
   if(!when||!data.author.trim()||!data.reason.trim())return
   setBusy(true)
-  try{const at=initial&&when===toInputDateTime(initial.at)?initial.at:fromInputDateTime(when);if(initial)await updateProfessionalNote(caseId,{...initial,...data,at});else await appendProfessionalNote(caseId,data,at);onClose()}catch{setError(tl('No se pudo guardar.'));setBusy(false)}
+  try{const at=initial&&when===toInputDateTime(initial.at)?initial.at:fromInputDateTime(when);if(initial)await updateProfessionalNote(caseId,{...initial,...data,at});else {await appendProfessionalNote(caseId,data,at);remember({author:data.author,clinic:data.clinic})}onClose()}catch{setError(tl('No se pudo guardar.'));setBusy(false)}
  }
  return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}><p className="hint">{tl('Identidad del autor no verificada por Mimuko. Documento redactado por su autor, no generado como recomendación médica por la app.')}</p>{fields.map(([key,label])=><label className="field" key={key}><span className="lbl">{label}</span>{['findings','assessment','plan'].includes(key)?<DictateField multiline rows={3} maxLength={5000} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>:<DictateField maxLength={180} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>}</label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value}))}/></label>{error&&<p className="error">{error}</p>}<button className="btn primary block" disabled={busy||!data.author.trim()||!data.reason.trim()} onClick={()=>void save()}>{tl('Guardar')}</button></Sheet>
 }
