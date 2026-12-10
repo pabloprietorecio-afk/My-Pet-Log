@@ -15,7 +15,7 @@ import { useUsableHeight } from '../layout'
 import { DictateField } from '../DictateField'
 import { tl } from '../../i18n'
 
-type Part = 'data' | 'health' | 'vet'
+type Part = 'data' | 'health' | 'vet' | 'owner'
 
 /** Alta y edición de la ficha, en tres partes cortas para que nada necesite scroll. `pet` ausente = alta. */
 export function PetForm({ pet }: { pet?: Pet }) {
@@ -30,6 +30,8 @@ export function PetForm({ pet }: { pet?: Pet }) {
   const [weight, setWeight] = useState('')
   const [photo, setPhoto] = useState(pet?.photo)
   const [photoMenu, setPhotoMenu] = useState(false)
+  const [ownerName,setOwnerName]=useState(pet?.ownerName??'')
+  const [ownerPhone,setOwnerPhone]=useState(pet?.ownerPhone??'')
   const [vetName, setVetName] = useState(pet?.vet.name ?? '')
   const [clinic, setClinic] = useState(pet?.vet.clinic ?? '')
   const [phone, setPhone] = useState(pet?.vet.phone ?? '')
@@ -63,7 +65,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
     }
     setBusy(true)
     const data = {
-      name: name.trim(),
+      name: name.trim(),ownerName:ownerName.trim()||undefined,ownerPhone:ownerPhone.trim()||undefined,
       species,
       sex,
       breed: breed.trim() || undefined,
@@ -105,6 +107,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
         onChange={setPart}
         options={[
           { value: 'data', label: tl('Datos') },
+          { value: 'owner', label:'Dueño' },
           { value: 'health', label: tl('Salud{0}', healthCount ? ` · ${healthCount}` : '') },
           { value: 'vet', label: tl('Veterinario{0}', vetCount ? ' ✓' : '') },
         ]}
@@ -228,6 +231,12 @@ export function PetForm({ pet }: { pet?: Pet }) {
           </>
         )}
 
+        {part === 'owner' && <div className="field">
+              <label htmlFor="owner-name" className="lbl">Nombre del dueño</label>
+              <DictateField id="owner-name" value={ownerName} onChange={setOwnerName} maxLength={120}/>
+              <label htmlFor="owner-phone" className="lbl">Teléfono del dueño</label>
+              <DictateField id="owner-phone" inputMode="tel" value={ownerPhone} onChange={setOwnerPhone} maxLength={32}/>
+        </div>}
         {part === 'vet' && (
           <>
             <div className="field">

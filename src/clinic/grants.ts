@@ -33,7 +33,7 @@ async function update(g:OwnerGrant,force=false){
  if(!data.pets.some(p=>p.id===g.petId&&!p.deletedAt)){
   await access.revoke(g);await forget(g);return false
  }
- const snap=clinicalSnapshot(data,g.petId,g.documents)
+ const snap=clinicalSnapshot(data,g.petId,g.documents,new Date(),true)
  const digest=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({...snap,exportedAt:''})))))
  if(!force&&state.version&&g.digest===digest)return true
  await access.publish(g,snap)

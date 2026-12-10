@@ -1,3 +1,4 @@
+import {OwnerContact} from '../OwnerContact'
 import * as Actions from '../icons'
 import {CaseBadge} from '../CaseBadge'
 import {CLINIC_ENABLED,vetAccess} from '../../clinic/access'
@@ -76,6 +77,7 @@ export function Professional(){
  <header className="topbar">{c?<button className="icon-btn" onClick={()=>{setSelected('');setError('')}} aria-label={tl('Volver')}><IconBack/></button>:<Link to="/" className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link>}<h1>{tl('Mimuko Profesional')}</h1></header>
  <main className="screen"><div className="health-scroll">
  <section className={"health-card clinical-hero"+(c?" case-card case-local":"")}><h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2><p className="hint">{c?<><CaseBadge/> Solo en este dispositivo</>:'Busca por paciente, medicamento o cualquier palabra del historial.'}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
+ {c&&<OwnerContact caseId={c.id}/>}
  {c&&<ImportReport target={c.id} name={c.snapshot.pet.name} professional/>}
  {!c?<><label className="field"><span className="lbl">{tl('Buscar pacientes o consultas')}</span><DictateField value={query} onChange={setQuery} placeholder={tl('Nombre, medicamento o palabra')}/></label>
  <div className="case-tabs" role="group" aria-label="Tipo de ficha">{(['local','shared'] as const).map(key=><button key={key} aria-pressed={section===key} className={'btn case-'+key} onClick={()=>{setSection(key);setQuery('')}}><CaseBadge shared={key==='shared'} plural/></button>)}</div>

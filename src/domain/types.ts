@@ -29,6 +29,8 @@ export interface VetInfo {
 }
 
 export interface Pet extends Entity {
+  ownerName?:string
+  ownerPhone?:string
   name: string
   species: Species
   breed?: string

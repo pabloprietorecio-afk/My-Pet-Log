@@ -1,3 +1,4 @@
+import {OwnerContact} from '../OwnerContact'
 import * as Actions from '../icons'
 import {CaseBadge} from '../CaseBadge'
 import {archiveSharedCase} from '../../data/professional'
@@ -35,6 +36,7 @@ export function ClinicVet(){
  const [identity,setIdentity]=useState<VetIdentity|null>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState(''),[grant,setGrant]=useState<GrantRef|null>(null),[data,setData]=useState<Case|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[editor,setEditor]=useState(false),[note,setNote]=useState<ClinicalConsultation|null>(null)
  const [alias,setAlias]=useState(''),[name,setName]=useState(''),[clinic,setClinic]=useState(''),[setup,setSetup]=useState(false),[message,setMessage]=useState('')
  const [restoring,setRestoring]=useState(CLINIC_ENABLED)
+ const [caseId,setCaseId]=useState('')
  const generation=useRef(0),working=useRef(false),mounted=useRef(true)
  function clear(){generation.current++;setGrant(null);setData(null);setEditor(false);setNote(null);setCode('')}
  useEffect(()=>{
@@ -57,9 +59,9 @@ export function ClinicVet(){
    const next=await vetAccess().read(g)
    if(mounted.current&&generation.current===n&&document.visibilityState==='visible'){
     if(!identity)return
-    await archiveSharedCase(next.snapshot,next.notes.map(n=>({...n,author:n.name})),{reader:identity.uid,grantId:g.id,expiresAt:next.expiresAt})
+    const archiveId=await archiveSharedCase(next.snapshot,next.notes.map(n=>({...n,author:n.name})),{reader:identity.uid,grantId:g.id,expiresAt:next.expiresAt})
     localStorage.setItem('clinic-link:'+identity.uid+':'+g.id,g.key)
-    if(mounted.current&&generation.current===n){setGrant(g);setData(next)}
+    if(mounted.current&&generation.current===n){setCaseId(archiveId);setGrant(g);setData(next)}
    }
   }catch(e){if(mounted.current&&generation.current===n){clear();setError(tl('Acceso clínico no disponible o revocado.'))}throw e}
  }
@@ -120,6 +122,7 @@ export function ClinicVet(){
  {!current?<section className="health-card"><h2>{tl('Abrir historia clínica')}</h2><label className="field"><span className="lbl">{tl('Código clínico')}</span><textarea rows={3} className="input" value={code} onChange={e=>setCode(e.target.value)}/></label><button className="btn primary" disabled={busy||!code.trim()} onClick={()=>void run(async()=>{await load(parseGrantCode(invitationCode(code)??code));setCode('')})}><Actions.IconEyeOpen/> {tl('Abrir historia clínica')}</button><p className="hint">{'Al abrir la ficha se conserva una copia de la historia y las consultas en este dispositivo.'}</p></section>:<>
  <div className="two"><button className="btn" disabled={busy} onClick={clear}><Actions.IconClose/> {tl('Cerrar historia clínica')}</button><button className="btn" disabled={busy} onClick={()=>grant&&void run(()=>load(grant))}><Actions.IconRefresh/> {tl('Actualizar')}</button></div>
  <section className="health-card case-card case-shared"><div className="health-row"><Avatar pet={current.pet}/><h2>{current.pet.name}</h2></div><CaseBadge shared/><p>{tl('Datos recibidos el {0}',formatDateTime(current.exportedAt))}</p><small>{tl('Caduca el {0}',formatDateTime(new Date(data?.expiresAt??0).toISOString()))}</small><h3>{tl('Alergias')}</h3><p>{current.pet.allergies.join(' · ')||tl('Sin datos')}</p><h3>{tl('Patologías')}</h3><p>{current.pet.conditions.join(' · ')||tl('Sin datos')}</p><h3>{tl('Tratamientos en curso')}</h3>{current.treatments.filter(t=>isTreatmentActive(t,new Date())).map(t=><p key={t.id}>{t.name} · {doseText(t)} · {scheduleText(t)}</p>)}</section>
+ <OwnerContact caseId={caseId}/>
  <HistoryView key={grant?.id} patient={current.pet.name} entries={entries} now={new Date()} onConsultation={id=>setNote(data?.notes.find(n=>n.id===id)??null)}/>
  <section className="health-card"><h2>{tl('Consultas')}</h2><button className="btn primary" disabled={busy} onClick={()=>setEditor(true)}><IconPlus/>{tl('Nueva consulta')}</button>{(data?.notes??[]).map(n=><button className="list-item" key={n.id} onClick={()=>setNote(n)}><Actions.IconDoc/><span className="txt"><b>{n.reason}</b><small>{n.name} · {formatDateTime(n.at)}</small></span></button>)}</section>
  </>}

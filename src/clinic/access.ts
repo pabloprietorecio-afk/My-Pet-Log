@@ -39,7 +39,7 @@ export async function decodeSnapshot(ref:GrantRef,version:string,count:number,ch
   if(c.index!==i||p.id!==ref.id||p.version!==version||p.index!==i||typeof p.text!=='string')throw deny()
   parts.push(p.text)
  }
- return parseClinicalSnapshot(parts.join(''))
+ return parseClinicalSnapshot(parts.join(''),true)
 }
 export class ClinicalAccess {
  private auth:Auth
