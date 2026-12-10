@@ -14,6 +14,7 @@ import { shareFile, shareText, openExternal, whatsappUrl, mailtoUrl, copyText } 
 import { reportToText } from '../../report/text'
 import { Sheet } from '../components'
 import { tl } from '../../i18n'
+import { ClinicalTimeline } from '../ClinicalTimeline'
 
 /** Vista temporal de consulta en el teléfono del dueño; no autentica a un profesional. */
 export function Consult(){
@@ -33,8 +34,6 @@ function ClinicalView({pet}:{pet:Pet}){
   const [options,setOptions]=useState(false)
   const [fallback,setFallback]=useState(false)
   const [error,setError]=useState('')
-  const [expanded,setExpanded]=useState(false)
-  const recent=model?.timeline.slice().reverse()??[]
   const title=tl('Informe de {0} · {1}',pet.name,period.label)
   async function exportFile(format:'pdf'|'html'){
     if(!model || busy)return
@@ -70,7 +69,7 @@ function ClinicalView({pet}:{pet:Pet}){
         <section className="health-card"><h2>{tl('Tratamientos en curso')}</h2>{model?.currentTreatments.length?model.currentTreatments.map((t,i)=><div key={i} className="clinical-line"><b>{t.name} · {t.dose}</b><small>{t.schedule}</small>{t.notes&&<p>{t.notes}</p>}</div>):<p className="muted">{tl('Sin datos')}</p>}</section>
         <section className="health-card"><h2>{tl('Resumen del periodo')}</h2>{model?.summary.map((s,i)=><div className="clinical-line health-row" key={i}><span className="health-grow">{s.label}</span><b>{s.value}</b></div>)}</section>
         <section className="health-card"><h2>{tl('Archivo sanitario')}</h2>{(records??[]).filter(r=>r.completedAt&&clinicalItem(r)).slice().reverse().map(r=><div key={r.id} className="clinical-line"><b>{r.title}</b><small>{healthLabel(r.kind)} · {formatDateTime(r.completedAt!)}</small>{r.note&&<p>{r.note}</p>}{r.attachment&&<small>{tl('Documento aportado por el propietario')}</small>}</div>)}</section>
-        <section className="health-card"><h2>{tl('Historial')}</h2>{(expanded?recent:recent.slice(0,3)).map(d=><div key={d.date}><b>{d.title}</b>{d.items.map((i,n)=><div className="clinical-line" key={n}><small>{i.time} · {i.label}</small><p>{i.detail}</p></div>)}</div>)}{recent.length>3&&<button className="btn" onClick={()=>setExpanded(!expanded)}>{expanded?tl('Ver menos'):tl('Ver todo')}</button>}</section>
+        <ClinicalTimeline pet={pet}/>
         <p className="hint">{model?.disclaimer}</p>
       </div>
       {error&&<p className="error">{error}</p>}

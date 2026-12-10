@@ -188,7 +188,7 @@ export function Today() {
 
   return (
     <>
-      <div className="today-links"><Link className="btn" to="../agenda">{tl('Agenda')}</Link><Link className="btn" to={`/consulta/${pet.id}`}>{tl('Modo consulta veterinaria')}</Link></div>
+      <div className="today-links"><Link className="btn" to="../agenda">{tl('Agenda')}</Link><Link className="btn" to={`/salud/${pet.id}`}>{tl('Salud')}</Link><Link className="btn" to={`/consulta/${pet.id}`}>{tl('Modo consulta veterinaria')}</Link></div>
       {slots.some(s => s.conflict) ? (
         <button className="strip alert" onClick={() => setSheet({ kind: 'doses' })}>{tl('Posible duplicado: revisar historial')}</button>
       ) : focus ? (

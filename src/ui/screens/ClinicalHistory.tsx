@@ -1,0 +1,12 @@
+import {Link,Navigate,useParams} from 'react-router-dom'
+import {usePet} from '../../data/hooks'
+import {ClinicalTimeline} from '../ClinicalTimeline'
+import {Avatar} from '../components'
+import {IconBack} from '../icons'
+import {tl} from '../../i18n'
+export function ClinicalHistory(){
+ const {petId}=useParams(),pet=usePet(petId)
+ if(pet===undefined)return null
+ if(!pet)return <Navigate to="/" replace/>
+ return <div className="app clinical-app"><header className="topbar"><Link to={`/pet/${pet.id}/hoy`} className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><Avatar pet={pet}/><h1>{pet.name}</h1></header><main className="screen"><div className="health-scroll"><ClinicalTimeline pet={pet}/></div></main></div>
+}
