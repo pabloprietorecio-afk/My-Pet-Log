@@ -9,7 +9,7 @@ export const CLINIC_ENABLED=import.meta.env.VITE_MIMUKO_CLINIC_ENABLED==='true'&
 export type GrantRef={id:string;key:string}
 export type OwnerGrant=GrantRef&{owner:string;petId:string;reader:string;documents:boolean;expiresAt:number;digest?:string}
 export type VetIdentity={uid:string;name:string;clinic:string}
-export interface ConsultationInput{reason:string;findings:string;assessment:string;plan:string;followup?:string}
+export interface ConsultationInput{reason:string;findings:string;assessment:string;plan:string;followup?:string;visitAt?:string}
 export interface ClinicalConsultation extends ConsultationInput {id:string;author:string;name:string;clinic:string;at:string}
 type Grant={owner:string;reader:string;active:boolean;expiresAt:Timestamp;version:string;count:number;updatedAt:Timestamp}
 type Chunk={index:number;iv:string;ct:string}
@@ -165,15 +165,17 @@ export class ClinicalAccess {
    const row=d.data() as {author:string;name:string;clinic:string;at:Timestamp;iv:string;ct:string}
    const value=await open<ConsultationInput&{grant:string;id:string}>(k,row)
    if(value.grant!==ref.id||value.id!==d.id)throw deny()
-   out.push({id:d.id,author:row.author,name:row.name,clinic:row.clinic,at:row.at.toDate().toISOString(),reason:value.reason,findings:value.findings,assessment:value.assessment,plan:value.plan,followup:value.followup})
+   out.push({id:d.id,author:row.author,name:row.name,clinic:row.clinic,at:value.visitAt??row.at.toDate().toISOString(),reason:value.reason,findings:value.findings,assessment:value.assessment,plan:value.plan,followup:value.followup})
   }
   return out.sort((a,b)=>b.at.localeCompare(a.at))
  }
- async addConsultation(ref:GrantRef,n:ConsultationInput){
+ async addConsultation(ref:GrantRef,n:ConsultationInput,existingId?:string){
   const vet=await this.identity()
   if(!n.reason.trim()||[n.reason,n.findings,n.assessment,n.plan].some(s=>s.length>5000))throw deny()
-  const id=randomToken(16),box=await seal(await importKeys(ref.key),{...n,grant:ref.id,id})
-  await setDoc(doc(this.grant(ref.id),'consultations',id),{author:vet.uid,name:vet.name,clinic:vet.clinic,at:serverTimestamp(),...box})
+  const id=existingId??randomToken(16),box=await seal(await importKeys(ref.key),{...n,grant:ref.id,id})
+  const target=doc(this.grant(ref.id),'consultations',id)
+  if(existingId){await updateDoc(target,{...box});return}
+  await setDoc(target,{author:vet.uid,name:vet.name,clinic:vet.clinic,at:serverTimestamp(),...box})
  }
 }
 let owner:ClinicalAccess|undefined,vet:ClinicalAccess|undefined

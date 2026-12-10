@@ -1,4 +1,6 @@
-import { useEffect } from 'react'
+import { DictateField } from './DictateField'
+import { matchesText, searchTerms } from '../domain/clinicalSearch'
+import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import { HashRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
@@ -53,13 +55,14 @@ function automated(): boolean {
 }
 
 function Home() {
+  const [query,setQuery]=useState('')
   const pets = usePets()
   const nav = useNavigate()
   if (pets === undefined) return null
   const last = lastPet()
   if (pets.length > 0 && last && pets.some((p) => p.id === last)) return <Navigate to={`/pet/${last}/hoy`} replace />
   if (pets.length === 1) return <Navigate to={`/pet/${pets[0].id}/hoy`} replace />
-  const items: PagedItem[] = pets.map((p) => ({
+  const items: PagedItem[] = pets.filter(p=>matchesText(searchTerms(query),p.name,p.breed,speciesLabel(p.species))).map((p) => ({
     key: p.id,
     onClick: () => nav(`/pet/${p.id}/hoy`),
     label: tl('Abrir {0}', p.name),
@@ -108,7 +111,8 @@ function Home() {
         ) : (
           <>
             <h2 className="eyebrow" style={{ padding: '0 var(--s1)' }}>{tl('¿De quién vas a anotar?')}</h2>
-            <Paged items={items} rowRem={4.5} rowClass="nt pets" label={tl('Mascotas')} />
+            <DictateField value={query} onChange={setQuery} aria-label={tl('Buscar mascota')} placeholder={tl('Buscar mascota')}/>
+            <Paged resetKey={query} items={items} rowRem={4.5} rowClass="nt pets" label={tl('Mascotas')} />
             <Link to="/nueva" className="btn tonal block" style={{ flex: 'none' }}>
               <IconPlus />
               {tl('Añadir mascota')}

@@ -1,3 +1,4 @@
+import { DictateField } from '../DictateField'
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useHealthItems, useTreatments, useDoseLogs } from '../../data/hooks'
@@ -43,11 +44,11 @@ function HealthEditor({pet,item,onClose}:{pet:Pet;item?:HealthItem;onClose:()=>v
   }
   async function save(){
     const at=new Date(date+'T'+(time||'12:00')+':00')
-    if(!title.trim() || !date || !Number.isFinite(at.getTime()) || (nextDate && nextDate<=date) || (!item&&completed&&at>new Date())) {setError(tl('Revisa el nombre y las fechas.'));return}
+    if(!title.trim() || !date || !Number.isFinite(at.getTime()) || (nextDate && nextDate<=date) || (completed&&!item?.completedAt&&at>new Date())) {setError(tl('Revisa el nombre y las fechas.'));return}
     setBusy(true);setError('')
     try {
       const data={petId:pet.id,kind,title:title.trim(),date,time:time||undefined,nextDate:nextDate||undefined,prevention:kind==='vaccine'||kind==='deworming'?prevention:undefined,note:note.trim()||undefined,
-        completedAt:item?.completedAt ?? (completed ? at.toISOString():undefined),attachment:att,extractedText:ocr||undefined,source:att?'document' as const:'owner' as const}
+        completedAt:completed ? (item?.completedAt ?? at.toISOString()) : undefined,attachment:att,extractedText:ocr||undefined,source:att?'document' as const:'owner' as const}
       if(item)await repo.updateHealthItem(item.id,data)
       else await repo.addHealthItem(data)
       onClose()
@@ -55,21 +56,21 @@ function HealthEditor({pet,item,onClose}:{pet:Pet;item?:HealthItem;onClose:()=>v
   }
   return <Sheet title={item?tl('Editar registro'):tl('Nuevo cuidado o documento')} onClose={onClose} foot={<button disabled={busy||readBusy} className="btn primary block" onClick={()=>void save()}>{tl('Guardar')}</button>}>
     <label className="field"><span className="lbl">{tl('Categoría')}</span><select className="input" value={kind} onChange={e=>setKind(e.target.value as HealthKind)}>{HEALTH_KINDS.map(k=><option key={k} value={k}>{healthLabel(k)}</option>)}</select></label>
-    <label className="field"><span className="lbl">{tl('Nombre')}</span><input className="input" maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-    {!item && <label className="health-check"><input type="checkbox" checked={completed} onChange={e=>setCompleted(e.target.checked)}/>{tl('Ya realizado')}</label>}
+    <label className="field"><span className="lbl">{tl('Nombre')}</span><DictateField maxLength={120} value={title} onChange={text =>setTitle(text)}/></label>
+    {<label className="health-check"><input type="checkbox" checked={completed} onChange={e=>setCompleted(e.target.checked)}/>{tl('Ya realizado')}</label>}
     <div className="two"><label className="field"><span className="lbl">{tl('Fecha')}</span><input type="date" className="input" value={date} onChange={e=>setDate(e.target.value)}/></label>
     <label className="field"><span className="lbl">{tl('Hora')}</span><input type="time" className="input" value={time} onChange={e=>setTime(e.target.value)}/></label></div>
     {<label className="field"><span className="lbl">{tl('Próxima fecha indicada por el veterinario (opcional)')}</span><input className="input" type="date" min={date} value={nextDate} onChange={e=>setNextDate(e.target.value)}/><small>{tl('No se calculan pautas ni calendarios médicos automáticamente.')}</small></label>}
     {(kind==='vaccine'||kind==='deworming')&&<div className="health-card">
       <h3>{tl('Datos del producto')}</h3>
-      {([['product',tl('Producto')],['manufacturer',tl('Fabricante')],['lot',tl('Lote')],['administeredBy',tl('Administrado por')]] as const).map(([k,label])=><label key={k} className="field"><span className="lbl">{label}</span><input className="input" maxLength={150} value={prevention[k]??''} onChange={e=>setPrevention(p=>({...p,[k]:e.target.value}))}/></label>)}
+      {([['product',tl('Producto')],['manufacturer',tl('Fabricante')],['lot',tl('Lote')],['administeredBy',tl('Administrado por')]] as const).map(([k,label])=><label key={k} className="field"><span className="lbl">{label}</span><DictateField maxLength={150} value={prevention[k]??''} onChange={text =>setPrevention(p=>({...p,[k]:text}))}/></label>)}
       {kind==='deworming'&&<label className="field"><span className="lbl">{tl('Tipo de desparasitación')}</span><select className="input" value={prevention.route??'other'} onChange={e=>setPrevention(p=>({...p,route:e.target.value as 'internal'|'external'|'other'}))}><option value="other">{tl('Otro')}</option><option value="internal">{tl('Interna')}</option><option value="external">{tl('Externa')}</option></select></label>}
     </div>}
-    <label className="field"><span className="lbl">{tl('Notas')}</span><textarea rows={3} className="input" maxLength={5000} value={note} onChange={e=>setNote(e.target.value)}/></label>
+    <label className="field"><span className="lbl">{tl('Notas')}</span><DictateField multiline rows={3} maxLength={5000} value={note} onChange={text =>setNote(text)}/></label>
     <div className="two"><button className="btn" onClick={()=>void pick(true)}>{tl('Hacer foto')}</button><button className="btn" onClick={()=>void pick(false)}>{tl('Adjuntar PDF o foto')}</button></div>
     {att&&<><p className="hint">{att.name}</p><div className="two"><button className="btn" onClick={()=>void shareFile(attachmentBlob(att),att.name,att.name).catch(()=>setError(tl('No se pudo leer ese archivo.')))}>{tl('Compartir')}</button><button className="btn" onClick={()=>{setAtt(undefined);setOcr('')}}>{tl('Quitar adjunto')}</button></div>
       <button className="btn" disabled={readBusy} onClick={()=>void read()}>{tl('Extraer texto (OCR)')}</button></>}
-    {ocr&&<label className="field"><span className="lbl">{tl('Texto OCR sin verificar')}</span><textarea rows={5} className="input" value={ocr} readOnly/><small>{tl('Comprueba los datos con el documento original antes de utilizarlos.')}</small></label>}
+    {att&&<label className="field"><span className="lbl">{tl('Texto OCR sin verificar')}</span><DictateField multiline rows={5} value={ocr} maxLength={10000} onChange={text =>setOcr(text)}/><small>{tl('Comprueba los datos con el documento original antes de utilizarlos.')}</small></label>}
     {error&&<p role="alert" className="error">{error}</p>}
     {item&&<button className="btn danger" onClick={async()=>{if(await confirmDialog(tl('¿Eliminar este registro?'))){await repo.deleteHealthItem(item.id);onClose()}}}>{tl('Eliminar registro')}</button>}
   </Sheet>

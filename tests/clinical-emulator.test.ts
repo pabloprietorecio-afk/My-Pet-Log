@@ -34,9 +34,13 @@ run('Acceso clínico real contra emuladores',()=>{
    await vet.addConsultation(ref,{reason:'Consulta de prueba',findings:'Exploración',assessment:'Observación',plan:'Seguimiento'})
    const notes=await owner.consultations(ref)
    expect(notes).toHaveLength(1);expect(notes[0].author).toBe(identity.uid)
+   const corrected={reason:'Motivo corregido',findings:'',assessment:'',plan:'Seguimiento',visitAt:'2026-01-01T10:00:00.000Z'}
+   await vet.addConsultation(ref,corrected,notes[0].id)
+   expect(await owner.consultations(ref)).toEqual([expect.objectContaining({id:notes[0].id,author:identity.uid,reason:corrected.reason,at:corrected.visitAt})])
    await recovered.ownerLogin('owner@example.invalid',password)
    expect((await recovered.listOwnerGrants()).some(g=>g.id===grant.id)).toBe(true)
    await recovered.revoke({id:grant.id})
+   await expect(vet.addConsultation(ref,corrected,notes[0].id)).rejects.toThrow()
    await expect(vet.read(ref)).rejects.toThrow()
    await expect(vet.addConsultation(ref,{reason:'No autorizado',findings:'',assessment:'',plan:''})).rejects.toThrow()
    expect(await owner.consultations(ref)).toHaveLength(1)

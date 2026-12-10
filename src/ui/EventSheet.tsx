@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useEventTypes } from '../data/hooks'
 import { repo } from '../data/instance'
 import { SYMPTOM_SUGGESTIONS, levelOptions, presetIsSymptom, presetValidValue } from '../domain/eventTypes'
 import type { EventType, LogEvent } from '../domain/types'
@@ -18,7 +19,7 @@ const parseNum = (s: string): number | undefined => {
 /** Hoja de detalle: crear (con tipo) o editar un registro. */
 export function EventSheet({
   petId,
-  type,
+  type: initialType,
   event,
   onClose,
 }: {
@@ -27,6 +28,8 @@ export function EventSheet({
   event?: LogEvent
   onClose: () => void
 }) {
+  const types = useEventTypes(event ? petId : undefined)
+  const [type, setType] = useState(initialType)
   const levels = levelOptions(type)
   const needsNumber = type.input === 'number'
   const [level, setLevel] = useState<number | undefined>(event?.level)
@@ -58,9 +61,9 @@ export function EventSheet({
         unit: num !== undefined ? type.unit : undefined,
         note: note.trim() || undefined,
         photo,
-        at: !event && !whenTouched ? new Date().toISOString() : fromInputDateTime(when),
+        at: whenTouched ? fromInputDateTime(when) : event?.at ?? new Date().toISOString(),
       }
-      if (event) await repo.updateEvent(event.id, data)
+      if (event) await repo.updateEvent(event.id, { ...data, typeId: type.id })
       else await repo.addEvent({ petId, typeId: type.id, ...data })
       onClose()
     } catch {
@@ -106,6 +109,14 @@ export function EventSheet({
         </>
       }
     >
+      {event && <label className="field">{tl('Tipo de registro')}
+        <select className="input" value={type.id} onChange={e=>{
+          const next = types?.find(t=>t.id===e.target.value)
+          if (!next) return
+          setType(next); setLevel(undefined); setValue(''); setPresence(undefined); setDuration('')
+        }}>
+          {Array.from(new Map([initialType,...(types??[])].filter(t=>t.key!=='medication'||t.id===initialType.id).map(t=>[t.id,t])).values()).map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
+        </select></label>}
       {isSymptom && (
         <Field label={tl('¿Qué has visto?')}>
           <div className="chips">
@@ -141,7 +152,7 @@ export function EventSheet({
           <label htmlFor="ev-value" className="lbl">
             {needsNumber ? tl('Valor ({0})', type.unit) : tl('{0} exactos (opcional)', type.unit === 'g' ? 'Gramos' : type.unit === 'ml' ? 'Mililitros' : `Cantidad en ${type.unit}`)}
           </label>
-          <input id="ev-value" className="input" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder={needsNumber ? 'p. ej. 4,2' : ''} autoFocus={needsNumber} />
+          <DictateField id="ev-value" inputMode="decimal" value={value} onChange={text => setValue(text)} placeholder={needsNumber ? 'p. ej. 4,2' : ''} autoFocus={needsNumber} />
         </div>
       )}
       <div className="field">

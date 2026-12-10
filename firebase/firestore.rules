@@ -139,7 +139,10 @@ service cloud.firestore {
           && request.resource.data.name == get(/databases/$(database)/documents/verifiedVeterinarians/$(request.auth.uid)).data.name
           && request.resource.data.clinic == get(/databases/$(database)/documents/verifiedVeterinarians/$(request.auth.uid)).data.clinic
           && validCipher(request.resource.data) && request.resource.data.ct.size() < 100000;
-        allow update, delete: if false;
+        allow update: if clinicalReader(gid) && resource.data.author == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['iv','ct'])
+          && validCipher(request.resource.data) && request.resource.data.ct.size() < 100000;
+        allow delete: if false;
       }
     }
 

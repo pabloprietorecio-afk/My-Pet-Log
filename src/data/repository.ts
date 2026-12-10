@@ -461,6 +461,14 @@ export class LocalRepository {
     return (await this.logDoseResult(input)).log
   }
 
+  async updateDoseLog(id: string, patch: Pick<DoseLog,'at'|'status'|'note'|'adHoc'|'reportedDose'>) {
+    await this.mutate(() => this.db.transaction('rw', this.db.doseLogs, async () => {
+      const row = await this.db.doseLogs.get(id)
+      if (!row || !live(row)) throw Error(tl('Registro no encontrado'))
+      await this.db.doseLogs.put({...row, ...patch, updatedAt:new Date().toISOString()})
+    }))
+  }
+
   async deleteDoseLog(id: string): Promise<void> {
     await this.mutate(async () => {
       const now = new Date().toISOString()

@@ -127,8 +127,11 @@ test('canal clínico: solo veterinario acreditado y autorizado; no puede editar 
   const payload={author:uid,name:'Dra. Test',clinic:'Clínica Test',at:serverTimestamp(),iv:'a'.repeat(16),ct:'cifrado'}
   await assertFails(setDoc(note(v),{...payload,name:'Otra persona'}))
   await assertSucceeds(setDoc(note(v),payload))
+  await assertSucceeds(setDoc(note(v),{ct:'rectificado'},{merge:true}))
+  await assertFails(setDoc(note(a),{ct:'cambio'},{merge:true}))
+  await assertFails(setDoc(note(v),{author:'otra-cuenta'},{merge:true}))
   await assertSucceeds(getDoc(note(a)));await assertFails(setDoc(note(v),payload));await assertFails(deleteDoc(note(v)))
   await assertSucceeds(setDoc(g(a),{active:false,updatedAt:serverTimestamp()},{merge:true}))
-  await assertFails(getDoc(g(v)));await assertFails(getDoc(chunk(v)));await assertFails(getDoc(note(v)))
+  await assertFails(getDoc(g(v)));await assertFails(getDoc(chunk(v)));await assertFails(getDoc(note(v)));await assertFails(setDoc(note(v),{ct:'tarde'},{merge:true}))
   await assertFails(setDoc(g(a),{active:true,updatedAt:serverTimestamp()},{merge:true}))
 })

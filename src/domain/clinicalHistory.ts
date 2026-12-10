@@ -39,14 +39,14 @@ export function clinicalHistory(petId:string,types:EventType[],events:LogEvent[]
  }
  for(const t of tx.values()){
    if(t.deletedAt)continue
-   const add=(date:string,title:string,id:string,exact?:string)=>entries.push({id,at:exact??withTime(parseLocalDate(date),'12:00').toISOString(),title,detail:t.name+' · '+doseText(t),category:'medicine',icon:'💊',milestone:true,dateOnly:!exact,source:'owner'})
+   const add=(date:string,title:string,id:string,exact?:string)=>entries.push({id,at:exact??withTime(parseLocalDate(date),'12:00').toISOString(),title,detail:[t.name,doseText(t),t.notes].filter(Boolean).join(' · '),category:'medicine',icon:'💊',milestone:true,dateOnly:!exact,source:'owner'})
    if(t.startDate<=toLocalDate(now))add(t.startDate,t.revisionOf?tl('Cambio de pauta'):tl('Inicio de tratamiento'),'start:'+t.id,t.effectiveFrom)
    if(t.effectiveUntil)add(t.startDate,tl('Fin de tratamiento'),'end:'+t.id,t.effectiveUntil)
    else if(t.endDate&&t.endDate<toLocalDate(now))add(t.endDate,tl('Fin de tratamiento'),'end:'+t.id)
  }
  for(const h of health){
    if(h.petId!==petId||!clinicalItem(h)||!h.completedAt)continue
-   entries.push({id:'health:'+h.id,at:h.completedAt,title:h.title,detail:[healthLabel(h.kind),preventionDetail(h),h.note].filter(Boolean).join(' · '),category:'clinical',icon:healthEmoji(h.kind),milestone:true,source:h.source,attachment:h.attachment})
+   entries.push({id:'health:'+h.id,at:h.completedAt,title:h.title,detail:[healthLabel(h.kind),preventionDetail(h),h.note,h.extractedText].filter(Boolean).join(' · '),category:'clinical',icon:healthEmoji(h.kind),milestone:true,source:h.source,attachment:h.attachment})
  }
  return entries.filter(e=>Number.isFinite(Date.parse(e.at))&&Date.parse(e.at)<=now.getTime()).sort((a,b)=>b.at.localeCompare(a.at)||a.id.localeCompare(b.id))
 }

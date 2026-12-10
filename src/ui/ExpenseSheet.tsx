@@ -207,15 +207,15 @@ export function ExpenseSheet({
           <label htmlFor="ex-amount" className="lbl">
             {tl('Importe')}
           </label>
-          <input
+          <DictateField
             id="ex-amount"
             className="input big-num"
             inputMode="decimal"
             value={amount}
             placeholder="0,00"
-            onChange={(e) => {
+            onChange={text => {
               touched.current.amount = true
-              setAmount(e.target.value)
+              setAmount(text)
             }}
           />
         </div>
@@ -270,7 +270,7 @@ export function ExpenseSheet({
           </button>
         </div>
         {newCat !== null && (
-          <input className="input" autoFocus value={newCat} maxLength={30} placeholder={tl('Nombre de la categoría, p. ej. Adiestramiento')} onChange={(e) => setNewCat(e.target.value)} style={{ marginTop: 8 }} />
+          <DictateField autoFocus value={newCat} maxLength={30} placeholder={tl('Nombre de la categoría, p. ej. Adiestramiento')} onChange={text => setNewCat(text)} style={{ marginTop: 8 }} />
         )}
       </Field>
 
@@ -278,15 +278,15 @@ export function ExpenseSheet({
         <label htmlFor="ex-vendor" className="lbl">
           {tl('Proveedor (opcional)')}
         </label>
-        <input
+        <DictateField
           id="ex-vendor"
-          className="input"
+
           value={vendor}
           maxLength={60}
           placeholder={tl('p. ej. Clínica veterinaria')}
-          onChange={(e) => {
+          onChange={text => {
             touched.current.vendor = true
-            setVendor(e.target.value)
+            setVendor(text)
           }}
         />
       </div>
