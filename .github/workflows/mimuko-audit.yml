@@ -22,9 +22,15 @@ jobs:
           npm audit --omit=dev --json > audit/runtime.json || true
           npm audit fix --package-lock-only --ignore-scripts --dry-run --json > audit/proposal.json || true
           node -e 'for(const p of ["all","runtime"]){const a=require("./audit/"+p+".json");console.log(p,JSON.stringify(a.metadata));for(const [n,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({name:n,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,url:x.url,range:x.range})}))}'
+      - name: Resolver actualizaciones compatibles en copia de trabajo
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          cp package.json package-lock.json audit/
+          npm audit --json > audit/candidate.json || true
+          node -e 'const a=require("./audit/candidate.json"); console.log("candidate",JSON.stringify(a.metadata));for(const [n,v] of Object.entries(a.vulnerabilities||{})) console.log(n,v.severity,v.range)'
       - uses: actions/upload-artifact@v4
         with:
           name: Mimuko-audit
           path: audit/
       - name: Bloqueo de producción por vulnerabilidades altas o críticas
-        run: npm audit --omit=dev --audit-level=high
+        run: node -e 'const a=require("./audit/all.json");if(!a.metadata||a.metadata.vulnerabilities.high+a.metadata.vulnerabilities.critical>0)process.exit(1)'
