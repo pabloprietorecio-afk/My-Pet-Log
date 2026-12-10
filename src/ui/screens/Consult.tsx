@@ -1,3 +1,4 @@
+import * as Actions from '../icons'
 import {ImportReport} from '../ImportReport'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
@@ -77,12 +78,12 @@ function ClinicalView({pet}:{pet:Pet}){
         <section className="health-card"><h2>{tl('Tratamientos en curso')}</h2>{model?.currentTreatments.length?model.currentTreatments.map((t,i)=><div key={i} className="clinical-line"><b>{t.name} · {t.dose}</b><small>{t.schedule}</small>{t.notes&&<p>{t.notes}</p>}</div>):<p className="muted">{tl('Sin datos')}</p>}</section>
         <section className="health-card"><h2>{tl('Resumen del periodo')}</h2>{model?.summary.map((s,i)=><div className="clinical-line health-row" key={i}><span className="health-grow">{s.label}</span><b>{s.value}</b></div>)}</section>
         <section className="health-card"><h2>{tl('Archivo sanitario')}</h2>{(records??[]).filter(r=>r.completedAt&&clinicalItem(r)).slice().reverse().map(r=><div key={r.id} className="clinical-line"><b>{r.title}</b><small>{healthLabel(r.kind)} · {formatDateTime(r.completedAt!)}</small>{r.note&&<p>{r.note}</p>}{r.attachment&&<small>{tl('Documento aportado por el propietario')}</small>}</div>)}</section>
-        <button className="btn block" onClick={()=>setEmergency(true)}>{tl('Ficha de urgencias')}</button><ClinicalTimeline pet={pet}/>
-        <button className="btn block" onClick={()=>setClinicalExport(true)}>{tl('Copia clínica cifrada')}</button>
+        <button className="btn block" onClick={()=>setEmergency(true)}><Actions.IconStethoscope/> {tl('Ficha de urgencias')}</button><ClinicalTimeline pet={pet}/>
+        <button className="btn block" onClick={()=>setClinicalExport(true)}><Actions.IconDownload/> {tl('Copia clínica cifrada')}</button>
         <p className="hint">{model?.disclaimer}</p>
       </div>
       {error&&<p className="error">{error}</p>}
-      <Link className="btn block" to={`/accesos/${pet.id}`}>{tl('Accesos veterinarios')}</Link>
+      <Link className="btn block" to={`/accesos/${pet.id}`}><Actions.IconStethoscope/> {tl('Dar Acceso a Veterinario')}</Link>
       <ImportReport target={pet.id} name={pet.name}/>
       <button className="btn primary block" disabled={!model||busy} onClick={()=>{setOptions(true);setFallback(false);setError('')}}><IconShare/>{tl('Compartir informe')}</button>
     </main>
@@ -90,12 +91,12 @@ function ClinicalView({pet}:{pet:Pet}){
     {clinicalExport&&<ClinicalExport pet={pet} onClose={()=>setClinicalExport(false)}/>}
     {options&&model&&<Sheet title={tl('Compartir informe')} onClose={()=>{if(!busy)setOptions(false)}}>
       <p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p><label className="health-check"><input type="checkbox" checked={photos} onChange={e=>setPhotos(e.target.checked)}/>{tl('Incluir fotografías')}</label><label className="health-check"><input type="checkbox" checked={contact} onChange={e=>setContact(e.target.checked)}/>{tl('Incluir contacto veterinario')}</label>
-      <button className="btn primary block" disabled={busy} onClick={()=>void exportFile('pdf')}><IconShare/>{tl('Compartir informe en PDF')}</button>
-      <button className="btn block" disabled={busy} onClick={()=>void exportFile('html')}><IconCode/>{tl('Compartir archivo HTML')}</button>
+      <button className="btn primary block" disabled={busy} onClick={()=>void exportFile('pdf')}><IconShare/><Actions.IconShare/> {tl('Compartir informe en PDF')}</button>
+      <button className="btn block" disabled={busy} onClick={()=>void exportFile('html')}><IconCode/><Actions.IconShare/> {tl('Compartir archivo HTML')}</button>
       <div className="two"><button className="btn" disabled={busy} onClick={()=>void sendSummary('whatsapp')}><IconChat/>{tl('WhatsApp')}</button><button className="btn" disabled={busy} onClick={()=>void sendSummary('email')}><IconMail/>{tl('Correo')}</button></div>
-      <button className="btn block" disabled={busy} onClick={()=>void sendSummary('system')}>{tl('Compartir resumen de texto')}</button>
+      <button className="btn block" disabled={busy} onClick={()=>void sendSummary('system')}><Actions.IconShare/> {tl('Compartir resumen de texto')}</button>
       <p className="hint">{tl('WhatsApp y Correo envían un resumen en texto; el PDF va con «Compartir».')}</p>
-      {fallback&&<><textarea className="input" rows={6} readOnly aria-label={tl('Resumen del informe')} value={reportToText(model)}/><button className="btn block" onClick={()=>void copyText(reportToText(model)).then(ok=>{if(ok)setFallback(false)})}>{tl('Copiar texto')}</button></>}
+      {fallback&&<><textarea className="input" rows={6} readOnly aria-label={tl('Resumen del informe')} value={reportToText(model)}/><button className="btn block" onClick={()=>void copyText(reportToText(model)).then(ok=>{if(ok)setFallback(false)})}><Actions.IconCopy/> {tl('Copiar texto')}</button></>}
       {error&&<p role="alert" className="error">{error}</p>}
     </Sheet>}
   </div>

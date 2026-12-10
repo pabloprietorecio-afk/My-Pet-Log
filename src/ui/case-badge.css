@@ -7,3 +7,6 @@
 .case-tabs .btn{min-width:0;padding:.6rem .25rem;background:var(--case-tint);color:var(--case-ink)}
 .case-tabs .btn[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--case-ink)}
 .case-tabs .case-badge{padding:0;background:transparent}
+.shared-patient-actions{display:grid;gap:.45rem;border:1px solid var(--line);border-radius:1rem;padding:.45rem}
+.shared-patient-actions .professional-patient{margin:0}
+.shared-patient-actions>.btn{justify-self:end}

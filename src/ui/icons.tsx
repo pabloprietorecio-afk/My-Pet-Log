@@ -40,3 +40,7 @@ export const IconStethoscope = make(<>
 
 export const IconDevice = make(<><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10 5h4m-3 13.5h2"/></>)
 export const IconLink = make(<><path d="m9 15 6-6m-2.5-2.5 2-2a4.2 4.2 0 0 1 6 6l-3 3a4.2 4.2 0 0 1-6 0m0 4-2 2a4.2 4.2 0 0 1-6-6l3-3a4.2 4.2 0 0 1 6 0"/></>)
+export const IconSearch = make(<><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></>)
+export const IconRefresh = make(<><path d="M20 5v5h-5M4 19v-5h5"/><path d="M5 9a7.5 7.5 0 0 1 13-4l2 3M4 16l2 3a7.5 7.5 0 0 0 13-4"/></>)
+export const IconCopy = make(<><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4H5v12h1"/></>)
+export const IconEdit = make(<><path d="m4 20 1-5L16 4a2 2 0 0 1 4 4L9 19zM14 6l4 4"/></>)

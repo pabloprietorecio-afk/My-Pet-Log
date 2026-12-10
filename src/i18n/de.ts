@@ -1119,7 +1119,7 @@ const d: Record<string, string> = {
  "Registro duplicado conciliado": "Abgeglichenes Duplikat",
  "Referencia conciliada": "Abgeglichene Referenz",
  "Cambio de pauta": "Dosierungsänderung",
- "Accesos veterinarios": "Tierärztliche Zugänge",
+ "Dar Acceso a Veterinario": "Tierarzt Zugriff gewähren",
  "Acceso temporal a la historia clínica, sin compartir gastos ni seguros.": "Zeitlich begrenzter Zugriff auf die Krankenakte, ohne Ausgaben oder Versicherungen zu teilen.",
  "El acceso en directo aún no está habilitado. Puedes compartir el PDF o una copia clínica cifrada.": "Der Live-Zugriff ist noch nicht aktiviert. Sie können das PDF oder eine verschlüsselte Kopie teilen.",
  "Cuenta del propietario": "Haltekonto",
