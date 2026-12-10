@@ -3,7 +3,7 @@ import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
+import { query, where, collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc } from 'firebase/firestore'
 
 const HID = 'hogar-de-prueba-000001'
 const INV = 'invitacion-secreta-0001'
@@ -98,7 +98,7 @@ test('quien sale del grupo pierde el acceso', async () => {
 })
 
 test('canal clínico: solo veterinario acreditado y autorizado; no puede editar el historial del dueño',async()=>{
-  const a=db('ana'),uid='vet-acreditado',gid='grant-privado-1234',version='v'.repeat(22)
+  const a=env.authenticatedContext('ana',{email_verified:true}).firestore(),uid='vet-acreditado',gid='grant-privado-1234',version='v'.repeat(22)
   const v=env.authenticatedContext(uid,{veterinarian:true,email_verified:true}).firestore()
   const impostor=env.authenticatedContext('impostor',{veterinarian:true,email_verified:true}).firestore()
   const noClaim=env.authenticatedContext(uid,{email_verified:true}).firestore()
@@ -109,7 +109,13 @@ test('canal clínico: solo veterinario acreditado y autorizado; no puede editar 
     await setDoc(doc(c.firestore(),'verifiedVeterinarians',uid),{active:true,name:'Dra. Test',clinic:'Clínica Test'})
   })
   await assertFails(setDoc(doc(impostor,'verifiedVeterinarians','impostor'),{active:true,name:'Falso',clinic:'Falsa'}))
-  await assertSucceeds(setDoc(g(a),{owner:'ana',reader:uid,active:true,expiresAt:new Date(Date.now()+86400000),version:'',count:0,updatedAt:serverTimestamp()}))
+  const grant={owner:'ana',reader:uid,active:true,expiresAt:new Date(Date.now()+86400000),version:'',count:0,updatedAt:serverTimestamp()}
+  await assertFails(setDoc(g(db('ana')),grant))
+  await assertFails(setDoc(g(a),{...grant,reader:'impostor'}))
+  await assertSucceeds(setDoc(g(a),grant))
+  await assertSucceeds(getDocs(query(collection(a,'clinicalGrants'),where('owner','==','ana'))))
+  await assertFails(getDocs(collection(a,'clinicalGrants')))
+  await assertFails(getDocs(query(collection(v,'clinicalGrants'),where('owner','==','ana'))))
   await assertSucceeds(setDoc(chunk(a),{index:0,iv:'a'.repeat(16),ct:'cifrado'}))
   await assertFails(getDoc(chunk(v)))
   await assertSucceeds(setDoc(g(a),{version,count:1,updatedAt:serverTimestamp()},{merge:true}))

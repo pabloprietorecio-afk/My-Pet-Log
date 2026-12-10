@@ -1,13 +1,13 @@
 import {initializeApp,getApps,type FirebaseApp,type FirebaseOptions} from 'firebase/app'
-import {initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,signInAnonymously,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
-import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
+import {initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
+import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,query,where,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
 import {FIREBASE_CONFIG} from '../sync/config'
 import {importKeys,newRawKey,randomToken,seal,open} from '../sync/crypto'
 import {parseClinicalSnapshot,type ClinicalSnapshot} from '../domain/clinicalSnapshot'
 import {tl} from '../i18n'
 export const CLINIC_ENABLED=import.meta.env.VITE_MIMUKO_CLINIC_ENABLED==='true'&&!!FIREBASE_CONFIG
 export type GrantRef={id:string;key:string}
-export type OwnerGrant=GrantRef&{petId:string;reader:string;documents:boolean;expiresAt:number;digest?:string}
+export type OwnerGrant=GrantRef&{owner:string;petId:string;reader:string;documents:boolean;expiresAt:number;digest?:string}
 export type VetIdentity={uid:string;name:string;clinic:string}
 export interface ConsultationInput{reason:string;findings:string;assessment:string;plan:string;followup?:string}
 export interface ClinicalConsultation extends ConsultationInput {id:string;author:string;name:string;clinic:string;at:string}
@@ -55,9 +55,39 @@ export class ClinicalAccess {
  private grant(id:string){return doc(this.db,'clinicalGrants',id)}
  async uid():Promise<string>{
   await this.auth.authStateReady()
-  if(this.auth.currentUser)return this.auth.currentUser.uid
+  const u=this.auth.currentUser
+  if(!u||u.isAnonymous)throw deny()
+  const token=await getIdTokenResult(u)
+  if(token.claims.email_verified!==true)throw deny()
+  return u.uid
+ }
+ async ownerSession(){
   if(this.role!=='owner')throw deny()
-  return (await signInAnonymously(this.auth)).user.uid
+  await this.auth.authStateReady()
+  const u=this.auth.currentUser
+  if(!u||u.isAnonymous)return null
+  await u.reload()
+  const token=await getIdTokenResult(u,true)
+  return token.claims.email_verified===true?{uid:u.uid,email:u.email??''}:null
+ }
+ async ownerLogin(email:string,password:string){
+  if(this.role!=='owner')throw deny()
+  const credential=await signInWithEmailAndPassword(this.auth,email.trim(),password)
+  await credential.user.reload()
+  if(!credential.user.emailVerified){await signOut(this.auth);throw deny()}
+  return this.ownerSession()
+ }
+ async registerOwner(email:string,password:string){
+  if(this.role!=='owner')throw deny()
+  const c=await createUserWithEmailAndPassword(this.auth,email.trim(),password)
+  try{await sendEmailVerification(c.user)}finally{await signOut(this.auth)}
+ }
+ async resetPassword(email:string){await sendPasswordResetEmail(this.auth,email.trim())}
+ async listOwnerGrants(){
+  if(this.role!=='owner')throw deny()
+  const uid=await this.uid()
+  const rows=await getDocs(query(collection(this.db,'clinicalGrants'),where('owner','==',uid)))
+  return rows.docs.map(d=>({id:d.id,...d.data() as Grant}))
  }
  async login(email:string,password:string){
   if(this.role!=='vet')throw deny()
@@ -78,9 +108,9 @@ export class ClinicalAccess {
   if(this.role!=='owner'||!reader.trim()||reader.length>128||!Number.isInteger(days)||days<1||days>90)throw deny()
   const owner=await this.uid(),id=randomToken(16),key=newRawKey(),expiresAt=Date.now()+days*86400000-60000
   await setDoc(this.grant(id),{owner,reader:reader.trim(),active:true,expiresAt:Timestamp.fromMillis(expiresAt),version:'',count:0,updatedAt:serverTimestamp()})
-  return {id,key,petId,reader:reader.trim(),documents,expiresAt}
+  return {id,key,owner,petId,reader:reader.trim(),documents,expiresAt}
  }
- async status(ref:GrantRef):Promise<Grant>{
+ async status(ref:Pick<GrantRef,'id'>):Promise<Grant>{
   await this.uid()
   const s=await getDoc(this.grant(ref.id))
   if(!s.exists())throw deny()
@@ -110,7 +140,7 @@ export class ClinicalAccess {
    await b.commit()
   }
  }
- async revoke(ref:GrantRef){
+ async revoke(ref:Pick<GrantRef,'id'>){
   if(this.role!=='owner')throw deny()
   const g=await this.status(ref)
   if(g.active)await updateDoc(this.grant(ref.id),{active:false,updatedAt:serverTimestamp()})
@@ -122,7 +152,7 @@ export class ClinicalAccess {
   const snapshot=await decodeSnapshot(ref,g.version,g.count,rows.docs.map(d=>d.data() as Chunk))
   const notes=await this.consultations(ref)
   const latest=await this.status(ref)
-  if(latest.version!==g.version)throw deny()
+  if(!latest.active||latest.expiresAt.toMillis()<=Date.now()||latest.version!==g.version)throw deny()
   return {snapshot,notes,expiresAt:g.expiresAt.toMillis()}
  }
  async consultations(ref:GrantRef):Promise<ClinicalConsultation[]>{
