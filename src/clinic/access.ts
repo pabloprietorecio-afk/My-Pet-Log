@@ -75,7 +75,9 @@ export class ClinicalAccess {
   const credential=await signInWithEmailAndPassword(this.auth,email.trim(),password)
   await credential.user.reload()
   if(!credential.user.emailVerified){await signOut(this.auth);throw deny()}
-  return this.ownerSession()
+  const session=await this.ownerSession()
+  if(!session){await signOut(this.auth);throw deny()}
+  return session
  }
  async registerOwner(email:string,password:string){
   if(this.role!=='owner')throw deny()
