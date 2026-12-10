@@ -61,7 +61,7 @@ export function ClinicVet(){
    const next=await vetAccess().read(g)
    if(mounted.current&&generation.current===n&&document.visibilityState==='visible'){
     if(!identity)return
-    const archiveId=await archiveSharedCase(next.snapshot,next.notes.map(n=>({...n,author:n.name})),{reader:identity.uid,grantId:g.id,expiresAt:next.expiresAt})
+    const archiveId=await archiveSharedCase(next.snapshot,next.notes.map(n=>({...n,author:n.name})),{reader:identity.uid,grantId:g.id,expiresAt:next.expiresAt,version:next.version})
     localStorage.setItem('clinic-link:'+identity.uid+':'+g.id,g.key)
     if(mounted.current&&generation.current===n){setCaseId(archiveId);setGrant(g);setData(next)}
    }
@@ -95,7 +95,7 @@ export function ClinicVet(){
   const {id,iv}=await vetAccess().saveConsultation(grant,n,note?.id)
   const saved={...n,id,at:n.visitAt??note?.at??new Date().toISOString(),author:identity.name,clinic:identity.clinic}
   setEditor(false);setNote(null)
-  await archiveSharedCase(current,[saved],{reader:identity.uid,grantId:grant.id,expiresAt:data.expiresAt})
+  await archiveSharedCase(current,[saved],{reader:identity.uid,grantId:grant.id,expiresAt:data.expiresAt,version:data.version})
   if(n.reminderPhone||note?.reminderPhone){
    const ok=await queueReminder(identity.uid,{id,iv,grant:grant.id,date:n.followup,time:n.followupTime,phone:n.reminderPhone})
    if(!ok)setError('Consulta guardada. El cambio de avisos de WhatsApp está pendiente de sincronización.')

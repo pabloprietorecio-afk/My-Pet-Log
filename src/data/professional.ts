@@ -4,7 +4,7 @@ import {seedEventTypes} from '../domain/eventTypes'
 import type {Entity,Pet} from '../domain/types'
 import {newId} from '../domain/ids'
 export interface ProfessionalNote {reminderPhone?:string;id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
-export interface ProfessionalCase extends Entity {snapshot:ClinicalSnapshot;notes:ProfessionalNote[];contact?:{name:string;phone:string};shared?:{reader:string;grantId:string;expiresAt:number}}
+export interface ProfessionalCase extends Entity {snapshot:ClinicalSnapshot;notes:ProfessionalNote[];contact?:{name:string;phone:string};shared?:{reader:string;grantId:string;expiresAt:number;version?:string}}
 /** Archivo local separado del diario. No se sincroniza como mascota ni se usa en widgets/voz. */
 export async function professionalCases():Promise<ProfessionalCase[]>{
  return (await repo.db.professionalCases.toArray()).filter(c=>!c.deletedAt).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))
@@ -74,4 +74,14 @@ export async function archiveSharedCase(snapshot:ClinicalSnapshot, notes:Profess
  })
  if(stored.changed)repo.touch()
  return stored.id
+}
+
+export async function refreshArchivedSnapshot(id:string, grantId:string, previousVersion:string|undefined, snapshot:ClinicalSnapshot, version:string){
+ const changed=await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
+  const row=await repo.db.professionalCases.get(id)
+  if(!row||row.deletedAt||row.shared?.grantId!==grantId||row.shared.version!==previousVersion)return false
+  await repo.db.professionalCases.update(id,{snapshot,shared:{...row.shared,version},updatedAt:new Date().toISOString()})
+  return true
+ })
+ if(changed)repo.touch()
 }

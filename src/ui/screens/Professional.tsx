@@ -12,7 +12,7 @@ import { DictateField } from '../DictateField'
 import {useEffect,useMemo,useState} from 'react'
 import {Link,useNavigate} from 'react-router-dom'
 import {repo} from '../../data/instance'
-import {professionalCases,importClinicalCase,createProfessionalPatient,updateProfessionalPatient,updateProfessionalNote,appendProfessionalNote,removeProfessionalCase,type ProfessionalCase,type ProfessionalNote} from '../../data/professional'
+import {refreshArchivedSnapshot,professionalCases,importClinicalCase,createProfessionalPatient,updateProfessionalPatient,updateProfessionalNote,appendProfessionalNote,removeProfessionalCase,type ProfessionalCase,type ProfessionalNote} from '../../data/professional'
 import {CLINICAL_FORMAT,decryptPortable} from '../../data/encryptedBackup'
 import {parseClinicalSnapshot} from '../../domain/clinicalSnapshot'
 import {clinicalHistory,type ClinicalEntry} from '../../domain/clinicalHistory'
@@ -51,6 +51,35 @@ export function Professional(){
  },[])
  const [cases,setCases]=useState<ProfessionalCase[]>([]),[selected,setSelected]=useState(''),[file,setFile]=useState<string|null>(null),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[edit,setEdit]=useState(false),[newPatient,setNewPatient]=useState(false),[note,setNote]=useState<ProfessionalNote|null>(null)
  useEffect(()=>{const refresh=()=>void professionalCases().then(setCases);refresh();return repo.subscribe(refresh)},[])
+ useEffect(()=>{
+  if(!reader||!CLINIC_ENABLED)return
+  let active=true,running=false
+  async function refresh(){
+   if(!active||running||document.hidden||!navigator.onLine)return
+   running=true
+   try{
+    for(const row of await professionalCases()){
+     if(!active||document.hidden)return
+     const shared=row.shared
+     if(!shared||shared.reader!==reader||shared.expiresAt<=Date.now())continue
+     const key=localStorage.getItem('clinic-link:'+reader+':'+shared.grantId)
+     if(!key)continue
+     try{
+      const ref={id:shared.grantId,key},access=vetAccess()
+      const status=await access.status(ref)
+      if(!status.version||status.version===shared.version)continue
+      const data=await access.read(ref)
+      if(active&&!document.hidden)await refreshArchivedSnapshot(row.id,ref.id,shared.version,data.snapshot,data.version)
+     }catch{/* Se conserva la última copia recibida si falta conexión o permiso. */}
+    }
+   }finally{running=false}
+  }
+  const run=()=>void refresh().catch(()=>{})
+  run()
+  const timer=setInterval(run,30000)
+  document.addEventListener('visibilitychange',run);window.addEventListener('online',run)
+  return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',run);window.removeEventListener('online',run)}
+ },[reader])
  const c=cases.find(x=>x.id===selected)
  const now=useMemo(()=>new Date(),[selected,c])
  const [query,setQuery]=useState(''),[initialSearch,setInitialSearch]=useState('')

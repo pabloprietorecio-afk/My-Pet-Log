@@ -215,7 +215,7 @@ export class ClinicalAccess {
   const notes=await this.consultations(ref)
   const latest=await this.status(ref)
   if(!latest.active||latest.expiresAt.toMillis()<=Date.now()||latest.version!==g.version)throw deny()
-  return {snapshot,notes,expiresAt:g.expiresAt.toMillis()}
+  return {snapshot,notes,version:g.version,expiresAt:g.expiresAt.toMillis()}
  }
  async consultations(ref:GrantRef):Promise<ClinicalConsultation[]>{
   await this.uid()

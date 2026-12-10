@@ -51,3 +51,21 @@ it('recupera varias fichas cifradas con sus consultas sin duplicarlas al importa
   expect(found[0].notes).toEqual(row.notes)
  }
 })
+
+it('actualiza foto y perfil compartidos, conserva consultas y respeta el borrado local',async()=>{
+ const {refreshArchivedSnapshot}=await import('../src/data/professional')
+ const id=await createProfessionalPatient({name:'Perla',species:'dog',sex:'female',allergies:[],conditions:[]})
+ const local=await appendProfessionalNote(id,{author:'Eva',clinic:'Centro',reason:'Consulta',assessment:'',findings:'',plan:''})
+ const snapshot=(await repo.db.professionalCases.get(id))!.snapshot
+ await archiveSharedCase(snapshot,[],{reader:'vet',grantId:'g',expiresAt:Date.now()+10000})
+ const updated={...snapshot,pet:{...snapshot.pet,name:'Perlita',photo:'data:image/png;base64,AAAA'}}
+ await refreshArchivedSnapshot(id,'g',undefined,updated,'v2')
+ const row=await repo.db.professionalCases.get(id)
+ expect(row?.snapshot.pet).toMatchObject({name:'Perlita',photo:updated.pet.photo})
+ expect(row?.notes).toEqual([local])
+ await refreshArchivedSnapshot(id,'g',undefined,snapshot,'old')
+ expect((await repo.db.professionalCases.get(id))?.shared?.version).toBe('v2')
+ await removeProfessionalCase(id)
+ await refreshArchivedSnapshot(id,'g','v2',snapshot,'v3')
+ expect((await professionalCases()).some(r=>r.id===id)).toBe(false)
+})
