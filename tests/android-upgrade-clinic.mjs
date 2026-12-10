@@ -79,7 +79,6 @@ try {
   let revoked = false
   try {
     adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d','petlog://consulta/'+new URL(invitation).hash.slice(1),pkg)
-    await login(qa.vet)
     await page.getByRole('heading',{name:data.pet.name}).waitFor()
     await button('Nueva consulta').click()
     await page.getByLabel('Motivo de consulta').fill('Revisión Android QA')
@@ -92,7 +91,6 @@ try {
     await revoke()
     revoked = true
     await route(vetRoute)
-    await login(qa.vet)
     await open()
     await page.getByRole('alert').filter({hasText:'revocado'}).waitFor()
     assert.equal(await button('Nueva consulta').count(),0)

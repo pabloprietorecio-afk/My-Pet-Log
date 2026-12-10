@@ -49,7 +49,7 @@ export class ClinicalAccess {
   const name=opts.name??'mimuko-clinic-'+role
   const existing=getApps().find(a=>a.name===name)
   const app:FirebaseApp=existing??initializeApp(config,name)
-  this.auth=existing?getAuth(app):initializeAuth(app,{persistence:opts.emulator?inMemoryPersistence:role==='vet'?inMemoryPersistence:[indexedDBLocalPersistence,browserLocalPersistence]})
+  this.auth=existing?getAuth(app):initializeAuth(app,{persistence:opts.emulator?inMemoryPersistence:[indexedDBLocalPersistence,browserLocalPersistence]})
   this.db=getFirestore(app)
   if(opts.emulator&&!existing){const [host,port]=opts.emulator.firestore.split(':');connectFirestoreEmulator(this.db,host,Number(port));connectAuthEmulator(this.auth,'http://'+opts.emulator.auth,{disableWarnings:true})}
  }
@@ -139,6 +139,10 @@ export class ClinicalAccess {
   if(this.role!=='vet')throw deny()
   await signInWithEmailAndPassword(this.auth,email.trim(),password)
   try{return await this.identity()}catch(e){await signOut(this.auth);throw e}
+ }
+ async professionalSession(){
+  await this.auth.authStateReady()
+  return this.auth.currentUser?this.identity():null
  }
  async identity():Promise<VetIdentity>{
   const u=this.auth.currentUser
