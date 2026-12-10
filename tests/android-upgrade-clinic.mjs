@@ -84,7 +84,7 @@ try {
     await button('Nueva consulta').click()
     await page.getByLabel('Motivo de consulta').fill('Revisión Android QA')
     await button('Guardar').click()
-    await page.getByRole('button',{name:/Revisión Android QA/}).waitFor()
+    await page.locator('section.health-card').filter({ has: page.getByRole('heading', { name: 'Consultas', exact: true }) }).getByRole('button', { name: /Revisión Android QA/ }).waitFor()
     await route(ownerRoute)
     await button('Consultas').click()
     await page.getByText('Revisión Android QA',{exact:true}).waitFor()
