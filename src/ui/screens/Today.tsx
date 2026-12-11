@@ -272,9 +272,9 @@ export function Today() {
             ['--cols' as string]: L.cols,
             ['--gap' as string]: `${L.gap}px`,
             ['--ic' as string]: `${iconPx(L)}px`,
-            gridAutoRows: `${Math.max(76, L.rowH)}px`,
-            alignContent: L.rowH < 76 ? 'start' : 'center',
-            overflowY: L.rowH < 76 ? 'auto' : 'hidden',
+            // El alto de fila lo decide el CSS: mínimo en rem (crece con la
+            // letra del sistema) y desplazamiento si no cabe en el hueco.
+            ['--row-h' as string]: `${L.rowH}px`,
           }}
         >
           {visible.map((t, i) => {

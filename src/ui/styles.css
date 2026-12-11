@@ -4257,3 +4257,141 @@ html.quick body {
   color: var(--l1);
   background: linear-gradient(155deg,var(--d1),var(--d2));
 }
+
+/* ── Escala de letra del sistema y pantallas extremas ─────────────────────
+   La letra va en rem (sigue el tamaño del sistema si el WebView lo aplica);
+   el «cromo» (iconos, avatar, objetivos táctiles) se topa en px para que a
+   130–150 % no se coma el ancho del texto. Cuando algo no cabe en el marco
+   fijo, se desplaza en vez de cortarse: la regla «sin scroll» cede ante la
+   letra grande y las pantallas bajas. */
+:root {
+  --tap: clamp(44px, 2.75rem, 54px);
+}
+.screen {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.page {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Cabecera: iconos topados, el nombre conserva su sitio */
+.avatar { width: min(2.75rem, 54px); height: min(2.75rem, 54px); }
+.icon-btn svg { width: min(1.4rem, 26px); height: min(1.4rem, 26px); }
+.who { min-width: 0; }
+.topbar { gap: min(var(--s2), 8px); }
+
+/* Navegación: la etiqueta parte en dos líneas antes que desbordar */
+.tab {
+  min-width: 0;
+  padding-inline: 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  line-height: 1.15;
+}
+.tab .ic { width: min(3.5rem, 64px); height: min(1.9rem, 34px); }
+.tab svg { width: min(1.35rem, 26px); height: min(1.35rem, 26px); }
+
+/* Botones y controles: el texto parte, nunca se sale */
+.btn, .chip, .link-btn, .seg button {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.seg button { min-height: var(--tap); }
+.bar { flex-wrap: wrap; }
+.bar .hint { min-width: 0; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.input { min-width: 0; }
+.badge { white-space: normal; text-align: left; line-height: 1.25; }
+.sheet-head h2 { overflow-wrap: anywhere; }
+.sheet-head .icon-btn, .tip-pager .icon-btn, .qv-x { width: var(--tap); height: var(--tap); }
+.sheet-foot > .btn { min-width: 0; }
+.dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.list-item b, .list-item small { white-space: normal; overflow-wrap: anywhere; }
+.voice-examples button { min-height: var(--tap); }
+.dictate-mic { width: var(--tap); height: var(--tap); }
+.timeline-date input { min-height: var(--tap); }
+.form-area.tight .seg button, .form-area.tight .species-opt { min-height: var(--tap); }
+
+/* Hoy: nombre de tarjeta topado por el ancho de la tarjeta (cqw), no por rem,
+   para que «Medicación» no se corte con letra grande; la fila mínima crece
+   con rem y la rejilla se desplaza si no cabe. */
+.tiles {
+  grid-auto-rows: minmax(max(76px, 4.9rem), var(--row-h, 1fr));
+  align-content: safe center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.tiles .tile.art .label { font-size: min(1.12rem, 13cqw); }
+.tiles.v.tight .tile.art .label { font-size: min(0.85rem, 13.5cqw); }
+.tile .count { min-width: min(1.45rem, 30px); height: min(1.45rem, 30px); }
+.strip { min-height: max(3.75rem, 60px); }
+.strip .ttl, .strip .sub { white-space: normal; overflow-wrap: anywhere; }
+.strip .time { font-size: min(var(--fs-xl), 30px); }
+.strip .lead { width: min(2.4rem, 44px); height: min(2.4rem, 44px); }
+
+/* Filas paginadas: columnas de hora/icono topadas y texto que parte;
+   la fila crece (min-height en layout.tsx) y la página se desplaza. */
+.prow { grid-template-columns: min(3.1rem, 52px) min(2.5rem, 44px) minmax(0, 1fr) auto; }
+.prow.nt { grid-template-columns: min(2.5rem, 44px) minmax(0, 1fr) auto; }
+.prow .e, .strip .lead { width: min(2.5rem, 44px); height: min(2.5rem, 44px); }
+.prow .lab, .prow .det, .prow .val { white-space: normal; overflow-wrap: anywhere; }
+.prow .val { max-width: 45vw; }
+.phead { flex-wrap: wrap; }
+
+/* Tomas: nombre completo siempre; las acciones bajan bajo el nombre en
+   pantallas de móvil para no estrangularlo («Benazep…»). */
+.dose { grid-template-columns: min(3.1rem, 52px) minmax(0, 1fr) auto; }
+.dose .name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.dose .actions { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 560px) {
+  .dose {
+    grid-template-columns: min(3.1rem, 52px) minmax(0, 1fr);
+    grid-template-areas: 'time name' 'time actions';
+    row-gap: 0.45rem;
+    padding-block: 0.45rem;
+  }
+  .dose .time { grid-area: time; }
+  .dose > div:nth-child(2) { grid-area: name; min-width: 0; }
+  .dose .actions { grid-area: actions; justify-content: flex-start; }
+}
+
+/* Gráficas e informe: alto mínimo legible; la pantalla se desplaza si falta */
+.stage { min-height: clamp(250px, 52dvh, 36rem); }
+.chart-pick b span { white-space: normal; overflow-wrap: anywhere; }
+.act { overflow-wrap: anywhere; line-height: 1.2; }
+.rthumb-cta { white-space: normal; text-align: center; max-width: calc(100% - 1.5rem); }
+
+/* Consejos: la ficha conserva un alto mínimo y el conjunto se desplaza */
+.tips { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.tip-card { flex: 1 0 auto; min-height: min(36rem, 150dvh); }
+.tip-topic { overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
+.tip-topic span { min-width: 0; }
+
+/* Aviso tras registrar: por encima de una navegación que crece con la letra */
+.toast-wrap { bottom: calc(min(6.8rem, 108px) + var(--safe-b)); }
+.toast { max-height: calc(100dvh - 8rem); overflow-y: auto; }
+.toast-head .msg { white-space: normal; overflow-wrap: anywhere; }
+
+/* Apaisado móvil: cromo compacto para dejar sitio al contenido */
+@media (max-height: 500px) {
+  .topbar { min-height: 0; padding-top: calc(0.25rem + var(--safe-t)); }
+  .avatar { width: 44px; height: 44px; }
+  .tab { flex-direction: row; gap: 0.35rem; min-height: 44px; }
+  .tab .ic { width: 2.2rem; height: 2.2rem; }
+  .today-links a { min-height: 48px; flex-direction: row; }
+  .today-links svg { width: 24px; height: 24px; }
+  .strip { min-height: 52px; }
+  .screen { gap: var(--s2); }
+  .stage { min-height: 250px; }
+  .tip-card { min-height: 300px; }
+}

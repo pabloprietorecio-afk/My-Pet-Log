@@ -65,7 +65,10 @@ function paginate(items: PagedItem[], avail: number, rowPx: number, headPx: numb
       cur.push({ kind: 'head', item: it })
       continue
     }
-    if (used + rowPx > avail && cur.length) {
+    // Una cabecera nunca se queda sola: si la página solo tiene la cabecera
+    // (pantalla muy baja o letra muy grande), la fila va con ella y la
+    // página se desplaza en vez de partir el grupo.
+    if (used + rowPx > avail && cur.some((b) => b.kind === 'row')) {
       close()
       if (lastHead) {
         cur.push({ kind: 'head', item: lastHead, cont: true })
@@ -149,7 +152,7 @@ export function Paged({
         <div className="page" role="list" aria-label={label} key={p}>
           {(pages[p] ?? []).map((b, i) =>
             b.kind === 'head' ? (
-              <div key={`h${i}`} className="phead" role="presentation" style={{ height: `${headRem}rem` }}>
+              <div key={`h${i}`} className="phead" role="presentation" style={{ minHeight: `${headRem}rem` }}>
                 {(b.item as { head: string }).head}
                 {b.cont ? <span className="cont"> {tl('(continúa)')}</span> : null}
               </div>
@@ -180,7 +183,9 @@ export function Paged({
 function Row({ b, rowRem, rowClass }: { b: Built; rowRem: number; rowClass: string }) {
   const it = b.item as Extract<PagedItem, { node: ReactNode }>
   const cls = `prow ${rowClass}${b.first ? ' first' : ''}${b.last ? ' last' : ''}`
-  const style = { height: `${rowRem}rem` }
+  // Alto mínimo, no fijo: con letra grande o nombres largos la fila crece
+  // y la página se desplaza, en vez de cortar el texto.
+  const style = { minHeight: `${rowRem}rem` }
   return it.onClick ? (
     <button role="listitem" className={`${cls} tap`} style={style} onClick={it.onClick} aria-label={it.label}>
       {it.node}

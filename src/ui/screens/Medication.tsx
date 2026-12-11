@@ -152,7 +152,7 @@ export function Medication() {
         <Paged
           key="today"
           items={slots.map(doseRow)}
-          rowRem={4.25}
+          rowRem={5.6}
           rowClass="dose-row"
           label={tl('Tomas de hoy')}
           empty={
