@@ -769,6 +769,8 @@ const d: Record<string, string> = {
  "Compartida · {0}": "Partilhado · {0}",
  "Solo en este móvil": "Só neste telemóvel",
  "Invitar": "Convidar",
+ "Te invito a ver la historia clínica de {0} en Mimuko:": "Convido-te a ver o histórico clínico de {0} no Mimuko:",
+ "Invitación de Mimuko": "Convite do Mimuko",
  "Compartir": "Partilhar",
  "Varias personas pueden llevar el diario de la misma mascota, cada una desde su móvil. Los datos viajan": "Várias pessoas podem manter o diário do mesmo animal, cada uma no seu telemóvel. Os dados viajam",
  "cifrados": "encriptados",

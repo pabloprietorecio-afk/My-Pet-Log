@@ -13,6 +13,7 @@ import {confirmDialog,Sheet} from '../components'
 import {IconBack,IconShare} from '../icons'
 import {tl} from '../../i18n'
 type Session={uid:string;email:string}
+function invitationText(petName:string,code:string){return tl('Te invito a ver la historia clínica de {0} en Mimuko:',petName)+'\n\n'+invitationLink(code)}
 type ServerGrant=Awaited<ReturnType<ReturnType<typeof ownerAccess>['listOwnerGrants']>>[number]
 export function ClinicOwner(){
  const {petId}=useParams(),pet=usePet(petId)
@@ -82,7 +83,7 @@ export function ClinicOwner(){
  })}</section></>}
  {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status">{message}</p>}
  </div></main>
- {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.')}</p><input className="input" aria-label="Enlace de invitación" readOnly value={invitationLink(code)}/><button className="btn primary block" onClick={()=>void run(async()=>{const link=invitationLink(code);if(!await openExternal(whatsappUrl(link)))await shareText('Invitación de Mimuko',link)})}><Actions.IconChat/> Enviar por WhatsApp</button><button className="btn primary block" onClick={()=>void shareText(tl('Dar Acceso a Veterinario'),invitationLink(code))}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(invitationLink(code))}><Actions.IconCopy/> {tl('Copiar texto')}</button></Sheet>}
+ {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.')}</p><input className="input" aria-label="Enlace de invitación" readOnly value={invitationLink(code)}/><button className="btn primary block" onClick={()=>void run(async()=>{const text=invitationText(subject.name,code);if(!await openExternal(whatsappUrl(text)))await shareText(tl('Invitación de Mimuko'),text)})}><Actions.IconChat/> Enviar por WhatsApp</button><button className="btn primary block" onClick={()=>void shareText(tl('Invitación de Mimuko'),invitationText(subject.name,code))}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(invitationLink(code))}><Actions.IconCopy/> {tl('Copiar texto')}</button></Sheet>}
  {notes&&<Sheet title={tl('Consultas')} onClose={()=>setNotes(null)}>{notes.length===0&&<p>{tl('Sin datos')}</p>}{notes.map(n=><section className="health-card" key={n.id}><b>{n.name} · {n.clinic}</b><small>{formatDateTime(n.at)}</small><p className="health-note">{[n.reason,n.findings,n.assessment,n.plan,n.followup].filter(Boolean).join('\n\n')}</p><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'pdf')}><Actions.IconShare/> {tl('Compartir informe en PDF')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'html')}><Actions.IconShare/> {tl('Compartir archivo HTML')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'text')}><Actions.IconShare/> {tl('Compartir resumen de texto')}</button></section>)}</Sheet>}
  </div>
 }
