@@ -1,3 +1,4 @@
+import { IconLayer } from './art/AppIconArt'
 import {invitationCode} from '../clinic/invite'
 import { DictateField } from './DictateField'
 import { matchesText, searchTerms } from '../domain/clinicalSearch'
@@ -80,7 +81,8 @@ function Home() {
     <div className="app">
       <Backdrop scene="home" />
       <header className="topbar">
-        <h1 style={{ paddingLeft: 'var(--s2)' }}>{tl('Mimuko')}</h1>
+        <span className="mimuko-mark"><IconLayer layer="full" /></span>
+        <h1>{tl('Mimuko')}</h1>
         <Link to="/ajustes" className="icon-btn" aria-label={tl('Ajustes')}>
           <IconGear />
         </Link>

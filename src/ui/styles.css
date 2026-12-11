@@ -4395,3 +4395,9 @@ html.quick body {
   .stage { min-height: 250px; }
   .tip-card { min-height: 300px; }
 }
+
+.topbar .mimuko-mark {
+  flex: 0 0 2rem;
+  height: 2rem;
+  margin-left: var(--s2);
+}
