@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { repo } from '../../data/instance'
-import { useDoseLogs, useEventTypes, useEvents, useNow, useSettings, useTreatments } from '../../data/hooks'
+import { useDoseLogs, useEventTypes, useEvents, useHealthItems, useNow, useSettings, useTreatments } from '../../data/hooks'
 import { levelOptions, levelQuestion, tapBehavior } from '../../domain/eventTypes'
 import { doseStateLabel, doseText, isTreatmentActive, reconciliationLabels } from '../../domain/schedule'
 import type { EventType, LogEvent, Pet } from '../../domain/types'
-import { endOfLocalDay, formatTime, startOfLocalDay } from '../../domain/time'
+import { addDays, endOfLocalDay, formatDateShort, formatTime, startOfLocalDay, toLocalDate } from '../../domain/time'
 import { Empty, Sheet, useToast } from '../components'
 import { TypeIcon } from '../art/TypeIcon'
 import { TypeArt, tintVars } from '../art/TypeArt'
@@ -13,7 +13,7 @@ import { pushWidgets } from '../../platform/widgets'
 import { PetIllustration } from '../art/pets'
 import { DoseList, todaySlots, useDoseActions, type SlotItem } from '../doses'
 import { EventSheet } from '../EventSheet'
-import { IconCheck, IconNext } from '../icons'
+import { IconCheck, IconNext, IconToday } from '../icons'
 import { Paged, useBox, useUsableHeight, type PagedItem } from '../layout'
 import { MedSheet } from '../MedSheet'
 import { EntryEditor, EntryRow, entryLabel, useEntries, type Entry } from '../timeline'
@@ -124,13 +124,14 @@ export function Today() {
   const types = useEventTypes(pet.id)
   const events = useEvents(pet.id, from, to)
   const treatments = useTreatments(pet.id)
+  const healthItems = useHealthItems(pet.id)
   const logs = useDoseLogs(pet.id, from, to)
   const toast = useToast()
   const act = useDoseActions(pet.id)
   const [sheet, setSheet] = useState<SheetState>(null)
   const [flash, setFlash] = useState<{ id: string; text: string } | null>(null)
   const [gridRef, box] = useBox<HTMLDivElement>()
-  // En móviles muy bajos el título de la rejilla cede su sitio («Personalizar» sigue en el menú de la mascota).
+  // En móviles muy bajos el título de la rejilla cede su sitio («Personalizar» sigue en «Más»).
   const compact = useUsableHeight() < 560
 
   const visible = (types ?? []).filter((t) => !t.hidden)
@@ -180,6 +181,11 @@ export function Today() {
     )
   }
 
+  const agendaLimit = toLocalDate(addDays(now, 14))
+  const nextCare = [...(healthItems ?? [])]
+    .filter((h) => !h.deletedAt && !h.completedAt && h.date <= agendaLimit)
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
+
   const L = tileLayout(visible.length, box.w, box.h)
   const rest = visible.length % L.cols
   const todayCount = (events ?? []).length + (logs ?? []).length
@@ -188,27 +194,18 @@ export function Today() {
 
   return (
     <>
-      <nav className="today-links" aria-label={pet.name}>
-        <Link to="../agenda" style={tintVars('medication') as CSSProperties}>
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <ellipse cx="32" cy="56" rx="22" ry="4" fill="#283781" opacity=".14"/>
-            <rect x="10" y="12" width="44" height="42" rx="8" fill="#6776bf"/>
-            <rect x="10" y="10" width="44" height="41" rx="8" fill="#fff"/>
-            <path d="M10 18a8 8 0 0 1 8-8h28a8 8 0 0 1 8 8v6H10Z" fill="#6574d8"/>
-            <path d="M21 7v9m22-9v9" stroke="#394477" strokeWidth="5" strokeLinecap="round"/>
-            <path d="M18 31h5m5 0h5m-15 9h5m5 0h5" stroke="#c0c8e8" strokeWidth="4" strokeLinecap="round"/>
-            <circle cx="45" cy="43" r="10" fill="#4454ae"/>
-            <path d="m40 43 3 3 6-7" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
-          <span>{tl('Agenda')}</span>
+      {nextCare && (
+        <Link className={`strip${nextCare.date < toLocalDate(now) ? ' alert' : ''}`} to="../agenda" state={{ from: 'hoy' }} style={{ textDecoration: 'none', color: 'inherit' }}>
+          <span className="lead" aria-hidden="true"><IconToday /></span>
+          <span className="txt" style={{ flex: 1 }}>
+            <span className="ttl">{nextCare.title}</span>
+            <span className="sub">
+              {tl('Agenda')} · {nextCare.date < toLocalDate(now) ? `${tl('Pendiente')} · ` : ''}{formatDateShort(nextCare.date)}{nextCare.time ? ` · ${nextCare.time}` : ''}
+            </span>
+          </span>
+          <IconNext />
         </Link>
-        <Link to={`/salud/${pet.id}`} style={tintVars('mood') as CSSProperties}>
-          <TypeArt k="mood"/><span>{tl('Salud')}</span>
-        </Link>
-        <Link to={`/consulta/${pet.id}`} style={tintVars('vet') as CSSProperties}>
-          <TypeArt k="vet"/><span>{tl('Modo consulta veterinaria')}</span>
-        </Link>
-      </nav>
+      )}
       {slots.some(s => s.conflict) ? (
         <button className="strip alert" onClick={() => setSheet({ kind: 'doses' })}>{tl('Posible duplicado: revisar historial')}</button>
       ) : focus ? (

@@ -4,19 +4,17 @@ import { useEventTypes, useEvents, usePet, usePets } from '../data/hooks'
 import { ageShort, formatNumber } from '../domain/time'
 import { speciesLabel } from '../domain/eventTypes'
 import { Avatar, Sheet, useToast } from './components'
-import { IconBack, IconBulb, IconChart, IconDoc, IconDown, IconGear, IconList, IconNext, IconPill, IconMic, IconPlus, IconToday, IconWallet } from './icons'
+import { IconBack, IconDown, IconGear, IconList, IconMore, IconNext, IconPill, IconMic, IconPlus, IconToday } from './icons'
 import { VoiceSheet } from './VoiceSheet'
 import { rememberPet } from './nav'
 import { Backdrop, type Scene } from './art/Backdrop'
-import { SettingIcon } from './art/TypeIcon'
 import { tl } from '../i18n'
 
 const TABS = [
   { to: 'hoy', label: tl('Hoy'), Icon: IconToday },
   { to: 'historial', label: tl('Historial'), Icon: IconList },
   { to: 'medicacion', label: tl('Medicación'), Icon: IconPill },
-  { to: 'graficas', label: tl('Gráficas'), Icon: IconChart },
-  { to: 'informe', label: tl('Informe'), Icon: IconDoc },
+  { to: 'mas', label: tl('Más'), Icon: IconMore },
 ]
 
 const SCENE: Record<string, Scene> = {
@@ -30,10 +28,13 @@ const SCENE: Record<string, Scene> = {
   consejos: 'history',
   gastos: 'history',
   agenda: 'history',
+  mas: 'history',
 }
 
 /** Subpantallas de detalle: cabecera con «volver» y sin navegación inferior. */
 const SUB: Record<string, string> = {
+  graficas: tl('Gráficas'),
+  informe: tl('Informe'),
   ficha: tl('Ficha'),
   botones: tl('Personalizar botones'),
   consejos: tl('Consejos'),
@@ -80,6 +81,7 @@ export function PetShell() {
     .join(' · ')
   const seg = loc.pathname.split('/').pop() ?? ''
   const sub = SUB[seg]
+  const backTo = seg === 'agenda' && (loc.state as { from?: string } | null)?.from === 'hoy' ? 'hoy' : 'mas'
   const scene: Scene = SCENE[seg] ?? 'today'
   const go = (to: string) => {
     setSwitcher(false)
@@ -91,14 +93,14 @@ export function PetShell() {
       <Backdrop scene={scene} />
       {sub ? (
         <header className="topbar">
-          <Link className="icon-btn" to="hoy" replace aria-label={tl('Volver')}>
+          <Link className="icon-btn" to={backTo} replace aria-label={tl('Volver')}>
             <IconBack />
           </Link>
           <h1>{seg === 'ficha' ? tl('Ficha de {0}', pet.name) : seg === 'consejos' ? tl('Consejos para {0}', pet.name) : seg === 'gastos' ? tl('Gastos de {0}', pet.name) : sub}</h1>
         </header>
       ) : (
         <header className="topbar">
-          <button className="who" onClick={() => setSwitcher(true)} aria-label={tl('{0}, {1}. Cambiar de mascota o editar su ficha', pet.name, meta)}>
+          <button className="who" onClick={() => setSwitcher(true)} aria-label={tl('{0}, {1}. Cambiar de mascota', pet.name, meta)}>
             <Avatar pet={pet} />
             <span className="txt">
               <h1>
@@ -111,12 +113,6 @@ export function PetShell() {
           <button className="icon-btn mic" onClick={() => setVoice(true)} aria-label={tl('Anotar por voz')}>
             <IconMic />
           </button>
-          <Link className="icon-btn" to="gastos" aria-label={tl('Gastos de {0}', pet.name)}>
-            <IconWallet />
-          </Link>
-          <Link className="icon-btn opt" to="consejos" aria-label={tl('Consejos para {0}', pet.name)}>
-            <IconBulb />
-          </Link>
           <Link className="icon-btn" to="/ajustes" aria-label={tl('Ajustes')}>
             <IconGear />
           </Link>
@@ -153,50 +149,6 @@ export function PetShell() {
                 {p.id === pet.id ? <span className="badge due">{tl('Actual')}</span> : <IconNext />}
               </button>
             ))}
-          </div>
-          <div className="list">
-            <button className="list-item" onClick={() => go(`/pet/${pet.id}/ficha`)}>
-              <span className="ico" aria-hidden="true">
-                <SettingIcon name="card" />
-              </span>
-              <span className="txt">
-                <b>{tl('Ficha de')}{' '}{pet.name}</b>
-                <small>{tl('Datos, salud y veterinario')}</small>
-              </span>
-              <IconNext />
-            </button>
-            <button className="list-item" onClick={() => go(`/pet/${pet.id}/agenda`)}><span className="ico"><IconToday/></span><span className="txt"><b>{tl('Agenda')}</b><small>{tl('Archivo sanitario')}</small></span><IconNext/></button>
-            <button className="list-item" onClick={() => go(`/consulta/${pet.id}`)}><span className="ico"><IconDoc/></span><span className="txt"><b>{tl('Modo consulta veterinaria')}</b></span><IconNext/></button>
-            <button className="list-item" onClick={() => go(`/pet/${pet.id}/gastos`)}>
-              <span className="ico" aria-hidden="true">
-                <SettingIcon name="wallet" />
-              </span>
-              <span className="txt">
-                <b>{tl('Gastos y facturas')}</b>
-                <small>{tl('Veterinario, comida, seguro… con sus facturas')}</small>
-              </span>
-              <IconNext />
-            </button>
-            <button className="list-item narrow-only" onClick={() => go(`/pet/${pet.id}/consejos`)}>
-              <span className="ico" aria-hidden="true">
-                <SettingIcon name="tips" />
-              </span>
-              <span className="txt">
-                <b>{tl('Consejos para {0}', pet.name)}</b>
-                <small>{tl('Comida, higiene, actividad, hogar y salud')}</small>
-              </span>
-              <IconNext />
-            </button>
-            <button className="list-item" onClick={() => go(`/pet/${pet.id}/botones`)}>
-              <span className="ico" aria-hidden="true">
-                <SettingIcon name="sliders" />
-              </span>
-              <span className="txt">
-                <b>{tl('Personalizar botones')}</b>
-                <small>{tl('Ordenar, ocultar o crear los tuyos')}</small>
-              </span>
-              <IconNext />
-            </button>
           </div>
           <button className="btn tonal block" onClick={() => go('/nueva')}>
             <IconPlus />

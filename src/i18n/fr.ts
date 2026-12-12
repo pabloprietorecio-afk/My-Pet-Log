@@ -1031,6 +1031,7 @@ const d: Record<string, string> = {
  "Abre Mimuko para actualizar los horarios tras cambiar la hora del teléfono.": "Ouvrez Mimuko pour actualiser les horaires après le changement d’heure du téléphone.",
  "Toda la vida": "Toute la vie",
  "Historia clínica": "Historique clinique",
+ "Historia clínica de {0}": "Historique clinique de {0}",
  "Línea de tiempo": "Chronologie",
  "Evolución y hitos": "Évolution et événements clés",
  "Hitos clínicos": "Événements cliniques clés",
@@ -1155,6 +1156,16 @@ const d: Record<string, string> = {
  "Cerrar historia clínica": "Fermer le dossier clinique",
  "Profesional acreditado": "Professionnel accrédité",
  "Autor acreditado al registrar la consulta. Este informe no es una firma electrónica cualificada.": "Auteur accrédité lors de l’enregistrement de la consultation. Ce rapport n’est pas une signature électronique qualifiée.",
- "Caduca el {0}": "Expire le {0}"
+ "Caduca el {0}": "Expire le {0}",
+ "Más": "Plus",
+ "Vacunas, citas y documentos": "Vaccins, rendez-vous et documents",
+ "Patologías, alergias y urgencias": "Pathologies, allergies et urgences",
+ "Peso y evolución en el tiempo": "Poids et évolution dans le temps",
+ "Compartir con el veterinario": "Partager avec le vétérinaire",
+ "Consulta, informe PDF y acceso": "Consultation, rapport PDF et accès",
+ "Cambiar o añadir mascota": "Changer ou ajouter un animal",
+ "General": "Général",
+ "Datos y privacidad": "Données et confidentialité",
+ "{0}, {1}. Cambiar de mascota": "{0}, {1}. Changer d'animal"
 }
 export default d

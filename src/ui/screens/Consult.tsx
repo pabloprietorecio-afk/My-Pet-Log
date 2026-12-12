@@ -69,7 +69,7 @@ function ClinicalView({pet}:{pet:Pet}){
     else setFallback(true)
   }
   return <div className="app clinical-app">
-    <header className="topbar"><Link to={`/pet/${pet.id}/hoy`} className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><h1>{tl('Modo consulta veterinaria')}</h1></header>
+    <header className="topbar"><Link to={`/pet/${pet.id}/mas`} className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><h1>{tl('Compartir con el veterinario')}</h1></header>
     <main className="screen clinical-screen">
       <div className="health-scroll">
         <section className="health-card clinical-hero"><div className="health-row"><Avatar pet={pet}/><div className="health-grow"><h2>{pet.name}</h2><p>{[model?.pet.species,model?.pet.age,model?.pet.weight?.text].filter(Boolean).join(' · ')}</p></div></div><p className="hint">{tl('Vista de solo lectura de los datos aportados por el propietario; no es una identidad profesional verificada.')}</p></section>

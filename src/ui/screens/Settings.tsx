@@ -141,6 +141,7 @@ export function Settings() {
         <h1>{tl('Ajustes')}</h1>
       </header>
       <main className="screen" style={{ gap: 'var(--s4)' }}>
+        <h2 className="sec-title">{tl('General')}</h2>
         <div className="list">
           <Item ico={<SettingIcon name="language" />} title={tl('Idioma')} sub={LANGS.find((l) => l.code === lang())?.name} onClick={() => setPanel('lang')} />
           <Item ico={<SettingIcon name="theme" />} title={tl('Apariencia')} sub={THEME[settings.theme]} onClick={() => setPanel('theme')} />
@@ -161,6 +162,7 @@ export function Settings() {
             />
           )}
         </div>
+        <h2 className="sec-title">{tl('Mimuko')}</h2>
         <div className="list">
           <Item
             ico={<SettingIcon name="premium" />}
@@ -172,6 +174,7 @@ export function Settings() {
             <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad de los anuncios')} sub={tl('Cambiar tu consentimiento')} onClick={() => void showAdsPrivacyOptions()} />
           )}
         </div>
+        <h2 className="sec-title">{tl('Datos y privacidad')}</h2>
         <div className="list">
           <Item ico={<SettingIcon name="card" />} title={tl('Mimuko Profesional')} sub={tl('Pacientes')} onClick={()=>nav('/profesional')}/>
           <Item ico={<SettingIcon name="share" />} title={tl('Compartir con otros dueños')} sub={tl('Llevar el diario entre varias personas')} onClick={() => nav('/compartir')} />

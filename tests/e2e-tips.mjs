@@ -29,7 +29,8 @@ for (const species of ['dog', 'cat', 'rabbit', 'rodent', 'bird', 'reptile']) {
   console.log('\n' + species)
   const id = await page.evaluate(async (species) => (await window.__petlog.repo.createPet({ name: 'Prueba', species, sex: 'unknown', conditions: [], allergies: [] })).id, species)
   await page.goto(`${BASE}#/pet/${id}/hoy`); await page.waitForFunction(() => window.__petlog, null, { timeout: 15000 }).catch(() => {})
-  await page.getByRole('link', { name: 'Consejos para Prueba' }).click()
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).click()
+  await page.getByRole('link', { name: /Consejos para Prueba/ }).click()
   await page.waitForSelector('.tip-card')
   const seen = new Set()
   for (let k = 0; k < counts[species]; k++) {

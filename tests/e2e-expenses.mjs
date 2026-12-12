@@ -47,9 +47,10 @@ const noScroll = async (name) => {
 }
 await page.goto(`${BASE}#/pet/${id}/hoy`)
 await page.waitForTimeout(800)
-ok(await page.getByRole('link', { name: new RegExp(esc(T('Gastos de {0}', 'Luna'))) }).isVisible(), 'icono de gastos en la cabecera')
-await page.screenshot({ path: `${OUT}/0-cabecera.png` })
-await page.getByRole('link', { name: new RegExp(esc(T('Gastos de {0}', 'Luna'))) }).click()
+await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).click()
+await page.screenshot({ path: `${OUT}/0-mas.png` })
+ok(await page.getByRole('link', { name: /Gastos y facturas/ }).isVisible(), 'gastos en «Más», sección Veterinario')
+await page.getByRole('link', { name: /Gastos y facturas/ }).click()
 await page.waitForTimeout(800)
 await noScroll('lista')
 await page.screenshot({ path: `${OUT}/1-lista.png` })

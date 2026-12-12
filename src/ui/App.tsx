@@ -29,6 +29,7 @@ import { PetForm, PetFormEdit } from './screens/PetForm'
 import { Report } from './screens/Report'
 import { Settings } from './screens/Settings'
 import { Today } from './screens/Today'
+import { More } from './screens/More'
 import { PetShell } from './Shell'
 import { useTheme } from './theme'
 import { hasChosenLang, tl } from '../i18n'
@@ -220,6 +221,7 @@ export function App() {
             <Route path="consejos" element={<Tips />} />
             <Route path="gastos" element={<Expenses />} />
             <Route path="agenda" element={<Agenda />} />
+            <Route path="mas" element={<More />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
