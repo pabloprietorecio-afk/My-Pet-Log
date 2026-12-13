@@ -254,14 +254,15 @@ const byAnimal = extra.map(([names, data]) => ({
 }))
 export function breedMatches(species: Species, query: string, animal = '') {
   const term = key(query)
-  if (!term) return []
   const words = animal.split(/\s+/).map(key)
   const rows =
     species === 'other'
       ? byAnimal.find((group) => group.names.some((n) => words.includes(n)))?.rows
       : indexed.get(catalog[species])
+  const choices = [...common, ...(rows ?? [])]
+  if (!term) return choices.map((row) => row.name).sort((a, b) => a.localeCompare(b, 'es'))
   const matches = []
-  for (const row of [...common, ...(rows ?? [])]) {
+  for (const row of choices) {
     const rank = Math.min(
       ...row.keys.map((k) => (k === term ? 0 : k.startsWith(term) ? 1 : k.includes(term) ? 2 : 3)),
     )

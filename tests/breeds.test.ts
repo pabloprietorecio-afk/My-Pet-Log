@@ -25,7 +25,9 @@ it('filtra por especie, fragmentos, acentos y alias', () => {
   expect(breedMatches('other', 'fris', 'Caballo')).toContain('Frisón')
   for (const species of SPECIES_ORDER) {
     expect(breedMatches(species, 'mest')).toContain('Mestizo')
-    expect(breedMatches(species, '')).toEqual([])
+    const initial = breedMatches(species, '')
+    expect(initial.length).toBeGreaterThan(0)
+    expect(initial).toEqual([...initial].sort((a, b) => a.localeCompare(b, 'es')))
   }
 })
 it('guarda y comparte un animal y una raza fuera del catálogo', async () => {

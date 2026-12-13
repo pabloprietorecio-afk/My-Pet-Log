@@ -71,6 +71,7 @@ export function BreedField({ species, animal, value, onChange, render }: Props) 
     'aria-autocomplete': 'list',
     'aria-controls': open ? list : undefined,
     'aria-activedescendant': selected >= 0 ? list + '-' + selected : undefined,
+    onClick: () => setHidden(false),
     onFocus: (e) => {
       setInput(e.currentTarget)
       setHidden(false)
