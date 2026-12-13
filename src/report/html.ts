@@ -1,3 +1,4 @@
+import { clinicHtml } from './clinicFooter'
 import { esc, PALETTE_LIGHT } from '../charts/svg'
 import { reportCharts } from '../charts/reportCharts'
 import type { ReportModel } from '../domain/report'
@@ -145,5 +146,6 @@ ${renderCoverHtml(m, art)}
 <h2>${tl('9. Observaciones del propietario')}</h2>${notes}
 ${photos}
 <p class="disc">${esc(m.disclaimer)}</p>
+${clinicHtml()}
 </main></body></html>`
 }

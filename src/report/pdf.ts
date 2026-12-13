@@ -1,3 +1,4 @@
+import { clinicPdf } from './clinicFooter'
 import {encodeReport,ownerReport} from './portable'
 import { jsPDF } from 'jspdf'
 import { svg2pdf } from 'svg2pdf.js'
@@ -311,15 +312,18 @@ export async function renderPdf(m: ReportModel, art?: ReportArt): Promise<Blob> 
     w.y += size + 8
   }
 
-  w.ensure(22)
+  const dl = w.lines(m.disclaimer, CW - 6, 8.5)
+  const disclaimerHeight = dl.length * 3.6 + 5
+  w.ensure(disclaimerHeight + 40)
   w.y += 4
   doc.setFillColor(...SOFT)
-  const dl = w.lines(m.disclaimer, CW - 6, 8.5)
   doc.rect(M, w.y, CW, dl.length * 3.6 + 5, 'F')
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8.5)
   doc.setTextColor(...MUTED)
   dl.forEach((l, i) => doc.text(l, M + 3, w.y + 5 + i * 3.6))
+
+  clinicPdf(doc, w.y + disclaimerHeight + 4)
 
   // Pie con paginación
   const n = doc.getNumberOfPages()

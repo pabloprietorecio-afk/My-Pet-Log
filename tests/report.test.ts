@@ -108,7 +108,7 @@ describe('informe', () => {
     const html = renderHtml(m)
     expect(html).toContain('Luna &lt;b&gt;')
     expect(html).not.toContain('<b>Luna')
-    expect(html).not.toMatch(/(src|href)="https?:/)
+    expect(html.match(/(?:src|href)="https?:[^"]*"/g)).toEqual(['href="https://mimukoapp.github.io/"'])
     expect(html).not.toMatch(/<script/i)
   })
   it('periodos: 24 h, 7 d, 30 d y personalizado', () => {
@@ -211,7 +211,7 @@ describe('portada (infografía)', () => {
       expect(html).toContain(t)
     }
     expect(html).toContain('Luna &lt;b&gt;')
-    expect(html).not.toMatch(/src="https?:|href="https?:/)
+    expect(html.match(/(?:src|href)="https?:[^"]*"/g)).toEqual(['href="https://mimukoapp.github.io/"'])
   })
   it('usa las ilustraciones que le pasa la app', () => {
     const art = { type: () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect id="ARTE" width="1" height="1"/></svg>', pet: () => '<svg viewBox="0 0 64 64"></svg>' }
@@ -233,7 +233,7 @@ describe('interoperabilidad del informe',()=>{
     expect(html).toContain('Vacuna de prueba')
     expect(html).not.toContain('Poliza privada')
     expect(html).not.toContain('Otro animal')
-    expect(html).not.toMatch(/src="https?:|href="https?:/)
+    expect(html.match(/(?:src|href)="https?:[^"]*"/g)).toEqual(['href="https://mimukoapp.github.io/"'])
     expect(m.clinicalRecords?.map(r=>r.title)).toEqual(['Vacuna de prueba'])
   })
 })

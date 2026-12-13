@@ -1,3 +1,4 @@
+import { clinicText } from './clinicFooter'
 import type { ReportModel } from '../domain/report'
 import { tl } from '../i18n'
 
@@ -21,5 +22,6 @@ export function reportToText(m: ReportModel): string {
     if (m.clinicalRecords.length>10) lines.push(tl('Consulta el informe completo para ver todos los registros.'))
   }
   lines.push('', tl('Generado con Mimuko a partir de datos del propietario; no incluye diagnóstico ni recomendaciones.'))
+  lines.push('', clinicText())
   return lines.join('\n')
 }
