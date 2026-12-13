@@ -35,6 +35,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.clinic
         env:
           MIMUKO_CLINIC_REAL: '1'
+          MIMUKO_ANDROID_QA: ${{ secrets.MIMUKO_ANDROID_QA }}
           MIMUKO_TEST_OWNER_EMAIL: ${{ secrets.MIMUKO_TEST_OWNER_EMAIL }}
           MIMUKO_TEST_OWNER_PASSWORD: ${{ secrets.MIMUKO_TEST_OWNER_PASSWORD }}
           MIMUKO_TEST_VET_EMAIL: ${{ secrets.MIMUKO_TEST_VET_EMAIL }}

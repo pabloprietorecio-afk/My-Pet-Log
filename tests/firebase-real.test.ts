@@ -59,25 +59,27 @@ describe.runIf(process.env.MIMUKO_CLINIC_REAL === '1')('Consulta veterinaria en 
   it('comparte una ficha ficticia, registra la consulta y revoca el acceso', async () => {
     const { ClinicalAccess } = await import('../src/clinic/access')
     const { clinicalSnapshot } = await import('../src/domain/clinicalSnapshot')
+    const qa = JSON.parse(process.env.MIMUKO_ANDROID_QA || '{}')
     const credential = (key: string) => {
-      const value = process.env['MIMUKO_TEST_' + key]
+      const value = process.env['MIMUKO_TEST_' + key] || (key==='VET_EMAIL'?qa.vet?.email:key==='VET_PASSWORD'?qa.vet?.password:undefined)
       if (!value) throw new Error('Falta MIMUKO_TEST_' + key)
       return value
     }
-    const ownerEmail = credential('OWNER_EMAIL')
+    const ownerEmail = process.env.MIMUKO_TEST_OWNER_EMAIL
     const vetEmail = credential('VET_EMAIL')
-    expect(ownerEmail.trim().toLowerCase()).not.toBe(vetEmail.trim().toLowerCase())
+    if (ownerEmail && ownerEmail.trim().toLowerCase()===vetEmail.trim().toLowerCase()) throw Error('Se necesitan cuentas diferentes')
     const owner = new ClinicalAccess('owner')
     const vet = new ClinicalAccess('vet')
     const desktop = new ClinicalAccess('vet', undefined, {name:'mimuko-clinic-desktop-ci'})
     try {
-      await owner.ownerLogin(ownerEmail, credential('OWNER_PASSWORD'))
+      if(ownerEmail) await owner.ownerLogin(ownerEmail, credential('OWNER_PASSWORD'))
+      else await owner.deviceOwner()
       const identity = await vet.login(vetEmail, credential('VET_PASSWORD'))
       await desktop.login(vetEmail, credential('VET_PASSWORD'))
       const {repo} = await import('../src/data/instance')
       const {receiveAppointments} = await import('../src/data/clinicalAppointments')
       const pet = await repo.createPet({ name: 'Paciente ficticio de validación', species: 'dog', sex: 'unknown', vet: {}, conditions: [], allergies: [] })
-      const grant = await owner.create(pet.id, identity.uid, false, 1)
+      const grant = await owner.create(pet.id, identity.uid, false, 1, identity.alias)
       try {
         await owner.publish(grant, clinicalSnapshot(await repo.exportAll(), pet.id))
         expect((await vet.read(grant)).snapshot.pet.name).toBe(pet.name)
