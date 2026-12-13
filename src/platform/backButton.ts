@@ -12,7 +12,7 @@ export function installBackButton() {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
       return
     }
-    const atHome = /^#\/(pet\/[^/]+\/hoy)?$/.test(location.hash) || location.hash === '' || location.hash === '#/'
+    const atHome = /^#\/(profesional|pet\/[^/]+\/hoy)?$/.test(location.hash) || location.hash === '' || location.hash === '#/'
     if (canGoBack && !atHome) history.back()
     else void App.exitApp()
   })
