@@ -4374,3 +4374,60 @@ html.quick body {
   height: 2rem;
   margin-left: var(--s2);
 }
+
+/* Las filas mantienen su altura aunque el texto ocupe varias líneas. */
+.settings-menu > *,
+.settings-page .sheet > * {
+  flex-shrink: 0;
+}
+.settings-menu {
+  padding-top: var(--s4);
+  padding-bottom: calc(var(--s4) + var(--safe-b));
+}
+.settings-menu .list-item {
+  min-height: 4.5rem;
+  font-size: var(--fs-lg);
+}
+.settings-page .scrim {
+  align-items: center;
+  padding: calc(var(--safe-t) + 12px) 12px calc(var(--safe-b) + 12px);
+  backdrop-filter: blur(4px);
+}
+.settings-page .sheet {
+  max-height: 100%;
+  border-radius: var(--r-xl);
+  padding: var(--s4);
+}
+.settings-page .grab { display: none; }
+.settings-page .sheet-head {
+  position: sticky;
+  top: calc(-1 * var(--s4));
+  z-index: 1;
+  background: var(--bg);
+  margin: calc(-1 * var(--s4)) 0 0;
+  padding: var(--s3) 0;
+}
+.settings-page .sheet > .settings-options {
+  grid-auto-rows: max-content;
+  display: grid;
+  gap: var(--s4);
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.settings-options .list-item {
+  flex: none;
+  padding: var(--s3);
+}
+.settings-page .sheet-title span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.settings-page .sheet-head .icon-btn { flex: none; }
+@media (max-width: 350px), (max-height: 420px) {
+  .settings-page .sheet { padding-inline: var(--s2); }
+  .settings-page .sheet-head { padding: var(--s1) var(--s2); }
+  .settings-page .sheet-title { font-size: var(--fs-lg); }
+  .settings-options .list-item { padding: var(--s2); gap: var(--s2); }
+}

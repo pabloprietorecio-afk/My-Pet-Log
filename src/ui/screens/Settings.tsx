@@ -34,7 +34,27 @@ const ICONS: { kind: PetKind; label: string }[] = [
 const THEME = { system: tl('Automático'), light: tl('Claro'), dark: tl('Oscuro') } as const
 const TAP = { instant: tl('Registrar al instante'), sheet: tl('Pedir detalles antes') } as const
 
+const groups = [
+  { id: 'general', title: tl('General'), icon: 'sliders' },
+  { id: 'mimuko', title: tl('Mimuko'), icon: 'premium' },
+  { id: 'data', title: tl('Datos y privacidad'), icon: 'privacy' },
+] as const
+
+const Item = ({ ico, title, sub, onClick, danger, popup }: { ico: ReactNode; title: string; sub?: string; onClick: () => void; danger?: boolean; popup?: boolean }) => (
+    <button className={`list-item${danger ? ' danger' : ''}`} onClick={onClick} aria-haspopup={popup ? 'dialog' : undefined}>
+      <span className="ico" aria-hidden="true">
+        {ico}
+      </span>
+      <span className="txt">
+        <b>{title}</b>
+        {sub && <small>{sub}</small>}
+      </span>
+      {!danger && <IconNext />}
+    </button>
+  )
+
 export function Settings() {
+  const [group, setGroup] = useState<(typeof groups)[number] | null>(null)
   const settings = useSettings()
   const nav = useNavigate()
   const [panel, setPanel] = useState<Panel>(null)
@@ -83,7 +103,7 @@ export function Settings() {
     if(protect && (password.length<12 || password!==repeat)){
       setMsg({ok:false,text:tl('Las contraseñas deben coincidir y tener al menos 12 caracteres.')});return
     }
-    if(!protect && !(await confirmDialog(tl('La copia sin contraseña contiene datos privados legibles. ¿Continuar?'))))return
+    if(!protect && !(await confirmDialog(tl('La copia sin contraseña contiene datos privados legibles. ¿Continuar?'), { confirmLabel: tl('Guardar'), danger: false })))return
     setBackupBusy(true);setMsg(null)
     try {
       const file = await createBackup(repo)
@@ -118,88 +138,91 @@ export function Settings() {
       ? tl('En esta vista de demostración los datos solo están en memoria y se borran al cerrarla.')
       : tl('En el navegador, los datos se guardan en el almacenamiento del propio navegador.')
 
-  const Item = ({ ico, title, sub, onClick, danger }: { ico: ReactNode; title: string; sub?: string; onClick: () => void; danger?: boolean }) => (
-    <button className={`list-item${danger ? ' danger' : ''}`} onClick={onClick}>
-      <span className="ico" aria-hidden="true">
-        {ico}
-      </span>
-      <span className="txt">
-        <b>{title}</b>
-        {sub && <small>{sub}</small>}
-      </span>
-      {!danger && <IconNext />}
-    </button>
-  )
-
   return (
-    <div className="app">
+    <div className="app settings-page">
       <Backdrop scene="settings" />
-      <header className="topbar">
+      <header className="topbar" inert={!!group}>
         <button className="icon-btn" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} aria-label={tl('Volver')}>
           <IconBack />
         </button>
         <h1>{tl('Ajustes')}</h1>
       </header>
-      <main className="screen" style={{ gap: 'var(--s4)' }}>
-        <h2 className="sec-title">{tl('General')}</h2>
-        <div className="list">
-          <Item ico={<SettingIcon name="language" />} title={tl('Idioma')} sub={LANGS.find((l) => l.code === lang())?.name} onClick={() => setPanel('lang')} />
-          <Item ico={<SettingIcon name="theme" />} title={tl('Apariencia')} sub={THEME[settings.theme]} onClick={() => setPanel('theme')} />
-          <Item ico={<SettingIcon name="tap" />} title={tl('Al tocar un botón')} sub={TAP[settings.tapMode]} onClick={() => setPanel('tap')} />
-          {iconSupported && (
-            <Item
-              ico={
-                <span className="app-ico-mini">
-                  <IconLayer layer="full" kind={icon ?? 'cat'} />
-                </span>
-              }
-              title={tl('Icono de la app')}
-              sub={ICONS.find((i) => i.kind === icon)?.label ?? tl('Gato')}
-              onClick={() => {
-                setIconMsg(null)
-                setPanel('icon')
-              }}
-            />
-          )}
-        </div>
-        <h2 className="sec-title">{tl('Mimuko')}</h2>
-        <div className="list">
-          <Item
-            ico={<SettingIcon name="premium" />}
-            title={tl('Mimuko Premium')}
-            sub={premium.premium ? tl('Activado. ¡Gracias!') : tl('Sin anuncios y sin límite de mascotas')}
-            onClick={() => nav('/premium')}
-          />
-          {adsPrivacyRequired() && (
-            <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad de los anuncios')} sub={tl('Cambiar tu consentimiento')} onClick={() => void showAdsPrivacyOptions()} />
-          )}
-        </div>
-        <h2 className="sec-title">{tl('Datos y privacidad')}</h2>
-        <div className="list">
-          <Item ico={<SettingIcon name="card" />} title={tl('Mimuko Profesional')} sub={tl('Pacientes')} onClick={()=>nav('/profesional')}/>
-          <Item ico={<SettingIcon name="share" />} title={tl('Compartir con otros dueños')} sub={tl('Llevar el diario entre varias personas')} onClick={() => nav('/compartir')} />
-          {remindersAvailable()&&<Item ico={<SettingIcon name="tap" />} title={tl('Recordatorios')} sub={reminders.enabled?tl('Activados'):tl('Desactivados')} onClick={()=>setPanel('reminders')}/>}
-          <Item ico={<SettingIcon name="backup" />} title={tl('Copia de seguridad')} sub={tl('Guardar o restaurar tus datos')} onClick={() => setPanel('backup')} />
-          <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad')} sub={tl('Sin cuentas; lo que anotas no se usa para anuncios')} onClick={() => setPanel('privacy')} />
-        </div>
-        <div className="list">
-          <Item
-            danger
-            ico={<SettingIcon name="trash" />}
-            title={tl('Borrar todos los datos')}
-            onClick={async () => {
-              if (await confirmDialog(tl('Se borrarán TODAS las mascotas y registros de este dispositivo. Esta acción no se puede deshacer.'), { confirmLabel: tl('Borrar todo') })) {
-                await repo.wipeAll()
-                nav('/', { replace: true })
-              }
-            }}
-          />
-        </div>
+      <main className="screen settings-menu" inert={!!group}>
+        {groups.map(g => (
+          <div className="list" key={g.id}>
+            <Item popup ico={<SettingIcon name={g.icon} />} title={g.title} onClick={() => setGroup(g)} />
+          </div>
+        ))}
         <p className="hint about">
           {tl('Mimuko')}{' '}{__APP_VERSION__} {tl('· organiza lo que registras; no sustituye al veterinario')}
         </p>
       </main>
 
+      {group && !panel && (
+        <Sheet title={group.title} onClose={() => setGroup(null)}>
+          <div className="settings-options">
+            {group.id === 'general' && (
+              <div className="list">
+                <Item ico={<SettingIcon name="language" />} title={tl('Idioma')} sub={LANGS.find((l) => l.code === lang())?.name} onClick={() => setPanel('lang')} />
+                <Item ico={<SettingIcon name="theme" />} title={tl('Apariencia')} sub={THEME[settings.theme]} onClick={() => setPanel('theme')} />
+                <Item ico={<SettingIcon name="tap" />} title={tl('Al tocar un botón')} sub={TAP[settings.tapMode]} onClick={() => setPanel('tap')} />
+                {iconSupported && (
+                  <Item
+                    ico={
+                      <span className="app-ico-mini">
+                        <IconLayer layer="full" kind={icon ?? 'cat'} />
+                      </span>
+                    }
+                    title={tl('Icono de la app')}
+                    sub={ICONS.find((i) => i.kind === icon)?.label ?? tl('Gato')}
+                    onClick={() => {
+                      setIconMsg(null)
+                      setPanel('icon')
+                    }}
+                  />
+                )}
+                {remindersAvailable()&&<Item ico={<SettingIcon name="tap" />} title={tl('Recordatorios')} sub={reminders.enabled?tl('Activados'):tl('Desactivados')} onClick={()=>setPanel('reminders')}/>}
+              </div>
+            )}
+            {group.id === 'mimuko' && (
+              <div className="list">
+                <Item ico={<SettingIcon name="card" />} title={tl('Mimuko Profesional')} sub={tl('Pacientes')} onClick={()=>nav('/profesional')}/>
+                <Item
+                  ico={<SettingIcon name="premium" />}
+                  title={tl('Mimuko Premium')}
+                  sub={premium.premium ? tl('Activado. ¡Gracias!') : tl('Sin anuncios y sin límite de mascotas')}
+                  onClick={() => nav('/premium')}
+                />
+                {adsPrivacyRequired() && (
+                  <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad de los anuncios')} sub={tl('Cambiar tu consentimiento')} onClick={() => void showAdsPrivacyOptions()} />
+                )}
+              </div>
+            )}
+            {group.id === 'data' && (
+              <>
+                <div className="list">
+                  <Item ico={<SettingIcon name="share" />} title={tl('Compartir con otros dueños')} sub={tl('Llevar el diario entre varias personas')} onClick={() => nav('/compartir')} />
+                  <Item ico={<SettingIcon name="backup" />} title={tl('Copia de seguridad')} sub={tl('Guardar o restaurar tus datos')} onClick={() => setPanel('backup')} />
+                  <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad')} sub={tl('Sin cuentas; lo que anotas no se usa para anuncios')} onClick={() => setPanel('privacy')} />
+                </div>
+                <div className="list">
+                  <Item
+                    danger
+                    ico={<SettingIcon name="trash" />}
+                    title={tl('Borrar todos los datos')}
+                    onClick={async () => {
+                      if (await confirmDialog(tl('Se borrarán TODAS las mascotas y registros de este dispositivo. Esta acción no se puede deshacer.'), { confirmLabel: tl('Borrar todo') })) {
+                        await repo.wipeAll()
+                        nav('/', { replace: true })
+                      }
+                    }}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </Sheet>
+      )}
       {panel === 'theme' && (
         <Sheet title={tl('Apariencia')} onClose={() => setPanel(null)}>
           <Seg
