@@ -451,7 +451,24 @@ try {
   await button('Registrar').click()
   await page.getByText(/Saldo del día · 35,50/).waitFor()
   await page.screenshot({ path: out + 'gestion.png' })
+  // El flujo de navegador simula el transporte. La función se prueba contra Firestore por separado.
+  await page.route('http://127.0.0.1:5001/**/clinicTeam', async route => {
+    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'}
+    if(route.request().method()==='OPTIONS')return route.fulfill({headers,status:204})
+    const {action}=route.request().postDataJSON().data
+    const result=action==='invite'?{code:'432165'}:{teams:[{id:'mimuko-test-vet',name:'Clínica de prueba',owner:'Profesional vet'}],pending:[]}
+    return route.fulfill({headers,json:{result}})
+  })
   await button('Equipo').click()
+  await page.setViewportSize({width:390,height:844})
+  await page.getByText('Invitar profesional',{exact:true}).click()
+  await page.getByLabel('Correo profesional',{exact:true}).fill('other@example.invalid')
+  await button('Crear invitación').click()
+  await page.getByAltText('QR para abrir la invitación').waitFor()
+  assert.ok((await page.getByText('Enviar por WhatsApp').getAttribute('href')).includes('432165'))
+  assert.ok(!(await page.locator('.team-desk').innerText()).includes('mimuko-test-vet'))
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
+  await page.setViewportSize({width:1360,height:850})
   await page.getByLabel('Sala', { exact: true }).fill('2')
   await page.getByLabel('Inicio', { exact: true }).fill('13:30')
   await button('Reservar sala').click()

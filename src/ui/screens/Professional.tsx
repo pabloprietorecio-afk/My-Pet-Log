@@ -1,3 +1,4 @@
+import {Team} from '../../web/Team'
 import {PassportButton,PassportForm} from '../Passport'
 import type {Scan} from '../../domain/passport'
 import {pairedDirectory} from '../../clinic/directory'
@@ -43,7 +44,7 @@ type AuthorDetails=Pick<ProfessionalNote,'author'|'clinic'>
 export function Professional(){
  const [scanOpen,setScanOpen]=useState(false)
  const navigate=useNavigate()
- const [panel,setPanel]=useState<'Agenda'|'Consultas'|'Gestión'|null>(null)
+ const [panel,setPanel]=useState<'Agenda'|'Consultas'|'Gestión'|'Equipo'|null>(null)
  const [filter,setFilter]=useState('')
  useEffect(()=>{
   if(!CLINIC_ENABLED)return
@@ -169,11 +170,12 @@ export function Professional(){
    <button onClick={()=>setPanel('Gestión')}><IconGear/>{tl('Gestión')}</button>
  </nav>}
  {panel&&<Sheet title={tl(panel)} onClose={()=>setPanel(null)}>
-   {panel==='Gestión'?<>
+   {panel==='Equipo'?<Team key={reader} uid={reader} name={author.author} clinic={author.clinic}/>:panel==='Gestión'?<>
      <button className="btn block" onClick={()=>navigate('/perfiles')}><IconGear/>{tl('Cambiar de perfil')}</button>
      <button className="btn block" onClick={()=>navigate('/profesional/directo')}><IconPaw/>{tl('Cuenta profesional')}</button>
      {CLINIC_ENABLED&&<button className="btn primary block" onClick={()=>location.assign('./clinica.html')}>{tl('Clínica en la nube')}</button>}
    </>:<>
+     {panel==='Agenda'&&CLINIC_ENABLED&&<button className="btn primary block" onClick={()=>reader?setPanel('Equipo'):navigate('/profesional/directo')}><IconToday/>{reader?'Agenda del equipo':'Iniciar sesión para ver el equipo'}</button>}
      <p className="hint">{tl('Fichas locales')}</p>
      <DictateField value={filter} onChange={setFilter} placeholder={tl('Buscar pacientes o consultas')}/>
      {CLINIC_ENABLED&&<button className="btn block" onClick={()=>location.assign('./clinica.html')}>{tl('Clínica en la nube')}</button>}

@@ -1,0 +1,58 @@
+.team-desk {
+  color: inherit;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.team-desk :is(.pro-box, form, label, details[open], .pro-row) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  min-width: 0;
+}
+.team-desk .pro-box {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  border: 1px solid #78aaa766;
+  border-radius: 18px;
+  background: #74b8ab10;
+}
+.team-desk :is(button, input, select, summary, a) {
+  box-sizing: border-box;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.65rem;
+  border-radius: 12px;
+}
+.team-desk :is(input, select, button) {
+  width: 100%;
+  background: #fff;
+  color: #184943;
+  border: 1px solid #accbc5;
+}
+.team-desk :is(summary, button, a) {
+  cursor: pointer;
+  font-weight: 650;
+}
+.team-desk form button {
+  color: white;
+  background: #12675e;
+}
+.team-desk img {
+  max-width: 100%;
+  justify-self: center;
+}
+.team-desk .pro-row {
+  border-top: 1px solid #78aaa766;
+  padding-top: 0.7rem;
+}
+.team-desk button:disabled {
+  opacity: 0.55;
+}
+@media (min-width: 700px) {
+  .team-desk .pro-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
+    align-items: center;
+  }
+}

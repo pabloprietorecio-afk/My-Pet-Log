@@ -163,3 +163,4 @@ export const mimukoAccountCounts=onCall({region,timeoutSeconds:120,maxInstances:
 import {runVision,visionReport} from './vision.js'
 export const mimukoPassportVision=onCall({region,secrets:['MIMUKO_ANTHROPIC_KEY'],timeoutSeconds:100,memory:'512MiB',concurrency:3,maxInstances:3},req=>runVision(req,db,process.env.MIMUKO_ANTHROPIC_KEY))
 export const mimukoPassportUsage=onCall({region,maxInstances:2},req=>visionReport(req,getAuth(),db))
+export {clinicTeam} from './teams.js'
