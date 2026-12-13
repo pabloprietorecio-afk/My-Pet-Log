@@ -93,11 +93,10 @@ export const GLYPHS: Record<Exclude<EventKey, 'custom' | 'shed' | 'temperature' 
   ),
   symptom: (c) => (
     <>
-      <rect x="9.5" y="2.2" width="5" height="13.6" rx="2.5" fill={W} />
-      <circle cx="12" cy="17.6" r="4.3" fill={W} />
-      <rect x="11.1" y="8" width="1.8" height="9" rx=".9" fill={c} />
-      <circle cx="12" cy="17.6" r="2.3" fill={c} />
-      <path d="M16.6 5h1.8M16.6 8h1.8M16.6 11h1.8" stroke={W} strokeWidth="1.4" strokeLinecap="round" />
+      {[[4,9],[9,5],[15,5],[20,9]].map(([x,y]) => <ellipse key={x} cx={x} cy={y} rx="2.2" ry="3" fill={W} />)}
+      <path d="M12 9C9 9 7 12 5 15C2 19 5 23 9 21Q12 20 15 21C19 23 22 19 19 15C17 12 15 9 12 9Z" fill={W} />
+      <path d="M12 12v3.5" stroke={c} strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="12" cy="18.5" r="1.2" fill={c} />
     </>
   ),
   vet: () => (
@@ -128,15 +127,13 @@ export const EXTRA: Record<'shed' | 'temperature' | 'activity', (c: string) => R
       <path d="M9.4 14.8l-3-.6M12.2 12l-2.8-1.4M14.8 9.4l-2.4-2M11.4 15.6l.8 2.6M14 13l1.4 2.4M16.6 10.4l1.8 1.8" stroke={c} strokeOpacity=".45" strokeWidth="1.2" strokeLinecap="round" />
     </>
   ),
-  temperature: () => (
+  temperature: (c) => (
     <>
-      <circle cx="12" cy="12" r="4.6" fill={W} />
-      <path
-        d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M5.4 18.6l1.8-1.8M16.8 7.2l1.8-1.8"
-        stroke={W}
-        strokeWidth="2.1"
-        strokeLinecap="round"
-      />
+      <rect x="9.5" y="2.2" width="5" height="13.6" rx="2.5" fill={W} />
+      <circle cx="12" cy="17.6" r="4.3" fill={W} />
+      <rect x="11.1" y="8" width="1.8" height="9" rx=".9" fill={c} />
+      <circle cx="12" cy="17.6" r="2.3" fill={c} />
+      <path d="M16.6 5h1.8M16.6 8h1.8M16.6 11h1.8" stroke={W} strokeWidth="1.4" strokeLinecap="round" />
     </>
   ),
   activity: () => <path d="M13.8 2.4 5.2 13.6h5.9l-1.2 8 8.9-11.6h-5.9z" fill={W} strokeLinejoin="round" />,

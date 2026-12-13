@@ -40,12 +40,13 @@ const EMOJI_ART: Record<string, ArtKey> = {
   '😴': 'sleep', '💤': 'sleep', '🛏️': 'sleep', '🌙': 'sleep',
   '🦴': 'bone', '🍖': 'bone',
   '💊': 'medication', '🤮': 'vomit', '🤢': 'vomit', '💩': 'stool', '🍽️': 'food', '🥣': 'food', '💧': 'water',
-  '⚖️': 'weight', '❤️': 'mood', '🌡️': 'symptom', '🩺': 'vet', '📝': 'other', '🦎': 'shed', '🪶': 'shed',
+  '⚖️': 'weight', '❤️': 'mood', '🌡️': 'temperature', '❗': 'symptom', '🩺': 'vet', '📝': 'other', '🦎': 'shed', '🪶': 'shed',
   '☀️': 'temperature', '🔥': 'temperature', '⚡': 'activity', '🐾': 'activity', '🦮': 'activity', '🎾': 'activity',
 }
 
 /** Qué ilustración corresponde a un botón: la de su tipo o, en botones propios, la de su emoji si la hay. */
 export function artFor(k: EventKey, emoji?: string): ArtKey | null {
+  if (k === 'symptom' && (emoji === '🌡️' || emoji === '🩺')) return 'symptom'
   if (k !== 'custom') {
     // Si el usuario cambió el emoji de un botón de serie y hay ilustración para él, se usa esa.
     if (emoji && EMOJI_ART[emoji] && EMOJI_ART[emoji] !== k) return EMOJI_ART[emoji]
@@ -245,23 +246,23 @@ const ARTS: Record<ArtKey, Art> = {
   symptom: {
     defs: (u) => (
       <>
-        {lin(u('g'), '#ffffff', '#dfe5ee')}
-        {lin(u('r'), '#ff9b8a', '#e03a26')}
+        {rad(u('pad'), '#ff9179', '#d73730', 0.3, 0.15)}
+        {rad(u('toe'), '#ffaf92', '#e64535')}
       </>
     ),
     body: (u) => (
       <>
-        {shadow(24)}
-        <g transform="rotate(32 50 50)">
-          <rect x="40" y="6" width="20" height="66" rx="10" fill={`url(#${u('g')})`} stroke="#c9d1dd" strokeWidth="1.2" />
-          {[18, 26, 34, 42, 50].map((y) => (
-            <rect key={y} x={y % 16 === 2 ? 52 : 54} y={y} width={y % 16 === 2 ? 6 : 4} height="1.6" rx=".8" fill="#9aa6b6" />
-          ))}
-          <rect x="46" y="28" width="8" height="50" rx="4" fill={`url(#${u('r')})`} />
-          <circle cx="50" cy="80" r="15" fill={`url(#${u('r')})`} />
-          {gloss('M43 76c1-5 4-7 8-8-3 2-4 4-5 7-1 2-3 3-3 1z', 0.6)}
-          <rect x="43" y="10" width="4" height="56" rx="2" fill="#fff" opacity=".8" />
-        </g>
+        {shadow(31)}
+        {[[17,40,-26],[38,24,-10],[62,24,10],[83,40,26]].map(([x,y,angle]) => (
+          <g key={x} transform={`translate(${x} ${y}) rotate(${angle})`}>
+            <ellipse rx="10" ry="14" fill={`url(#${u('toe')})`} />
+            {gloss('M-7 -4Q-5 -12 1 -11Q-3 -8 -4 -3Q-7 0 -7 -4Z')}
+          </g>
+        ))}
+        <path d="M50 41C62 41 68 52 76 62C87 76 79 90 65 87Q50 82 35 87C21 90 13 76 24 62C32 52 38 41 50 41Z" fill={`url(#${u('pad')})`} />
+        {gloss('M29 64Q34 52 43 49Q37 54 33 64Q30 69 29 64Z',0.42)}
+        <path d="M45 54a5 5 0 0 1 10 0l-1.6 12a3.4 3.4 0 0 1-6.8 0Z" fill="#fff" />
+        <circle cx="50" cy="76" r="4" fill="#fff" />
       </>
     ),
   },
@@ -335,18 +336,23 @@ const ARTS: Record<ArtKey, Art> = {
   temperature: {
     defs: (u) => (
       <>
-        {rad(u('s'), '#ffe08a', '#ff7a1c')}
-        {lin(u('r'), '#ffc35a', '#ff8a2a')}
+        {lin(u('g'), '#ffffff', '#dfe5ee')}
+        {lin(u('r'), '#ff9b8a', '#e03a26')}
       </>
     ),
     body: (u) => (
       <>
-        {shadow(26)}
-        {Array.from({ length: 8 }, (_, i) => (
-          <rect key={i} x="46.5" y="6" width="7" height="15" rx="3.5" fill={`url(#${u('r')})`} transform={`rotate(${i * 45} 50 48)`} />
-        ))}
-        <circle cx="50" cy="48" r="24" fill={`url(#${u('s')})`} />
-        {gloss('M36 42c2-7 7-11 14-12-5 3-8 7-9 12-1 3-5 3-5 0z', 0.6)}
+        {shadow(24)}
+        <g transform="rotate(32 50 50)">
+          <rect x="40" y="6" width="20" height="66" rx="10" fill={`url(#${u('g')})`} stroke="#c9d1dd" strokeWidth="1.2" />
+          {[18, 26, 34, 42, 50].map((y) => (
+            <rect key={y} x={y % 16 === 2 ? 52 : 54} y={y} width={y % 16 === 2 ? 6 : 4} height="1.6" rx=".8" fill="#9aa6b6" />
+          ))}
+          <rect x="46" y="28" width="8" height="50" rx="4" fill={`url(#${u('r')})`} />
+          <circle cx="50" cy="80" r="15" fill={`url(#${u('r')})`} />
+          {gloss('M43 76c1-5 4-7 8-8-3 2-4 4-5 7-1 2-3 3-3 1z', 0.6)}
+          <rect x="43" y="10" width="4" height="56" rx="2" fill="#fff" opacity=".8" />
+        </g>
       </>
     ),
   },

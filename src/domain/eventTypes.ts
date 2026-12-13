@@ -97,11 +97,11 @@ export const BUILTIN_TYPES: BuiltinDef[] = [
   { key: 'water', label: tl('Agua'), emoji: '💧', input: 'level', unit: 'ml' },
   { key: 'weight', label: tl('Peso'), emoji: '⚖️', input: 'number', unit: 'kg' },
   { key: 'mood', label: tl('Estado'), emoji: '❤️', input: 'level' },
-  { key: 'symptom', label: tl('Síntoma'), emoji: '🌡️', input: 'level' },
+  { key: 'symptom', label: tl('Síntoma'), emoji: '❗', input: 'level' },
   { key: 'vet', label: tl('Veterinario'), emoji: '🩺', input: 'text' },
   { key: 'other', label: tl('Otro'), emoji: '📝', input: 'text' },
   { key: 'shed', label: tl('Muda'), emoji: '🦎', input: 'level' },
-  { key: 'temperature', label: tl('Temperatura'), emoji: '☀️', input: 'number', unit: '°C' },
+  { key: 'temperature', label: tl('Temperatura'), emoji: '🌡️', input: 'number', unit: '°C' },
   { key: 'activity', label: tl('Actividad'), emoji: '⚡', input: 'level' },
 ]
 
@@ -128,25 +128,25 @@ interface SpeciesDef {
 export const SPECIES: Record<Species, SpeciesDef> = {
   other: {
     label: tl('Otro'), pick: tl('Otro'), weightUnit: 'kg',
-    buttons: ['medication', 'food', 'water', 'weight', 'activity', 'symptom', 'vet', 'other'],
+    buttons: ['medication', 'food', 'water', 'weight', 'activity', 'symptom', 'vet', 'other', 'temperature'],
   },
   dog: {
     label: tl('Perro'),
     pick: tl('Perro'),
     weightUnit: 'kg',
-    buttons: ['medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other'],
+    buttons: ['medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other', 'temperature'],
   },
   cat: {
     label: tl('Gato'),
     pick: tl('Gato'),
     weightUnit: 'kg',
-    buttons: ['medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other'],
+    buttons: ['medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other', 'temperature'],
   },
   rodent: {
     label: tl('Roedor'),
     pick: tl('Hámster / roedor'),
     weightUnit: 'g',
-    buttons: ['medication', 'food', 'water', 'weight', 'stool', 'activity', 'mood', 'symptom', 'vet', 'other'],
+    buttons: ['medication', 'food', 'water', 'weight', 'stool', 'activity', 'mood', 'symptom', 'vet', 'other', 'temperature'],
   },
   reptile: {
     label: tl('Reptil'),
@@ -159,13 +159,13 @@ export const SPECIES: Record<Species, SpeciesDef> = {
     label: tl('Conejo'),
     pick: tl('Conejo'),
     weightUnit: 'kg',
-    buttons: ['medication', 'food', 'water', 'stool', 'weight', 'activity', 'mood', 'symptom', 'vet', 'other'],
+    buttons: ['medication', 'food', 'water', 'stool', 'weight', 'activity', 'mood', 'symptom', 'vet', 'other', 'temperature'],
   },
   bird: {
     label: tl('Pájaro'),
     pick: tl('Pájaro'),
     weightUnit: 'g',
-    buttons: ['medication', 'food', 'water', 'stool', 'weight', 'shed', 'activity', 'symptom', 'vet', 'other'],
+    buttons: ['medication', 'food', 'water', 'stool', 'weight', 'shed', 'activity', 'symptom', 'vet', 'other', 'temperature'],
     labels: { vomit: tl('Regurgitación'), stool: tl('Excrementos') },
   },
 }
@@ -199,13 +199,13 @@ export function seedEventTypes(petId: string, nowIso: string, species: Species =
   })
 }
 
-/** Botones de serie que le faltan a una mascota creada con una versión anterior (se añaden ocultos). */
+/** Botones de serie que le faltan a una mascota creada con una versión anterior (solo temperatura se añade visible). */
 export function missingBuiltinTypes(petId: string, existing: Pick<EventType, 'key' | 'order'>[], nowIso: string, species: Species): EventType[] {
   const have = new Set(existing.map((t) => t.key))
   const maxOrder = existing.reduce((m, t) => Math.max(m, t.order), -1)
   return seedEventTypes(petId, nowIso, species)
     .filter((t) => !have.has(t.key))
-    .map((t, i) => ({ ...t, hidden: true, order: maxOrder + 1 + i }))
+    .map((t, i) => ({ ...t, hidden: t.key !== 'temperature', order: maxOrder + 1 + i }))
 }
 
 export type TapBehavior = 'medication' | 'sheet' | 'instant'
@@ -242,10 +242,11 @@ export function isIncidentKey(key: EventKey): boolean {
 export const SYMPTOM_SUGGESTIONS = [tl('Tos'), tl('Estornudos'), tl('Picor'), tl('Cojera'), tl('Temblores'), tl('Convulsión'), tl('Jadeo'), tl('Dolor')] as const
 
 /** Iconos antiguos que se renderizaban mal (📅 muestra «July 17») → nuevos, solo si el usuario no los cambió. */
-export const LEGACY_EMOJI: Partial<Record<EventKey, { from: string; to: string }>> = {
-  vet: { from: '📅', to: '🩺' },
-  symptom: { from: '🩺', to: '🌡️' },
-  other: { from: '➕', to: '📝' },
+export const LEGACY_EMOJI: Partial<Record<EventKey, { from: string[]; to: string }>> = {
+  vet: { from: ['📅'], to: '🩺' },
+  symptom: { from: ['🩺', '🌡️'], to: '❗' },
+  temperature: { from: ['☀️'], to: '🌡️' },
+  other: { from: ['➕'], to: '📝' },
 }
 
 /** Pregunta que acompaña a las opciones de nivel tras registrar. */
@@ -276,12 +277,12 @@ export const CARE_PRESETS:CarePreset[]=[
  {id:'sleep',label:'Descanso',emoji:'😴',input:'none',unit:'min',aliases:['descanso','sueno','durmio','dormido']},
  {id:'bcs',label:'Condición corporal',emoji:'⚖️',input:'number',unit:'/9',species:['dog','cat'],aliases:['condicion corporal','bcs']},
  {id:'wellbeing',label:'Bienestar',emoji:'❤️',input:'number',unit:'/5',aliases:['bienestar']},
- {id:'cough',label:'Tos',emoji:'🌡️',input:'level',symptom:true,aliases:['tos','tose','tosio']},
- {id:'itch',label:'Picor',emoji:'🌡️',input:'level',symptom:true,aliases:['picor','rascado','rasca']},
- {id:'limp',label:'Cojera',emoji:'🌡️',input:'level',symptom:true,aliases:['cojera','cojea']},
- {id:'pain',label:'Dolor',emoji:'🌡️',input:'level',symptom:true,aliases:['dolor']},
- {id:'breathing',label:'Dificultad respiratoria',emoji:'🌡️',input:'level',symptom:true,aliases:['dificultad respiratoria','dificultad para respirar']},
- {id:'seizure',label:'Convulsión',emoji:'🌡️',input:'level',symptom:true,aliases:['convulsion','convulsiono']},
+ {id:'cough',label:'Tos',emoji:'❗',input:'level',symptom:true,aliases:['tos','tose','tosio']},
+ {id:'itch',label:'Picor',emoji:'❗',input:'level',symptom:true,aliases:['picor','rascado','rasca']},
+ {id:'limp',label:'Cojera',emoji:'❗',input:'level',symptom:true,aliases:['cojera','cojea']},
+ {id:'pain',label:'Dolor',emoji:'❗',input:'level',symptom:true,aliases:['dolor']},
+ {id:'breathing',label:'Dificultad respiratoria',emoji:'❗',input:'level',symptom:true,aliases:['dificultad respiratoria','dificultad para respirar']},
+ {id:'seizure',label:'Convulsión',emoji:'❗',input:'level',symptom:true,aliases:['convulsion','convulsiono']},
 ]
 export function presetIsSymptom(type:Pick<EventType,'key'|'preset'>){
  return type.key==='symptom'||type.key==='vomit'||type.key==='stool'||CARE_PRESETS.some(p=>p.id===type.preset&&p.symptom)

@@ -13,15 +13,15 @@ const petInput = {
 }
 
 describe('repositorio', () => {
-  it('crea mascota con sus 10 botones y su primer peso', async () => {
+  it('crea mascota con sus 11 botones y su primer peso', async () => {
     const repo = freshRepo()
     const pet = await repo.createPet(petInput, 4.2)
     const types = await repo.listEventTypes(pet.id)
     expect(types.filter((t) => !t.hidden).map((t) => t.key)).toEqual([
-      'medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other',
+      'medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other', 'temperature',
     ])
     // Los botones de otras especies existen pero ocultos (se activan en «Personalizar»).
-    expect(types.filter((t) => t.hidden&&!t.preset).map((t) => t.key).sort()).toEqual(['activity', 'shed', 'temperature'])
+    expect(types.filter((t) => t.hidden&&!t.preset).map((t) => t.key).sort()).toEqual(['activity', 'shed'])
     const events = await repo.listEvents(pet.id)
     expect(events).toHaveLength(1)
     expect(events[0].value).toBe(4.2)
@@ -173,6 +173,25 @@ describe('espejo nativo', () => {
 })
 
 describe('migración de iconos antiguos', () => {
+  it('muestra la temperatura de fábrica una sola vez y conserva las preferencias', async () => {
+    const repo = freshRepo()
+    const pet = await repo.createPet(petInput)
+    const types = await repo.listEventTypes(pet.id)
+    const temp = types.find(t => t.key === 'temperature')!
+    const symptom = types.find(t => t.key === 'symptom')!
+    await repo.db.eventTypes.update(temp.id, { hidden:true, emoji:'☀️' })
+    await repo.db.eventTypes.update(symptom.id, { emoji:'🌡️' })
+    await repo.migrateLegacyEmoji()
+    expect(await repo.db.eventTypes.get(temp.id)).toMatchObject({hidden:false,emoji:'🌡️',order:temp.order})
+    expect(await repo.db.eventTypes.get(symptom.id)).toMatchObject({emoji:'❗'})
+    await repo.updateEventType(temp.id, {hidden:true})
+    expect(await repo.migrateLegacyEmoji()).toBe(0)
+    expect((await repo.db.eventTypes.get(temp.id))?.hidden).toBe(true)
+    await repo.db.eventTypes.update(temp.id,{emoji:'☀️',updatedAt:'2026-01-02T00:00:00Z'})
+    await repo.migrateLegacyEmoji()
+    expect((await repo.db.eventTypes.get(temp.id))?.hidden).toBe(true)
+  })
+
   it('cambia 📅 de Veterinario y respeta iconos personalizados', async () => {
     const repo = freshRepo()
     const pet = await repo.createPet(petInput)
@@ -213,14 +232,14 @@ describe('especies', () => {
 
     const bird = await visible('bird')
     expect(bird.shown.map((t) => t.key)).toEqual(expect.arrayContaining(['shed', 'activity']))
-    expect(bird.shown).toHaveLength(10)
+    expect(bird.shown).toHaveLength(11)
   })
 
-  it('al cambiar de especie se añaden ocultos los botones que falten, sin tocar los del usuario', async () => {
+  it('al cambiar de especie se añade temperatura visible y los demás ocultos, sin tocar los del usuario', async () => {
     const { missingBuiltinTypes } = await import('../src/domain/eventTypes')
     const old = ['medication', 'vomit', 'stool', 'food', 'water', 'weight', 'mood', 'symptom', 'vet', 'other'].map((key, order) => ({ key, order }))
     const add = missingBuiltinTypes('p', old as never, '2026-01-01T00:00:00.000Z', 'reptile')
     expect(add.map((t) => t.key).sort()).toEqual(['activity', 'shed', 'temperature'])
-    expect(add.every((t) => t.hidden && t.order >= 10)).toBe(true)
+    expect(add.every((t) => t.hidden === (t.key !== 'temperature') && t.order >= 10)).toBe(true)
   })
 })

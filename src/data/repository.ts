@@ -1,7 +1,7 @@
 import Dexie, { type DexieOptions, type Table } from 'dexie'
 import type { ProfessionalCase } from './professional'
 import { newId } from '../domain/ids'
-import { displayLabel, LEGACY_EMOJI, missingBuiltinTypes, seedEventTypes, missingCarePresets } from '../domain/eventTypes'
+import { displayLabel, presetIsSymptom, LEGACY_EMOJI, missingBuiltinTypes, seedEventTypes, missingCarePresets } from '../domain/eventTypes'
 import { scheduleChanged } from '../domain/schedule'
 import {
   SCHEMA_VERSION,
@@ -149,8 +149,11 @@ export class LocalRepository {
     const now = new Date().toISOString()
     let n = 0
     await this.db.eventTypes.toCollection().modify((t) => {
-      const m = LEGACY_EMOJI[t.key]
-      if (m && t.emoji === m.from) {
+      const preset = t.key === 'custom' && t.preset && presetIsSymptom(t)
+      const m = LEGACY_EMOJI[preset ? 'symptom' : t.key]
+      if (m && m.from.includes(t.emoji)) {
+        // El sol identificaba el valor de fábrica. Respetar ocultaciones manuales y el orden.
+        if (t.key === 'temperature' && t.createdAt === t.updatedAt) t.hidden = false
         t.emoji = m.to
         t.updatedAt = now
         n++
