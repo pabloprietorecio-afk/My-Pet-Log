@@ -1,0 +1,254 @@
+.accounts > header {
+  padding: 16px max(4%, calc((100% - 1040px) / 2));
+}
+.accounts > section {
+  width: min(1040px, 92%);
+  margin: clamp(22px, 5vw, 56px) auto;
+}
+.account-heading,
+.account-part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-heading h1 {
+  font-size: clamp(24px, 5vw, 38px);
+}
+.account-heading small {
+  margin-top: 5px;
+}
+.account-heading button {
+  flex: none;
+  padding: 11px;
+}
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin: 26px 0 18px;
+}
+.metric {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-items: start;
+  text-align: left;
+  gap: 7px;
+  padding: 22px;
+  border-radius: 22px;
+  box-shadow: 0 6px 20px #123e3906;
+  overflow-wrap: anywhere;
+  transition: box-shadow 0.16s;
+}
+.metric:hover {
+  background: #fff;
+  box-shadow: 0 8px 26px #123e391a;
+  border-color: #94bfb4;
+}
+.metric:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+.metric.registered {
+  background: linear-gradient(115deg, #004d50, #096960);
+  color: white;
+  border-color: transparent;
+}
+.metric-icon {
+  background: #dcf4ea;
+  color: #006551;
+  padding: 10px;
+  border-radius: 14px;
+  display: flex;
+  margin-bottom: 6px;
+}
+.registered .metric-icon {
+  background: #ffffff24;
+  color: #bdffe2;
+}
+.professionals .metric-icon {
+  background: #e2ecfe;
+  color: #395eac;
+}
+.anonymous .metric-icon {
+  background: #f1eafe;
+  color: #73539c;
+}
+.disabled .metric-icon {
+  background: #fbece3;
+  color: #994924;
+}
+.metric-label {
+  font-size: 18px;
+  font-weight: 680;
+}
+.big-count {
+  font:
+    750 44px/1.05 "Bricolage Grotesque Variable",
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+.metric-caption,
+.metric-go {
+  font-size: 14px;
+  font-weight: 520;
+  color: #526c69;
+}
+.metric-go {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--green);
+  font-weight: 720;
+  border-top: 1px solid #769e9533;
+  padding-top: 12px;
+  margin-top: 8px;
+}
+.registered .metric-caption,
+.registered .metric-go {
+  color: #d1f6e8;
+  border-color: #ffffff40;
+}
+html:has(.account-detail[open]) {
+  overflow: hidden;
+}
+.account-detail {
+  width: min(540px, 94%);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  color: inherit;
+  box-shadow: 0 24px 80px #082a3050;
+  max-height: 94dvh;
+}
+.account-detail::backdrop {
+  background: #092b31a6;
+  backdrop-filter: blur(4px);
+}
+.account-detail > div {
+  display: flex;
+  flex-direction: column;
+  max-height: 92dvh;
+}
+.account-detail .account-heading {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.account-detail h2 {
+  font-size: clamp(20px, 4vw, 25px);
+}
+.account-scroll {
+  padding: 20px 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.account-bar {
+  height: 9px;
+  border-radius: 9px;
+  background: #d7e6ea;
+  overflow: hidden;
+  margin: 20px 0 12px;
+}
+.account-bar div {
+  background: #008571;
+  height: 100%;
+}
+.account-part {
+  font-size: 15px;
+  margin-top: 8px;
+}
+.account-part b {
+  white-space: nowrap;
+}
+.account-row {
+  padding: 15px;
+  background: #f3f8f6;
+  border-radius: 15px;
+  margin-bottom: 10px;
+}
+.account-row dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.account-row dt,
+.account-scroll [role="status"] {
+  color: #526c69;
+  font-size: 14px;
+}
+.account-row dd {
+  margin: 4px 0 0;
+  font-weight: 650;
+}
+.account-scroll > button {
+  margin-top: 12px;
+  width: 100%;
+}
+@media (max-width: 720px) {
+  .accounts .brand span,
+  .accounts section .account-heading button span {
+    display: none;
+  }
+  .accounts .brand {
+    font-size: 23px;
+    gap: 6px;
+  }
+  .accounts .brand img {
+    width: 32px;
+  }
+  .accounts > header button {
+    font-size: 14px;
+    padding: 11px;
+  }
+  .account-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .account-grid .metric {
+    grid-column: span 1;
+    padding: 14px;
+    gap: 5px;
+    border-radius: 17px;
+  }
+  .account-grid .registered {
+    grid-column: span 2;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .registered .metric-icon {
+    grid-column: 2;
+    grid-row: 1/3;
+    align-self: start;
+  }
+  .registered .metric-go,
+  .registered .metric-caption {
+    grid-column: span 2;
+  }
+  .metric-label {
+    font-size: 16px;
+  }
+  .metric:not(.registered) .metric-label {
+    min-height: 2.4em;
+  }
+  .metric-caption,
+  .metric-go {
+    font-size: 13px;
+  }
+  .metric-icon {
+    padding: 8px;
+  }
+  .big-count {
+    font-size: 36px;
+  }
+  .accounts section > p {
+    font-size: 14px;
+  }
+  .account-detail .account-heading,
+  .account-scroll {
+    padding: 16px;
+  }
+}
