@@ -119,7 +119,7 @@ export function renderCoverHtml(m: ReportModel, art?: ReportArt): string {
   const avatar = p.photo
     ? `<img src="${esc(p.photo)}" alt="${tl('Foto de {0}', esc(p.name))}">`
     : art
-      ? art.pet(p.speciesKey)
+      ? art.pet(p.speciesKey,p.breed,p.speciesName,p.avatarStyle)
       : `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${pawPath(50, 56, 26)}" fill="#f2a65e"/></svg>`
 
   const hero = `<svg class="paws" viewBox="0 0 820 ${P.hero.h + PAD * 2}" aria-hidden="true">${HERO_PAWS.map(([x, y, r, a]) => `<path d="${pawPath(x, y, r)}" fill="#fbe3c8" transform="rotate(${a} ${x} ${y})"/>`).join('')}</svg>

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import figtree from '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?inline'
 import type { EventKey, Species } from '../../domain/types'
 import type { ReportArt } from '../../report/art'
-import { PetIllustration } from './pets'
+import { Portrait } from './Portrait'
 import { TypeArt } from './TypeArt'
 
 let seq = 0
@@ -51,7 +51,7 @@ export const reportArt: ReportArt = {
     if (svg.includes('<text')) return null
     return uniqueIds(solidStrokes(withNs(svg)))
   },
-  pet(species: Species) {
-    return uniqueIds(solidStrokes(withNs(renderToStaticMarkup(<PetIllustration species={species} />))))
+  pet(species: Species, breed?: string, speciesName?: string, avatarStyle?: string) {
+    return uniqueIds(solidStrokes(withNs(renderToStaticMarkup(<Portrait pet={{species,breed,speciesName,avatarStyle}} />))))
   },
 }

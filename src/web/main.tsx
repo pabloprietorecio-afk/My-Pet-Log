@@ -13,6 +13,8 @@ import { invitationCode } from '../clinic/invite'
 import { parseDirectory } from '../clinic/directory'
 import { clinicalHistory } from '../domain/clinicalHistory'
 import { matchesText, searchTerms } from '../domain/clinicalSearch'
+import { PortraitImage } from '../ui/art/Portrait'
+import { PortraitChoice, PortraitPicker } from '../ui/PortraitPicker'
 import { BreedField } from '../ui/BreedField'
 import { SPECIES_ORDER, speciesLabel } from '../domain/eventTypes'
 import {
@@ -52,7 +54,7 @@ const today = () => toLocalDate(new Date())
 const pretty = (date: string) =>
   parseLocalDate(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })
 type Editor = { id: string; note?: ClinicalConsultation; booking: boolean }
-type Dialog = 'new' | 'link' | 'settings' | Editor
+type Dialog = 'portrait' | 'new' | 'link' | 'settings' | Editor
 function App() {
   const [session, setSession] = useState<{ user: VetIdentity; archive: Archive } | null>()
   useEffect(() => {
@@ -86,6 +88,7 @@ function App() {
 }
 function PatientSpecies() {
   const [species, setSpecies] = useState<Species>('dog')
+  const [avatarStyle, setAvatarStyle] = useState<string>()
   const [animal, setAnimal] = useState('')
   const [breed, setBreed] = useState('')
   return (
@@ -98,6 +101,7 @@ function PatientSpecies() {
           onChange={(e) => {
             setSpecies(e.target.value as Species)
             setBreed('')
+            setAvatarStyle(undefined)
           }}
         >
           {SPECIES_ORDER.map((s) => (
@@ -125,6 +129,7 @@ function PatientSpecies() {
         Raza
         <BreedField species={species} animal={animal} value={breed} onChange={setBreed} />
       </label>
+      <PortraitChoice pet={{ species, breed, speciesName: animal, avatarStyle }} choose={setAvatarStyle} />
     </>
   )
 }
@@ -132,11 +137,7 @@ function Avatar({ patient }: { patient: Patient }) {
   const pet = patient.snapshot.pet
   return (
     <span className="avatar">
-      {pet.photo?.startsWith('data:image/') ? (
-        <img src={pet.photo} alt="" />
-      ) : (
-        <PetIllustration species={pet.species} />
-      )}
+      <PortraitImage pet={pet} />
     </span>
   )
 }
@@ -149,6 +150,8 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
   const [view, setView] = useState<'agenda' | 'patients'>('agenda'),
     [selected, setSelected] = useState('')
   const [weekly, setWeekly] = useState(false)
+  const [iconTarget, setIconTarget] = useState<Patient>()
+  const [iconChoice, setIconChoice] = useState<string>()
   const [dialog, setDialog] = useState<Dialog>(),
     [error, setError] = useState(''),
     [status, setStatus] = useState('')
@@ -176,6 +179,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
   }, [])
   function close() {
     setInvitation('')
+    setIconTarget(undefined)
     setDialog(undefined)
     setError('')
   }
@@ -333,12 +337,17 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
     setBusy(true)
     setError('')
     try {
-      if (dialog === 'new') {
+      if (dialog === 'portrait' && iconTarget) {
+        await archive.updatePortrait(iconTarget, iconChoice)
+        close()
+        await refresh()
+      } else if (dialog === 'new') {
         const id = await archive.addPatient({
           name: value('name'),
           species: value('species') as Species,
           speciesName: value('species') === 'other' ? value('speciesName') : undefined,
           breed: value('breed'),
+          avatarStyle: value('avatarStyle') || undefined,
           ownerName: value('ownerName'),
           ownerPhone: value('ownerPhone'),
         })
@@ -590,6 +599,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                               edit({ id: p.ref.id, note, booking: !!note.booking })
                             }}
                           >
+                            <Avatar patient={p} />
                             <strong>
                               {time || 'Sin hora'} · {p.snapshot.pet.name}
                             </strong>
@@ -666,6 +676,11 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
               </article>
               <RecordView
                 patient={patient}
+                changeIcon={() => {
+                  setIconTarget(patient)
+                  setIconChoice(patient.snapshot.pet.avatarStyle)
+                  setDialog('portrait')
+                }}
                 edit={(note) => edit({ id: patient.ref.id, note, booking: !!note?.booking })}
               />
             </div>
@@ -688,21 +703,28 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           >
             <div className="line">
               <h2>
-                {dialog === 'new'
-                  ? 'Nuevo paciente'
-                  : dialog === 'link'
-                    ? 'Vincular fichas'
-                    : dialog === 'settings'
-                      ? 'Personalizar clínica'
-                      : editor?.booking
-                        ? 'Cita'
-                        : 'Consulta y seguimiento'}
+                {dialog === 'portrait'
+                  ? 'Icono del paciente'
+                  : dialog === 'new'
+                    ? 'Nuevo paciente'
+                    : dialog === 'link'
+                      ? 'Vincular fichas'
+                      : dialog === 'settings'
+                        ? 'Personalizar clínica'
+                        : editor?.booking
+                          ? 'Cita'
+                          : 'Consulta y seguimiento'}
               </h2>
               <button type="button" aria-label="Cerrar" disabled={busy} onClick={close}>
                 <IconClose />
               </button>
             </div>
-            {dialog === 'new' ? (
+            {dialog === 'portrait' && iconTarget ? (
+              <PortraitPicker
+                pet={{ ...iconTarget.snapshot.pet, avatarStyle: iconChoice }}
+                choose={setIconChoice}
+              />
+            ) : dialog === 'new' ? (
               <>
                 <p>
                   Ficha privada de la clínica. Sus citas solo aparecerán en tu agenda. Para compartir citas,
@@ -844,7 +866,15 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
     </main>
   )
 }
-function RecordView({ patient, edit }: { patient: Patient; edit: (n?: ClinicalConsultation) => void }) {
+function RecordView({
+  patient,
+  edit,
+  changeIcon,
+}: {
+  changeIcon: () => void
+  patient: Patient
+  edit: (n?: ClinicalConsultation) => void
+}) {
   const { snapshot: s, notes } = patient,
     p = s.pet
   const history = clinicalHistory(
@@ -859,7 +889,13 @@ function RecordView({ patient, edit }: { patient: Patient; edit: (n?: ClinicalCo
   return (
     <article>
       <div className="line">
-        <Avatar patient={patient} />
+        {patient.privateCase && !p.photo ? (
+          <button type="button" aria-label="Cambiar icono" onClick={changeIcon} className="edit-portrait">
+            <Avatar patient={patient} />
+          </button>
+        ) : (
+          <Avatar patient={patient} />
+        )}
         <h2>{p.name}</h2>
         <small>{patient.privateCase ? 'Ficha privada' : 'Ficha compartida'}</small>
         <button className="primary" onClick={() => edit()}>

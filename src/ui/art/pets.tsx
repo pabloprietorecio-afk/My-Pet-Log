@@ -84,13 +84,14 @@ export function HamsterFace({ fur = '#f2c38c', dark = '#d99a57', blink }: FacePr
   )
 }
 
-export function RabbitFace({ fur = '#f6efe6', dark = '#cdb8a3', blink }: FaceProps): ReactNode {
+export function RabbitFace({ lop, fur = '#f6efe6', dark = '#cdb8a3', blink }: FaceProps & {lop?:boolean}): ReactNode {
   return (
     <g>
+      {lop ? <path d="M25 26C6 13 0 42 3 55Q7 63 14 54L21 33M39 26C58 13 64 42 61 55Q57 63 50 54L43 33" fill={dark}/> : <>
       <ellipse cx="23" cy="15" rx="6" ry="15" fill={fur} transform="rotate(-12 23 15)" />
       <ellipse cx="41" cy="15" rx="6" ry="15" fill={fur} transform="rotate(12 41 15)" />
       <ellipse cx="23" cy="16" rx="2.8" ry="10.5" fill="#ffb8c4" transform="rotate(-12 23 16)" />
-      <ellipse cx="41" cy="16" rx="2.8" ry="10.5" fill="#ffb8c4" transform="rotate(12 41 16)" />
+      <ellipse cx="41" cy="16" rx="2.8" ry="10.5" fill="#ffb8c4" transform="rotate(12 41 16)" /></>}
       <ellipse cx="32" cy="41" rx="20.5" ry="17" fill={fur} />
       <ellipse cx="32" cy="48" rx="10" ry="7" fill="#fff" opacity=".8" />
       <g className={blink ? 'blink' : undefined} style={{ transformOrigin: '32px 39px' }}>

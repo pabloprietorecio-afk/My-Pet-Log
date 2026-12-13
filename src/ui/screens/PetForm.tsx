@@ -12,6 +12,7 @@ import { SPECIES, SPECIES_ORDER } from '../../domain/eventTypes'
 const SHORT: Record<Species, string> = { other: tl('Otro'), dog: tl('Perro'), cat: tl('Gato'), rabbit: tl('Conejo'), rodent: tl('Hámster'), bird: tl('Pájaro'), reptile: tl('Serpiente') }
 import { rememberPet } from '../nav'
 import { useUsableHeight } from '../layout'
+import { PortraitPicker } from '../PortraitPicker'
 import { DictatedBreed } from '../DictatedBreed'
 import { DictateField } from '../DictateField'
 import { tl } from '../../i18n'
@@ -31,6 +32,8 @@ export function PetForm({ pet }: { pet?: Pet }) {
   const [birth, setBirth] = useState(pet?.birthDate ?? '')
   const [weight, setWeight] = useState('')
   const [photo, setPhoto] = useState(pet?.photo)
+  const [avatarStyle,setAvatarStyle]=useState(pet?.avatarStyle)
+  const [choosingIcon,setChoosingIcon]=useState(false)
   const [photoMenu, setPhotoMenu] = useState(false)
   const [ownerName,setOwnerName]=useState(pet?.ownerName??'')
   const [ownerPhone,setOwnerPhone]=useState(pet?.ownerPhone??'')
@@ -77,7 +80,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
       sex,
       breed: breed.trim() || undefined,
       birthDate: birth || undefined,
-      photo,
+      photo, avatarStyle,
       vet: { name: vetName.trim() || undefined, clinic: clinic.trim() || undefined, phone: phone.trim() || undefined },
       conditions,
       allergies,
@@ -130,7 +133,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                 onClick={() => (photo ? setPhotoMenu(true) : choosePhoto())}
                 aria-label={photo ? tl('Cambiar o quitar la foto') : tl('Añadir foto')}
               >
-                <Avatar large pet={{ photo, species, name }} />
+                <Avatar large pet={{ photo, species, name, breed, speciesName:animal, avatarStyle }} />
                 <span className="badge-cam" aria-hidden="true">
                   📷
                 </span>
@@ -150,6 +153,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                   autoComplete="off"
                 />
               </div>
+              {!photo&&<button type="button" className="portrait-edit" onClick={()=>setChoosingIcon(true)}>{tl('Icono')}</button>}
             </div>
             <Field label={tl('Especie: {0}', SHORT[species])}>
               <div className="species-grid" role="radiogroup" aria-label={tl('Especie')}>
@@ -161,7 +165,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                     aria-checked={species === sp}
                     aria-label={SPECIES[sp].pick}
                     className="species-opt"
-                    onClick={() => {if(sp!==species){setSpecies(sp);setBreed('')}}}
+                    onClick={() => {if(sp!==species){setSpecies(sp);setBreed('');setAvatarStyle(undefined)}}}
                   >
                     {sp==='other'?<span style={{fontSize:'0.75rem'}}>{tl('Otro')}</span>:<PetIllustration species={sp} size={34} />}
                   </button>
@@ -299,6 +303,9 @@ export function PetForm({ pet }: { pet?: Pet }) {
         </button>
       </div>
 
+      {choosingIcon && <Sheet title={tl('Icono')} onClose={()=>setChoosingIcon(false)}>
+        <PortraitPicker pet={{species,breed,speciesName:animal,avatarStyle}} choose={id=>{setAvatarStyle(id);setChoosingIcon(false)}}/>
+      </Sheet>}
       {photoMenu && (
         <Sheet title={tl('Foto')} onClose={() => setPhotoMenu(false)}>
           <button className="btn primary block" onClick={choosePhoto}>

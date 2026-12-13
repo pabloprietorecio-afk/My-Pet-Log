@@ -131,7 +131,17 @@ export class Archive {
     } else await setDoc(target, write(this.user.uid, box))
     return box.iv
   }
-  async addPatient(fields: Pick<Pet, 'name' | 'species' | 'speciesName' | 'ownerName' | 'ownerPhone' | 'breed'>) {
+  async updatePortrait(patient: Patient, avatarStyle?: string) {
+    if (!patient.privateCase) throw Error('private')
+    const pet = { ...patient.snapshot.pet, avatarStyle, updatedAt: new Date().toISOString() }
+    await this.put({ type: 'patient', pet }, patient.version)
+  }
+  async addPatient(
+    fields: Pick<
+      Pet,
+      'name' | 'species' | 'speciesName' | 'avatarStyle' | 'ownerName' | 'ownerPhone' | 'breed'
+    >,
+  ) {
     if (!fields.name) throw Error('name')
     const at = new Date().toISOString(),
       id = 'private-' + randomToken()

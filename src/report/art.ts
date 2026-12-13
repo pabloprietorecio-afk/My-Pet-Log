@@ -11,7 +11,7 @@ export interface ReportArt {
   /** Ilustración del tipo de registro (caja 100×100) o `null` si no hay. */
   type(key: EventKey, emoji?: string): string | null
   /** Avatar ilustrado de la especie (caja 64×64), para mascotas sin foto. */
-  pet(species: Species): string
+  pet(species: Species, breed?: string, speciesName?: string, avatarStyle?: string): string
   /** `@font-face` con la tipografía de la app incrustada (familia «PetLogSans»), para que el HTML se vea igual en cualquier móvil. */
   fontCss?: string
 }

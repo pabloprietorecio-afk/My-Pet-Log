@@ -270,3 +270,29 @@ export function breedMatches(species: Species, query: string, animal = '') {
   }
   return matches.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, 'es')).map((m) => m.name)
 }
+
+// No usar coincidencias parciales para asignar el retrato: «mestizo de pastor» debe seguir siendo libre.
+const canonical = new Map(
+  Object.entries(catalog).map(([species, text]) => [
+    species,
+    new Map(indexed.get(text)!.flatMap((row) => row.keys.map((alias) => [alias, key(row.name)] as const))),
+  ]),
+)
+export function breedKey(species: Species, input = '') {
+  const normalized = key(typeof input === 'string' ? input : '')
+  const match = canonical.get(species)?.get(normalized)
+  if (match) return match
+  if (
+    species === 'dog' &&
+    !/^(golden|podenco|labrador|labradornegro|labradorchocolate|malinois|husky|galgo|cocker|pastorbelga|caniche|doodle|yorkie|teckel|pomerania|chihuahua|bordercollie|beagle|schnauzer|bulldog|mastin|bichon|akita|shiba|pitbull|corgi)$/.test(
+      normalized,
+    )
+  )
+    return ''
+  if (
+    species === 'cat' &&
+    !/^(sphynx|siames|persa|esfinge|mainecoon|bengali|british|angora|europeo|domestico)$/.test(normalized)
+  )
+    return ''
+  return normalized
+}

@@ -1,0 +1,69 @@
+.portrait-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+  gap: 7px;
+  max-height: 46dvh;
+  overflow: auto;
+  padding: 5px;
+}
+.portrait-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 5px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: #fcf1e2;
+  color: #195654;
+}
+.portrait-picker button:hover {
+  border-color: #67b8ac;
+}
+.portrait-picker button[aria-pressed='true'] {
+  background: #cfefe5;
+  border-color: #067466;
+}
+.portrait-picker .automatic {
+  grid-column: 1/-1;
+  aspect-ratio: auto;
+  gap: 12px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.portrait-picker .automatic svg,
+.portrait-choice summary svg {
+  width: 46px;
+  height: 46px;
+}
+.portrait-picker svg {
+  max-width: 68px;
+  max-height: 68px;
+}
+.portrait-choice {
+  margin: 8px 0;
+}
+.portrait-choice summary {
+  cursor: pointer;
+}
+.portrait-choice summary span {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.portrait-edit {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--glass-strong);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  padding: 4px 8px;
+}

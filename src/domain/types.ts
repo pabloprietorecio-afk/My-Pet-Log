@@ -34,6 +34,7 @@ export interface Pet extends Entity {
   name: string
   species: Species
   speciesName?: string
+  avatarStyle?: string
   breed?: string
   sex: Sex
   birthDate?: LocalDate

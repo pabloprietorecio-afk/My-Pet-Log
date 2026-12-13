@@ -84,8 +84,18 @@ try {
   await field('speciesName', 'Alpaca')
   await breed.fill('Mestizo de la sierra')
   await field('ownerName', 'Luis')
+  await standalone.locator('.portrait-choice summary').click()
+  await press('Icono 1')
   await press('Guardar')
   await standalone.getByRole('heading', { name: 'Chispa' }).waitFor()
+  await press('Cambiar icono')
+  assert.equal(
+    await standalone.getByRole('button', { name: 'Icono 1', exact: true }).getAttribute('aria-pressed'),
+    'true',
+  )
+  await press('Automático')
+  await press('Guardar')
+  await standalone.locator('.portrait-picker').waitFor({ state: 'hidden' })
   await standalone.getByText('Alpaca · Mestizo de la sierra', { exact: false }).first().waitFor()
   await press('Nueva cita')
   await field('reason', 'Control de Chispa')

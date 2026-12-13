@@ -821,3 +821,11 @@ form [role='status'] {
   gap: 5px;
   max-width: 100%;
 }
+.planner .slot .avatar {
+  width: 32px;
+  height: 32px;
+}
+.edit-portrait {
+  border-radius: 50%;
+  padding: 2px;
+}

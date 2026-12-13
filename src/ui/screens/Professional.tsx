@@ -9,6 +9,7 @@ import {CaseBadge} from '../CaseBadge'
 import {CLINIC_ENABLED,vetAccess} from '../../clinic/access'
 import {ImportReport} from '../ImportReport'
 import {matchesEntry,matchesText,searchTerms} from '../../domain/clinicalSearch'
+import { PortraitChoice } from '../PortraitPicker'
 import { DictatedBreed } from '../DictatedBreed'
 import { DictateField } from '../DictateField'
 import {useEffect,useMemo,useState} from 'react'
@@ -152,7 +153,7 @@ export function Professional(){
  return <div className="app clinical-app">
  <header className="topbar">{c?<button className="icon-btn" onClick={()=>{setSelected('');setError('')}} aria-label={tl('Volver')}><IconBack/></button>:<Link to="/" className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link>}<h1>{tl('Mimuko Profesional')}</h1></header>
  <main className="screen"><div className="health-scroll">
- <section className={"health-card clinical-hero"+(c?" case-card case-local":"")}><h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2>{c&&<p>{[speciesLabel(c.snapshot.pet.species,c.snapshot.pet.speciesName),c.snapshot.pet.breed].filter(Boolean).join(' · ')}</p>}<p className="hint">{c?<><CaseBadge/> Solo en este dispositivo</>:'Busca por paciente, medicamento o cualquier palabra del historial.'}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
+ <section className={"health-card clinical-hero"+(c?" case-card case-local":"")}>{c&&<Avatar pet={c.snapshot.pet}/>}<h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2>{c&&<p>{[speciesLabel(c.snapshot.pet.species,c.snapshot.pet.speciesName),c.snapshot.pet.breed].filter(Boolean).join(' · ')}</p>}<p className="hint">{c?<><CaseBadge/> Solo en este dispositivo</>:'Busca por paciente, medicamento o cualquier palabra del historial.'}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
  {c&&<OwnerContact caseId={c.id}/>}
  {c&&<ImportReport target={c.id} name={c.snapshot.pet.name} professional/>}
  {!c?<><label className="field"><span className="lbl">{tl('Buscar pacientes o consultas')}</span><DictateField value={query} onChange={setQuery} placeholder={tl('Nombre, medicamento o palabra')}/></label>
@@ -209,21 +210,23 @@ function ConsultEditor({caseId,initial,onClose,author,remember}:{author:AuthorDe
 function NewPatient({patient,onClose,onSave}:{patient?:ProfessionalCase;onClose:()=>void;onSave:(id:string)=>void}){
  const pet=patient?.snapshot.pet
  const [name,setName]=useState(pet?.name??''),[species,setSpecies]=useState<Species>(pet?.species??'dog'),[sex,setSex]=useState<Sex>(pet?.sex??'unknown'),[breed,setBreed]=useState(pet?.breed??''),[birth,setBirth]=useState(pet?.birthDate??''),[allergies,setAllergies]=useState(pet?.allergies.join(', ')??''),[conditions,setConditions]=useState(pet?.conditions.join(', ')??''),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [avatarStyle,setAvatarStyle]=useState(pet?.avatarStyle)
  const [animal,setAnimal]=useState(pet?.speciesName??'')
  const split=(s:string)=>s.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)
  async function save(){
   if(!name.trim()||busy)return
   if(species==='other'&&!animal.trim())return setError(tl('Indica el tipo de animal.'))
   setBusy(true)
-  try{const fields={name:name.trim(),species,speciesName:species==='other'?animal.trim():undefined,sex,breed:breed.trim()||undefined,birthDate:birth||undefined,allergies:split(allergies),conditions:split(conditions)};onSave(patient?await updateProfessionalPatient(patient.id,fields):await createProfessionalPatient(fields))}
+  try{const fields={name:name.trim(),species,avatarStyle,speciesName:species==='other'?animal.trim():undefined,sex,breed:breed.trim()||undefined,birthDate:birth||undefined,allergies:split(allergies),conditions:split(conditions)};onSave(patient?await updateProfessionalPatient(patient.id,fields):await createProfessionalPatient(fields))}
   catch{setError(tl('No se pudo guardar.'));setBusy(false)}
  }
  return <Sheet title={patient?tl('Editar ficha'):tl('Nuevo paciente')} onClose={()=>{if(!busy)onClose()}}>
  <p className="hint">{tl('El propietario no necesita instalar Mimuko para recibir un informe de consulta.')}</p>
  <label className="field"><span className="lbl">{tl('Nombre')}</span><DictateField value={name} onChange={text =>setName(text)} maxLength={100}/></label>
- <div className="two"><label className="field"><span className="lbl">{tl('Especie')}</span><select className="input" value={species} onChange={e=>{setSpecies(e.target.value as Species);setBreed('')}}>{SPECIES_ORDER.map(s=><option key={s} value={s}>{speciesLabel(s)}</option>)}</select></label><label className="field"><span className="lbl">{tl('Sexo')}</span><select className="input" value={sex} onChange={e=>setSex(e.target.value as Sex)}><option value="unknown">{tl('Sin especificar')}</option><option value="male">{tl('Macho')}</option><option value="female">{tl('Hembra')}</option></select></label></div>
+ <div className="two"><label className="field"><span className="lbl">{tl('Especie')}</span><select className="input" value={species} onChange={e=>{setSpecies(e.target.value as Species);setBreed('');setAvatarStyle(undefined)}}>{SPECIES_ORDER.map(s=><option key={s} value={s}>{speciesLabel(s)}</option>)}</select></label><label className="field"><span className="lbl">{tl('Sexo')}</span><select className="input" value={sex} onChange={e=>setSex(e.target.value as Sex)}><option value="unknown">{tl('Sin especificar')}</option><option value="male">{tl('Macho')}</option><option value="female">{tl('Hembra')}</option></select></label></div>
  {species==='other'&&<label className="field"><span className="lbl">{tl('Tipo de animal')}</span><DictateField maxLength={80} value={animal} onChange={setAnimal}/></label>}
  <label className="field"><span className="lbl">{tl('Raza')}</span><DictatedBreed species={species} animal={animal} value={breed} onChange={setBreed}/></label>
+ {!pet?.photo&&<PortraitChoice pet={{species,breed,speciesName:animal,avatarStyle}} choose={setAvatarStyle}/>}
  <label className="field"><span className="lbl">{tl('Nacimiento')}</span><input type="date" max={toLocalDate(new Date())} className="input" value={birth} onChange={e=>setBirth(e.target.value)}/></label>
  <label className="field"><span className="lbl">{tl('Alergias')}</span><DictateField multiline rows={2} value={allergies} onChange={text =>setAllergies(text)}/></label>
  <label className="field"><span className="lbl">{tl('Patologías')}</span><DictateField multiline rows={2} value={conditions} onChange={text =>setConditions(text)}/></label>

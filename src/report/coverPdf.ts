@@ -164,7 +164,7 @@ export async function drawCover(doc: jsPDF, m: ReportModel, art?: ReportArt) {
   if (!drewPhoto) {
     const bg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 250"><defs><linearGradient id="av" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#ffe9cf"/><stop offset="1" stop-color="#ffd5a6"/></linearGradient></defs><rect width="250" height="250" rx="30" fill="url(#av)"/></svg>`
     await icon(doc, bg, 0, 0, H.photo)
-    await icon(doc, art ? art.pet(p.speciesKey) : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${pawPath(50, 56, 26)}" fill="#f2a65e"/></svg>`, 0, 0, H.photo)
+    await icon(doc, art ? art.pet(p.speciesKey,p.breed,p.speciesName,p.avatarStyle) : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${pawPath(50, 56, 26)}" fill="#f2a65e"/></svg>`, 0, 0, H.photo)
   }
 
   // Títulos (bloque centrado en vertical)

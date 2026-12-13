@@ -13,17 +13,17 @@ import {
 } from 'react'
 import type { EventKey, Pet } from '../domain/types'
 import { IconClose } from './icons'
-import { PetIllustration } from './art/pets'
+import { PortraitImage } from './art/Portrait'
 import { tl } from '../i18n'
 
 export const tint = (key: EventKey): CSSProperties => ({ ['--tint' as string]: `var(--t-${key})` })
 
 // ─── Avatar ──────────────────────────────────────────────────────────────
 
-export function Avatar({ pet, large }: { pet: Pick<Pet, 'photo' | 'species' | 'name'>; large?: boolean }) {
+export function Avatar({ pet, large }: { pet: Pick<Pet, 'photo' | 'species' | 'name' | 'breed' | 'speciesName' | 'avatarStyle'>; large?: boolean }) {
   return (
     <span className={`avatar${large ? ' lg' : ''} ${pet.species}`} aria-hidden="true">
-      {pet.photo ? <img src={pet.photo} alt="" /> : <PetIllustration species={pet.species} />}
+      <PortraitImage pet={pet}/>
     </span>
   )
 }

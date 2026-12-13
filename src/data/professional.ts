@@ -17,7 +17,7 @@ export async function importClinicalCase(snapshot:ClinicalSnapshot):Promise<stri
   const id=newId();await repo.db.professionalCases.add({id,snapshot,notes:[],createdAt:now,updatedAt:now});return id
  }).then(id=>{repo.touch();return id})
 }
-type PatientFields = Pick<Pet,'name'|'species'|'speciesName'|'sex'|'breed'|'birthDate'|'conditions'|'allergies'>
+type PatientFields = Pick<Pet,'name'|'species'|'speciesName'|'avatarStyle'|'sex'|'breed'|'birthDate'|'conditions'|'allergies'>
 export async function updateProfessionalPatient(id:string,fields:PatientFields){
  await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
   const c=await repo.db.professionalCases.get(id)

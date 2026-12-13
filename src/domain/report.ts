@@ -153,6 +153,8 @@ export interface ReportModel {
     name: string
     species: string
     speciesKey: Species
+    speciesName?: string
+    avatarStyle?: string
     photo?: string
     breed?: string
     sex: string
@@ -518,6 +520,8 @@ export function buildReport(input: ReportInput): ReportModel {
       name: pet.name,
       species: pet.species === 'other' && pet.speciesName ? pet.speciesName : SPECIES[pet.species]?.pick ?? pet.species,
       speciesKey: pet.species,
+      speciesName: pet.speciesName,
+      avatarStyle: pet.avatarStyle,
       photo: pet.photo || undefined,
       breed: pet.breed || undefined,
       sex: SEX[pet.sex],
