@@ -116,5 +116,5 @@ Las hojas inferiores tienen título, botón de cerrar visible y la acción princ
 2. *Detalle después, nunca antes.* Intensidad/nota/foto se añaden tras registrar.
 3. *Sin diagnóstico.* El informe solo cuenta y ordena; los textos fijos son neutros y hay un pie que lo declara.
 4. *Gráficas como SVG propio.* Un solo código para app, HTML y PDF; sin librería de gráficos ni red.
-5. *Sin cloud, sin analítica, sin cuentas.* No hay llamadas de red en la app.
+5. *Uso local opcional.* La sincronización, las funciones clínicas, los anuncios y el análisis opcional de imágenes usan servicios externos. Consulta la política de privacidad.
 6. *Honestidad de alcance.* Lo no implementado figura en el README como pendiente.

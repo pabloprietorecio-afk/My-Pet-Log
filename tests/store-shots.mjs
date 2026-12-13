@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Capturas para la ficha de Google Play (1080×1920). Datos de ejemplo de una perra ficticia «Luna».
 import { chromium } from 'playwright-core'
 const BASE = 'http://localhost:5199/'
@@ -11,7 +12,7 @@ const L = {
   pt: { cond: 'Insuficiência renal', med: 'Benazepril', note: 'Depois do passeio' },
 }
 const langs = (process.env.LANGS ?? 'es,en,fr,de,it,pt').split(',')
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: chromePath, args: ['--no-sandbox'] })
 for (const lang of langs) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, locale: lang, colorScheme: 'light' })
   const page = await ctx.newPage()

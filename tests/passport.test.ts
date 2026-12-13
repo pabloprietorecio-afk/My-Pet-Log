@@ -120,3 +120,10 @@ it('admite rótulos partidos y evita confundir columnas de la página V',()=>{
  expect(parsePassport('Fecha de colocación o lectura\ndel transpondedor\n01/02/2025')).toEqual({chipDate:['2025-02-01']})
  expect(parsePassport('V. Antirrábica\nFabricante y nombre\nProducto: ABC\nLot: X123')).toEqual({lot:['X123']})
 })
+it('acepta varios cortes y acentos ausentes en el rótulo del chip',()=>{
+ expect(parsePassport('Fecha de\ncolocacion o\nlectura* del\ntranspondedor\n02/04/2025')).toEqual({chipDate:['2025-04-02']})
+})
+it('recupera una fila numerada y una pegatina explícita sin mezclar el inicio y fin de validez',()=>{
+ expect(parsePassport('V. Antirrábica\nFabricante: Laboratorios Ejemplo\nProducto: Ejemplo R\nLot: C123\n(1) 01/01/2025 | (2) 22/01/2025 | (3) 01/01/2026')).toEqual({manufacturer:['Laboratorios Ejemplo'],product:['Ejemplo R'],lot:['C123'],date:['2025-01-01'],validUntil:['2026-01-01']})
+ expect(parsePassport('V. Antirrábica\n1 01/01/2025\n2 22/01/2025\n3 01/01/2024')).toEqual({})
+})

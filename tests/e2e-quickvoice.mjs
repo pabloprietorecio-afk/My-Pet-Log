@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Ventana flotante «Anotar por voz» (atajo del icono) en Chrome: node tests/e2e-quickvoice.mjs
 // Requiere `npm run dev -- --port 5199`. En el navegador se abre con #/voz-rapida (en Android, QuickVoiceActivity).
 import { chromium } from 'playwright-core'
@@ -8,7 +9,7 @@ fs.mkdirSync(OUT, { recursive: true })
 let fails = 0
 const ok = (c, m) => (console.log(c ? '  ✓' : '  ✗', m), c || fails++)
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: chromePath, args: ['--no-sandbox'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const page = await ctx.newPage()
 const errs = []

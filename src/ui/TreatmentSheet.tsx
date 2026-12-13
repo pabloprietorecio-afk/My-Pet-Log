@@ -40,10 +40,20 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
   const [maximum,setMaximum]=useState(range ? String(range.max) : '')
   const clearRange=()=>{setMinimum('');setMaximum('')}
   const [unitChanged,setUnitChanged] = useState(false)
+  const [check,setCheck]=useState('')
+  const recheck=!treatment || unitChanged || name.trim()!==treatment.name.trim() || Number(dose.replace(',','.'))!==treatment.dose
   const save = async () => {
     const d = Number(dose.trim().replace(',', '.'))
     if (!name.trim()) return setError(tl('Escribe el nombre del medicamento.'))
     if (!/^(?:\d+[.,]?\d*|[.,]\d+)$/.test(dose.trim()) || !Number.isFinite(d) || d <= 0) return setError(tl('Escribe una dosis válida.'))
+    if(recheck){
+      const repeat=Number(check.trim().replace(',','.'))
+      if(!/^(?:\d+[.,]?\d*|[.,]\d+)$/.test(check.trim()) || repeat<=0 || !Number.isFinite(repeat))
+        return setError('Vuelve a leer la receta e introduce la cantidad por toma en la comprobación.')
+      if(repeat!==d)return setError((repeat/d>=9.99 || d/repeat>=9.99)
+        ? 'Las cantidades difieren al menos unas diez veces. Comprueba la coma decimal y la unidad en la receta.'
+        : 'Las cantidades no coinciden. Comprueba la receta y corrige la cantidad por toma.')
+    }
     if (mode === 'scheduled' && times.length === 0) return setError(tl('Añade al menos una hora.'))
     if (end && end < start) return setError(tl('La fecha de fin es anterior al inicio.'))
     const hasRange=!!(minimum.trim() || maximum.trim())
@@ -124,7 +134,7 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
         <label htmlFor="tr-name" className="lbl">
           {tl('Medicamento')}
         </label>
-        <DictateField id="tr-name" value={name} onChange={text => {setName(text);clearRange()}} placeholder={tl('p. ej. Prednisona')} autoFocus={!treatment} />
+        <DictateField id="tr-name" value={name} onChange={text => {setName(text);clearRange();setCheck('')}} placeholder={tl('p. ej. Prednisona')} autoFocus={!treatment} />
       </div>
       <div className="two">
         <div className="field">
@@ -137,13 +147,17 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
           <label htmlFor="tr-unit" className="lbl">
             {tl('Unidad')}
           </label>
-          <select id="tr-unit" className="input" value={unit} onChange={(e) => {clearRange();setUnitChanged(true);setUnit(e.target.value);setDose('');setError('Unidad modificada. Introduce de nuevo la dosis según la receta.')}}>
+          <select id="tr-unit" className="input" value={unit} onChange={(e) => {clearRange();setCheck('');setUnitChanged(true);setUnit(e.target.value);setDose('');setError('Unidad modificada. Introduce de nuevo la dosis según la receta.')}}>
             {[...new Set([...DOSE_UNITS, unit])].map((u) => (
               <option key={u}>{u}</option>
             ))}
           </select>
         </div>
       </div>
+      {recheck&&<label className="field">
+        <span className="lbl">Vuelve a leer la receta y repite la cantidad por toma ({unit})</span>
+        <input id="tr-check" className="input" autoComplete="off" inputMode="decimal" value={check} onChange={e=>setCheck(e.target.value)}/>
+      </label>}
       <details open={!!range}>
         <summary>Intervalo de la receta por kg (opcional)</summary>
         <p>Solo si el veterinario lo ha indicado para esta mascota, medicamento y concentración. Para una cantidad fija por kg, repite el valor en ambos campos.</p>

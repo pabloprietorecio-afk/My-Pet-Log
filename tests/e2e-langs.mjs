@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Recorre las pantallas principales en cada idioma: sin scroll vertical, sin texto que se salga en horizontal
 // y sin restos en español a la vista. Uso: npm run dev -- --port 5199  y después  node tests/e2e-langs.mjs
 import { chromium } from 'playwright-core'
@@ -9,7 +10,7 @@ const ROUTES = ['gastos', 'hoy', 'historial', 'medicacion', 'graficas', 'informe
 // Palabras españolas que no deberían verse en otros idiomas (sí en los ejemplos de voz, que van en español).
 const ES = /\b(Hoy|Historial|Gráficas|Informe|Ajustes|Mascota|Añadir|Registro|Consejos|Tomas)\b/
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: chromePath, args: ['--no-sandbox'] })
 const problems = []
 for (const lang of LANGS) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, locale: lang })

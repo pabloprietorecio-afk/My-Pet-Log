@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Prueba de Consejos: recorre todas las fichas de cada especie, temas, deslizamiento y enlaces a fuentes.
 // Uso: npm run dev -- --port 5199  y después  node tests/e2e-tips.mjs
 import { chromium } from 'playwright-core'
@@ -10,7 +11,7 @@ const ok = (cond, msg) => {
   else fails.push(msg)
   console.log(cond ? '  ✓' : '  ✗', msg)
 }
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: chromePath, args: ['--no-sandbox'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-ES' })
 const page = await ctx.newPage()
 const errors = []

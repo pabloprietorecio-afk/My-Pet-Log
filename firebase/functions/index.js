@@ -33,14 +33,49 @@ async function templateStatus(waba,token,create){
  if(!submitted.ok)throw Error('No se pudo solicitar la plantilla')
  return (await submitted.json()).status||'PENDING'
 }
+const authorization=id=>db.collection('clinicWhatsAppConsents').doc(id)
+const fingerprint=(id,phone)=>hash(JSON.stringify([id,phone]))
+function approved(record,grant,id,phone){
+ return record?.active && record.owner===grant.get('owner') && record.reader===grant.get('reader')
+  && record.destination===fingerprint(id,phone)
+}
+async function ownerConsent(req){
+ const {grant:id,phone,active}=req.data
+ if(!req.auth?.uid||typeof id!=='string'||!/^[-\w]{1,80}$/.test(id))throw new HttpsError('invalid-argument','Permiso no válido.')
+ return db.runTransaction(async tx=>{
+  const ref=authorization(id)
+  const [g,old]=await tx.getAll(db.doc('clinicalGrants/'+id),ref)
+  if(g.get('owner')!==req.auth.uid)throw new HttpsError('permission-denied','Solo el dueño puede autorizar avisos.')
+  if(active===undefined)return {authorized:!!old.get('active'),suffix:old.get('suffix')??''}
+  if(typeof active!=='boolean'||(active&&(!g.get('active')||g.get('expiresAt').toMillis()<=Date.now())))throw new HttpsError('failed-precondition','Permiso no vigente.')
+  let normalized=''
+  if(active){
+   try{normalized=normalizePhone(phone)}catch{throw new HttpsError('invalid-argument','Teléfono no válido.')}
+   if(approved(old.data(),g,id,normalized))return {authorized:true,suffix:normalized.slice(-3)}
+  }
+  const version=randomBytes(16).toString('hex')
+  const record={owner:req.auth.uid,reader:g.get('reader'),active,version,method:'owner-app-v1',updatedAt:FieldValue.serverTimestamp(),
+   destination:active?fingerprint(id,normalized):null,suffix:normalized.slice(-3)}
+  tx.set(ref,record)
+  tx.create(ref.collection('events').doc(version),record)
+  return {authorized:active,suffix:record.suffix}
+ })
+}
 export const clinicWhatsApp=onCall({region},async req=>{
+ if(req.data?.action==='ownerConsent')return ownerConsent(req)
  const uid=await professional(req),input=req.data??{},sender=channel(uid)
  if(input.action==='history'){
   const [list,account]=await Promise.all([jobs.where('uid','==',uid).get(),sender.get()])
+  const groups=[...new Set(list.docs.filter(d=>d.get('state')==='pending'&&d.get('consentVersion')).map(d=>d.get('group')))]
+  const versions=new Map()
+  for(let i=0;i<groups.length;i+=100){
+   const records=await db.getAll(...groups.slice(i,i+100).map(authorization))
+   for(const record of records)if(record.get('active'))versions.set(record.id,record.get('version'))
+  }
   return {items:list.docs.map(d=>{
-   const {date,time,days,state,scheduled}=d.data()
+   const {date,time,days,state,scheduled,consentVersion}=d.data()
    const paused=state==='pending'&&account.get('template')!=='APPROVED'
-   return {date,time,days,state:paused?'paused':state,scheduled}
+   return {date,time,days,state:state==='pending'&&(!consentVersion||versions.get(d.get('group'))!==consentVersion)?'unauthorized':paused?'paused':state,scheduled}
   }).sort((a,b)=>b.scheduled-a.scheduled)}
  }
  if(input.action==='status'){
@@ -76,21 +111,34 @@ export const clinicWhatsApp=onCall({region},async req=>{
    revision=note.get('iv')??null
   }
   const mark=()=>tx.set(version,{sequence:(stamp.get('sequence')??0)+1,updatedAt:FieldValue.serverTimestamp(),cancelled:!input.enabled,iv:revision})
-  if(!input.enabled){mark();refs.forEach(ref=>tx.delete(ref));return}
+  if(!input.enabled){
+   if(input.legacy===true||group==='local'){
+    const matches=await tx.get(jobs.where('note','==',input.id))
+    const own=matches.docs.filter(d=>d.get('uid')===uid&&d.get('group')!==group)
+    for(const d of own){
+     const prior=hash(JSON.stringify([uid,d.get('group'),input.id]))
+     tx.set(db.collection('clinicWhatsAppVersions').doc(prior),{sequence:FieldValue.increment(1),cancelled:true,iv:d.get('iv')??null,updatedAt:FieldValue.serverTimestamp()})
+     tx.delete(d.ref)
+    }
+   }
+   mark();refs.forEach(ref=>tx.delete(ref));return
+  }
   if(group==='local')throw new HttpsError('failed-precondition','Se requiere una ficha compartida.')
   if(stamp.get('cancelled')&&stamp.get('iv')===input.iv)throw new HttpsError('failed-precondition','Aviso cancelado.')
-  if(input.consent!==true)throw new HttpsError('failed-precondition','Falta autorización para los avisos.')
+  const consent=(await tx.get(authorization(group))).data()
   const connection=await tx.get(sender)
   if(!connection.exists||connection.get('template')!=='APPROVED')throw new HttpsError('failed-precondition','Conecta WhatsApp Business.')
-  let iv=null
+  let iv=null,permission
   if(group!=='local'){
    const grant=db.doc('clinicalGrants/'+group)
    const [g,n]=await tx.getAll(grant,grant.collection('consultations').doc(input.id))
    if(g.get('reader')!==uid||!g.get('active')||g.get('expiresAt').toMillis()<=Date.now()||n.get('author')!==uid||n.get('iv')!==input.iv)throw new HttpsError('failed-precondition','La consulta ha cambiado.')
+   permission=g
    iv=input.iv
   }
   let phone,dates
   try{phone=normalizePhone(input.phone);dates=reminderDates(input.date,input.zone)}catch{throw new HttpsError('invalid-argument','Revisa fecha, zona horaria y teléfono.')}
+  if(!approved(consent,permission,group,phone))throw new HttpsError('failed-precondition','El dueño debe autorizar este teléfono en Dar acceso a veterinario.')
   const time=input.time||''
   if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new HttpsError('invalid-argument','Hora no válida.')
   mark()
@@ -98,7 +146,7 @@ export const clinicWhatsApp=onCall({region},async req=>{
    const ref=refs[index],prev=previous[index].data(),trigger=dates.find(d=>d.days===days)
    if(!trigger){if(prev?.due)tx.delete(ref);continue}
    if(prev?.date===input.date&&prev?.time===time&&prev?.phone===phone&&['claimed','sent','unknown'].includes(prev?.state))continue
-   tx.set(ref,{uid,group,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation'),phoneId:connection.get('phoneId')})
+   tx.set(ref,{uid,group,consentVersion:consent.version,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation'),phoneId:connection.get('phoneId')})
   }
  })
  return {}
@@ -133,6 +181,13 @@ export const clinicWhatsAppSignup=onRequest({region,secrets:['META_APP_SECRET']}
  }catch{res.status(400).json({error:'No se pudo vincular el número. Inicia de nuevo la conexión desde Mimuko.'})}
 })
 export const sendClinicWhatsApp=onSchedule({region,schedule:'every 5 minutes',timeZone:'UTC'},async()=>{
+ // The outcome of an interrupted request is ambiguous. Never automatically resend it.
+ const stuck=await jobs.where('state','==','claimed').get()
+ for(const d of stuck.docs){
+  if((d.get('claimedAt')??d.updateTime.toMillis())>Date.now()-600000)continue
+  await d.ref.update({state:'unknown',claim:FieldValue.delete(),phone:FieldValue.delete()},{lastUpdateTime:d.updateTime})
+   .catch(e=>{if(e.code!==9&&e.code!==5)throw e})
+ }
  const batch=await jobs.where('due','<=',Date.now()).orderBy('due').limit(200).get()
  for(const doc of batch.docs){
   const task=await db.runTransaction(async tx=>{
@@ -148,12 +203,13 @@ export const sendClinicWhatsApp=onSchedule({region,schedule:'every 5 minutes',ti
    {
     const grant=db.doc('clinicalGrants/'+j.group)
     const [g,n]=await tx.getAll(grant,grant.collection('consultations').doc(j.note))
-    valid=g.get('active')&&g.get('reader')===j.uid&&g.get('expiresAt').toMillis()>Date.now()&&n.get('iv')===j.iv
+    const consent=(await tx.get(authorization(j.group))).data()
+    valid=approved(consent,g,j.group,j.phone)&&consent.version===j.consentVersion&&n.get('author')===j.uid&&g.get('active')&&g.get('reader')===j.uid&&g.get('expiresAt').toMillis()>Date.now()&&n.get('iv')===j.iv
    }
    if(!valid){fail();return}
    // Claim before contacting Meta. An ambiguous network failure must not duplicate a reminder.
    const claim=randomBytes(16).toString('hex')
-   tx.update(doc.ref,{due:FieldValue.delete(),state:'claimed',claim,sender:c.generation})
+   tx.update(doc.ref,{due:FieldValue.delete(),state:'claimed',claimedAt:Date.now(),claim,sender:c.generation})
    return {j,c,claim}
   })
   if(!task)continue

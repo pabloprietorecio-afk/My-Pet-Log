@@ -13,6 +13,7 @@ const d: Record<string, string> = {
  "Revisar": "Prüfen",
  "Añadir y revisar otro registro": "Hinzufügen und weiteren Eintrag prüfen",
  "Válida hasta": "Gültig bis",
+ "Si falta el microchip, gira la página 90° y vuelve a escanear el código de barras.": "Wenn der Chip fehlt, drehe die Seite um 90° und scanne den Barcode erneut.",
  "Girar y volver a leer": "Drehen und erneut lesen",
  "Código de barras": "Strichcode",
  "Dar de alta con una foto": "Mit Foto anlegen",

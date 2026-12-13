@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Prueba de especies: crea una mascota de cada especie nueva y comprueba sus botones y unidad de peso.
 // Uso: npm run dev -- --port 5199  y después  node tests/e2e-species.mjs
 import { chromium } from 'playwright-core'
@@ -10,7 +11,7 @@ const ok = (cond, msg) => {
   else fails.push(msg)
   console.log(cond ? '  ✓' : '  ✗', msg)
 }
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: chromePath, args: ['--no-sandbox'] })
 const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-ES', timezoneId: 'Europe/Madrid' })).newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))

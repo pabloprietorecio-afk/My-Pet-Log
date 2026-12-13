@@ -1,3 +1,5 @@
+import {getApp} from 'firebase/app'
+import {getFunctions,httpsCallable} from 'firebase/functions'
 import * as Actions from '../icons'
 import {invitationLink, invitationText} from '../../clinic/invite'
 import {useEffect,useState} from 'react'
@@ -85,6 +87,7 @@ export function ClinicOwner(){
   <small>{active?tl('Caduca el {0}',formatDateTime(r.expiresAt.toDate().toISOString())):tl('Acceso finalizado')}</small>{!g&&<p className="hint">{tl('Permiso recuperado de la cuenta; no se dispone de su clave en este dispositivo.')}</p>}
   {g&&active&&<div className="two"><button className="btn" disabled={busy||!r.version} onClick={()=>setCode(grantCode(g))}><Actions.IconShare/> {tl('Invitar')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{await refreshGrant(g);await refresh(session.uid)})}><Actions.IconRefresh/> {tl('Actualizar')}</button></div>}
   {g&&<button className="btn block" disabled={busy} onClick={()=>void run(async()=>setNotes(await ownerAccess().consultations(g)))}><Actions.IconDoc/> {tl('Consultas')}</button>}
+  {active&&<OwnerReminders key={r.id} grant={r.id}/>}
   {active&&<button className="btn danger block" disabled={busy} onClick={async()=>{if(await confirmDialog(tl('¿Revocar el acceso de {0}?',name)))await run(async()=>{await revokeGrant(r.id);await refresh(session.uid)})}}><Actions.IconClose/> {tl('Revocar acceso')}</button>}</article>
  })}</section></>}
  {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status">{message}</p>}
@@ -92,4 +95,26 @@ export function ClinicOwner(){
  {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.')}</p><input className="input" aria-label="Enlace de invitación" readOnly value={invitationLink(code)}/><button className="btn primary block" onClick={()=>void run(async()=>{const text=invitationText(subject.name,code);if(!await openExternal(whatsappUrl(text)))await shareText(tl('Invitación de Mimuko'),text)})}><Actions.IconChat/> Enviar por WhatsApp</button><button className="btn primary block" onClick={()=>void shareText(tl('Invitación de Mimuko'),invitationText(subject.name,code))}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(invitationText(subject.name,code))}><Actions.IconCopy/> {tl('Copiar texto')}</button></Sheet>}
  {notes&&<Sheet title={tl('Consultas')} onClose={()=>setNotes(null)}>{notes.length===0&&<p>{tl('Sin datos')}</p>}{notes.map(n=><section className="health-card" key={n.id}><b>{n.name} · {n.clinic}</b><small>{formatDateTime(n.at)}</small><p className="health-note">{[n.reason,n.findings,n.assessment,n.plan,n.followup].filter(Boolean).join('\n\n')}</p><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'pdf')}><Actions.IconShare/> {tl('Compartir informe en PDF')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'html')}><Actions.IconShare/> {tl('Compartir archivo HTML')}</button><button className="btn" disabled={busy} onClick={()=>void exportNote(n,'text')}><Actions.IconShare/> {tl('Compartir resumen de texto')}</button></section>)}</Sheet>}
  </div>
+}
+
+function OwnerReminders({grant}:{grant:string}){
+ const [phone,setPhone]=useState(''),[status,setStatus]=useState(''),[saving,setSaving]=useState(false)
+ async function save(active?:boolean){
+  setSaving(true)
+  try{
+   const call=httpsCallable<Record<string,unknown>,{authorized:boolean;suffix:string}>(getFunctions(getApp('mimuko-clinic-owner'),'europe-west1'),'clinicWhatsApp')
+   const {data}=await call({action:'ownerConsent',grant,...(active===undefined?{}:{active,phone})})
+   setStatus(data.authorized?'Autorizado para el número terminado en '+data.suffix+'.':'Sin autorización para enviar avisos.')
+   setPhone('')
+  }catch{setStatus('No se pudo confirmar el permiso. Revisa la conexión y el número con prefijo internacional.')}
+  finally{setSaving(false)}
+ }
+ return <details onToggle={e=>{if(e.currentTarget.open&&!saving)void save()}}>
+  <summary>Recordatorios por WhatsApp</summary>
+  <p>Autorizo a este profesional a enviarme por WhatsApp (Meta) recordatorios de citas cinco días antes y el día anterior. Este permiso solo vale para esta ficha. Si cambio o retiro el número, la clínica tendrá que reprogramar los avisos pendientes.</p>
+  <label>Mi teléfono con prefijo internacional<input className="input" type="tel" value={phone} disabled={saving} maxLength={24} onChange={e=>setPhone(e.target.value)}/></label>
+  <button className="btn" disabled={saving||!phone.trim()} onClick={()=>void save(true)}>Autorizar este número</button>
+  <button className="btn" disabled={saving} onClick={()=>void save(false)}>Retirar autorización de WhatsApp</button>
+  <p role="status">{status}</p>
+ </details>
 }

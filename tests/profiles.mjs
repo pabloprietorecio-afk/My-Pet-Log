@@ -1,7 +1,8 @@
+import {chromePath} from './chrome.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
+  executablePath: chromePath,
   args: ['--no-sandbox'],
 })
 const page = await browser.newPage({ viewport: { width: 360, height: 740 }, locale: 'es-ES' })

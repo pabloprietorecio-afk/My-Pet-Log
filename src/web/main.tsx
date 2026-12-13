@@ -533,7 +533,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
             })
           } catch {
             setWarning(
-              'Cita guardada. No se pudo confirmar el cambio del aviso de WhatsApp. Comprueba el aviso con la clínica antes de volver a enviarlo.',
+              'Cita guardada. No se pudo confirmar el cambio del aviso de WhatsApp. Comprueba que el dueño ha autorizado ese teléfono en los permisos de la app.',
             )
           }
         }
@@ -624,6 +624,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           </button>
         </nav>
         <div className="desk">
+          {!demo&&view!=='management'&&<ReminderHistory key={user.uid} alertsOnly/>}
           {view === 'presvet' ? (
             ready ? (
               <Presvet archive={archive} patients={patients} start={rxPatient} />

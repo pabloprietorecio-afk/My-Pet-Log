@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Gastos y facturas: lista, estadísticas, hoja de nuevo gasto (con factura «compartida» simulada) y exportación.
 // Uso: npm run dev -- --port 5199  y después  node tests/e2e-expenses.mjs
 import { chromium } from 'playwright-core'
@@ -11,7 +12,7 @@ const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 let pass = 0
 const fails = []
 const ok = (c, m) => { if (c) pass++; else fails.push(m); console.log(c ? '  ✓' : '  ✗', m) }
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: chromePath, args: ['--no-sandbox'] })
 const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, locale: LANG === 'es' ? 'es-ES' : LANG })
 const page = await ctx.newPage()
 const errors = []
