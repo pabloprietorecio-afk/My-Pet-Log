@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import sharp from 'sharp'
 
 // Integer millionths of a dollar. Reserve more than the maximum cost of five
-// bounded images, the fixed prompt/schema and 2200 completion tokens.
+// bounded images, the fixed prompt/schema and 4096 completion tokens.
 export const hold = 20000
 const defaultLimit = 20000000
 const hash = (s) => createHash('sha256').update(s).digest('hex')
@@ -33,7 +33,8 @@ export function sanitize(result) {
   const clean = (row, keys) => {
     const values = {}
     for (const k of keys) {
-      const v = typeof row?.[k] === 'string' ? row[k].trim() : ''
+      let v = typeof row?.[k] === 'string' ? row[k].trim() : ''
+      if(k==='species') v = ({gato:'cat',gata:'cat',felina:'cat',felino:'cat',perro:'dog',perra:'dog',canina:'dog',canino:'dog'})[v.toLowerCase()] ?? v.toLowerCase()
       if (!v || v.length > 120 || /[\x00-\x1f]/.test(v)) continue
       if (k === 'species' && !['dog', 'cat', 'rabbit', 'bird', 'rodent', 'reptile', 'other'].includes(v)) continue
       if (k === 'sex' && !['male', 'female'].includes(v)) continue
@@ -88,30 +89,56 @@ export function cost(usage) {
   if (!Number.isSafeInteger(i) || i <= 0 || i > 100000 || !Number.isSafeInteger(o) || o < 0) return null
   return Math.ceil((i + 5 * o) / 10)
 }
+function providerError(status, message) {
+  // Do not return or log provider messages. They may echo submitted values.
+  if (status === 401) return 'Clave rechazada. Comprueba que has pegado la clave completa de Mimuko.'
+  if (status === 403) return 'Permiso denegado por Anthropic. Revisa el acceso del espacio de trabajo al modelo.'
+  if (status === 404) return 'Claude Haiku 5.5 no se encontró para esta cuenta.'
+  if (status === 429) return 'Límite de uso o velocidad alcanzado. Revisa los límites de la cuenta.'
+  if (status >= 500) return 'El servicio de Anthropic no está disponible temporalmente.'
+  if (/credit balance|billing|insufficient credit/i.test(message)) return 'Anthropic indica un problema de saldo o facturación.'
+  if (/schema|output_config|structured output/i.test(message)) return 'La API rechazó el formato de respuesta estructurada.'
+  if (/image|jpeg|base64/i.test(message)) return 'La API rechazó el formato de la imagen.'
+  if (/model/i.test(message)) return 'El modelo solicitado no está disponible o no admite estos parámetros.'
+  return 'Anthropic rechazó la petición.'
+}
+
 export async function invoke(pages, key, send = fetch) {
-  const response = await send('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    signal: AbortSignal.timeout(65000),
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: 'claude-haiku-5-5',
-      max_tokens: 2200,
-      system: instruction,
-      messages: [
-        { role: 'user', content: [...pages, { type: 'text', text: 'Extract this passport for user review.' }] },
-      ],
-      output_config: { format: { type: 'json_schema', schema } },
-    }),
-  })
-  if (!response.ok) return { rejected: response.status >= 400 && response.status < 500 }
-  const { content, usage, stop_reason } = await response.json()
-  let result = null
-  if (stop_reason === 'end_turn') {
-    try {
-      result = sanitize(JSON.parse(content.find((b) => b.type === 'text').text))
-    } catch {}
+  const request = {
+    model: 'claude-haiku-5-5',
+    max_tokens: 4096,
+    system: instruction,
+    messages: [{ role: 'user', content: [...pages, { type: 'text', text: 'Extract this passport for user review.' }] }],
+    output_config: { format: { type: 'json_schema', schema } },
   }
-  return { usage, result }
+  const signal = AbortSignal.timeout(65000)
+  const post = () => send('https://api.anthropic.com/v1/messages', {
+    method: 'POST', signal, redirect: 'error',
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
+  let response = await post()
+  let body = await response.json?.().catch(() => null)
+  // Only retry an explicit format rejection, never a possibly billed timeout.
+  if (response.status === 400 && /schema|output_config|structured output/i.test(body?.error?.message || '')) {
+    delete request.output_config
+    request.system += ' Return only a single JSON object conforming to this schema: ' + JSON.stringify(schema)
+    response = await post()
+    body = await response.json?.().catch(() => null)
+  }
+  if (!response.ok) return {
+    rejected: response.status >= 400 && response.status < 500,
+    diagnostic: 'HTTP ' + response.status + ' · ' + providerError(response.status, body?.error?.message || ''),
+  }
+  const { content, usage, stop_reason } = body || {}
+  if (stop_reason !== 'end_turn') return {usage,diagnostic:stop_reason==='max_tokens'?
+    'Claude agotó el límite de salida.':stop_reason==='refusal'?'Claude rechazó la lectura.':'Respuesta incompleta de Claude.'}
+  let result = null
+  try {
+    const text=content.filter(b=>b.type==='text').map(b=>b.text).join('').trim()
+    result = sanitize(JSON.parse(text.replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,'')))
+  } catch {}
+  return { usage, result, diagnostic: result ? undefined : 'La respuesta de Claude no contiene una ficha válida.' }
 }
 const month = () => new Date().toISOString().slice(0, 7)
 const config = (db) => db.doc('passportVision/config')

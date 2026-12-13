@@ -26,7 +26,10 @@ if gcloud secrets versions list MIMUKO_ANTHROPIC_KEY --project="$project" --filt
 else
   read -rsp 'Pega la clave de Anthropic de Mimuko y pulsa Intro (entrada oculta): ' key </dev/tty
   echo
-  [[ "$key" == sk-ant-* ]] || { echo 'Formato de clave inesperado.' >&2; exit 1; }
+  key="${key%$'\r'}"
+  key="${key#"${key%%[![:space:]]*}"}"
+  key="${key%"${key##*[![:space:]]}"}"
+  [[ "$key" =~ ^sk-ant-[a-zA-Z0-9_-]{30,}$ ]] || { echo 'Formato de clave inesperado.' >&2; exit 1; }
   printf '%s' "$key" | node functions/check-passport.mjs
   printf '%s' "$key" | cli functions:secrets:set MIMUKO_ANTHROPIC_KEY --data-file - --non-interactive
   unset key
