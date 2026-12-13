@@ -1244,6 +1244,21 @@ const d: Record<string, string> = {
  "Cambiar o añadir mascota": "Tier wechseln oder hinzufügen",
  "General": "Allgemein",
  "Datos y privacidad": "Daten und Datenschutz",
- "{0}, {1}. Cambiar de mascota": "{0}, {1}. Tier wechseln"
+ "{0}, {1}. Cambiar de mascota": "{0}, {1}. Tier wechseln",
+ "Concentración (mg/ml, opcional)": "Konzentration (mg/ml, optional)",
+ "Solo si viene en el envase. Sirve para convertir entre mg y ml y comprobar la dosis por kg.": "Nur, wenn sie auf der Verpackung steht. Sie dient zur Umrechnung zwischen mg und ml und zur Prüfung der Dosis pro kg.",
+ "Equivale a {0} {1} por toma.": "Das entspricht {0} {1} pro Gabe.",
+ "⚠ Atención: con esta frecuencia son {0} mg/kg al día, por encima del máximo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Achtung: Mit dieser Häufigkeit sind es {0} mg/kg pro Tag, über dem orientierenden Tagesmaximum von „{1}“ bei {2} ({3} mg/kg pro Tag). Prüfe das Rezept. Wenn der Tierarzt es so verordnet hat, kannst du speichern.",
+ "⚠ Atención: con esta frecuencia son {0} mg/kg al día, por debajo del mínimo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Achtung: Mit dieser Häufigkeit sind es {0} mg/kg pro Tag, unter dem orientierenden Tagesminimum von „{1}“ bei {2} ({3} mg/kg pro Tag). Prüfe das Rezept. Wenn der Tierarzt es so verordnet hat, kannst du speichern.",
+ "{0} mg/kg por toma.": "{0} mg/kg pro Gabe.",
+ "Revisa la concentración: escribe un número mayor que cero o déjala vacía.": "Prüfe die Konzentration: Gib eine Zahl größer als null ein oder lass das Feld leer.",
+ "⚠ Atención: {0} mg/kg por toma queda por encima del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Achtung: {0} mg/kg pro Gabe liegt über dem üblichen Richtbereich für „{1}“ bei {2} ({3}–{4} mg/kg pro Gabe). Prüfe das Dezimalkomma und das Rezept. Wenn der Tierarzt es so verordnet hat, kannst du speichern.",
+ "⚠ Atención: {0} mg/kg por toma queda por debajo del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Achtung: {0} mg/kg pro Gabe liegt unter dem üblichen Richtbereich für „{1}“ bei {2} ({3}–{4} mg/kg pro Gabe). Prüfe das Dezimalkomma und das Rezept. Wenn der Tierarzt es so verordnet hat, kannst du speichern.",
+ "⚠ Atención: la dosis difiere al menos unas diez veces de la pauta anterior ({0} {1}). Comprueba la coma decimal y la unidad.": "⚠ Achtung: Diese Dosis weicht um mindestens etwa das Zehnfache von der vorherigen ab ({0} {1}). Prüfe das Dezimalkomma und die Einheit.",
+ "⚠ Atención: {0} {1} por toma es una cantidad extrema (aviso genérico: Mimuko no tiene rango clínico de este medicamento para esta especie). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Achtung: {0} {1} pro Gabe ist eine extreme Menge (allgemeine Warnung: Mimuko hat für dieses Medikament bei dieser Tierart keinen klinischen Bereich). Prüfe das Dezimalkomma und das Rezept. Wenn der Tierarzt es so verordnet hat, kannst du speichern.",
+ "En gatos, el enrofloxacino no debe superar 5 mg/kg al día por riesgo para la retina.": "Bei Katzen darf Enrofloxacin 5 mg/kg pro Tag nicht überschreiten (Risiko für die Netzhaut).",
+ "El enrofloxacino se usa con cautela en animales en crecimiento; sigue la pauta veterinaria.": "Enrofloxacin wird bei wachsenden Tieren mit Vorsicht eingesetzt; folge den Anweisungen des Tierarztes.",
+ "Rango orientativo habitual de «{0}» en {1}: {2}–{3} mg/kg por toma. Es solo orientativo; manda la pauta veterinaria.": "Üblicher Richtbereich für „{0}“ bei {1}: {2}–{3} mg/kg pro Gabe. Er ist nur ein Richtwert; maßgeblich sind die Anweisungen des Tierarztes.",
+ "Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?": "Prüfe Menge, Dezimalkomma und Einheit anhand des Rezepts. Die Bereiche von Mimuko sind nur Richtwerte. Stimmen sie mit den Anweisungen des Tierarztes überein?"
 }
 export default d

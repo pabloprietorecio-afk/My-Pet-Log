@@ -1244,6 +1244,21 @@ const d: Record<string, string> = {
  "Cambiar o añadir mascota": "Mudar ou adicionar um animal",
  "General": "Geral",
  "Datos y privacidad": "Dados e privacidade",
- "{0}, {1}. Cambiar de mascota": "{0}, {1}. Mudar de animal"
+ "{0}, {1}. Cambiar de mascota": "{0}, {1}. Mudar de animal",
+ "Concentración (mg/ml, opcional)": "Concentração (mg/ml, opcional)",
+ "Solo si viene en el envase. Sirve para convertir entre mg y ml y comprobar la dosis por kg.": "Só se vier na embalagem. Serve para converter entre mg e ml e verificar a dose por kg.",
+ "Equivale a {0} {1} por toma.": "Equivale a {0} {1} por toma.",
+ "⚠ Atención: con esta frecuencia son {0} mg/kg al día, por encima del máximo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Atenção: com esta frequência são {0} mg/kg por dia, acima do máximo diário orientativo de «{1}» em {2} ({3} mg/kg por dia). Verifique a receita. Se o veterinário o indicou assim, pode guardar.",
+ "⚠ Atención: con esta frecuencia son {0} mg/kg al día, por debajo del mínimo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Atenção: com esta frequência são {0} mg/kg por dia, abaixo do mínimo diário orientativo de «{1}» em {2} ({3} mg/kg por dia). Verifique a receita. Se o veterinário o indicou assim, pode guardar.",
+ "{0} mg/kg por toma.": "{0} mg/kg por toma.",
+ "Revisa la concentración: escribe un número mayor que cero o déjala vacía.": "Verifique a concentração: escreva um número maior do que zero ou deixe o campo vazio.",
+ "⚠ Atención: {0} mg/kg por toma queda por encima del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Atenção: {0} mg/kg por toma está acima do intervalo orientativo habitual de «{1}» em {2} ({3}–{4} mg/kg por toma). Verifique a vírgula decimal e a receita. Se o veterinário o indicou assim, pode guardar.",
+ "⚠ Atención: {0} mg/kg por toma queda por debajo del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Atenção: {0} mg/kg por toma está abaixo do intervalo orientativo habitual de «{1}» em {2} ({3}–{4} mg/kg por toma). Verifique a vírgula decimal e a receita. Se o veterinário o indicou assim, pode guardar.",
+ "⚠ Atención: la dosis difiere al menos unas diez veces de la pauta anterior ({0} {1}). Comprueba la coma decimal y la unidad.": "⚠ Atenção: esta dose difere pelo menos cerca de dez vezes da anterior ({0} {1}). Verifique a vírgula decimal e a unidade.",
+ "⚠ Atención: {0} {1} por toma es una cantidad extrema (aviso genérico: Mimuko no tiene rango clínico de este medicamento para esta especie). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Atenção: {0} {1} por toma é uma quantidade extrema (aviso genérico: a Mimuko não tem intervalo clínico deste medicamento para esta espécie). Verifique a vírgula decimal e a receita. Se o veterinário o indicou assim, pode guardar.",
+ "En gatos, el enrofloxacino no debe superar 5 mg/kg al día por riesgo para la retina.": "Nos gatos, a enrofloxacina não deve ultrapassar 5 mg/kg por dia pelo risco para a retina.",
+ "El enrofloxacino se usa con cautela en animales en crecimiento; sigue la pauta veterinaria.": "A enrofloxacina usa-se com cautela em animais em crescimento; siga as indicações do veterinário.",
+ "Rango orientativo habitual de «{0}» en {1}: {2}–{3} mg/kg por toma. Es solo orientativo; manda la pauta veterinaria.": "Intervalo orientativo habitual de «{0}» em {1}: {2}–{3} mg/kg por toma. É apenas orientativo; valem as indicações do veterinário.",
+ "Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?": "Verifique a quantidade, a vírgula decimal e a unidade na receita. Os intervalos da Mimuko são apenas orientativos. Coincidem com as indicações do veterinário?"
 }
 export default d

@@ -98,6 +98,12 @@ export function formatDateTime(iso: ISODateTime): string {
 }
 
 export function formatNumber(n: number, maxFraction = 2): string {
+  if (!Number.isFinite(n)) return String(n)
+  // A positive quantity must never round to "0" (DEF-03: 0,002 ml showed as
+  // 0 ml). Below the requested precision, keep significant digits instead.
+  const abs = Math.abs(n)
+  if (abs > 0 && abs < 10 ** -maxFraction)
+    return new Intl.NumberFormat(locale(), { maximumSignificantDigits: 2 }).format(n)
   return new Intl.NumberFormat(locale(), { maximumFractionDigits: maxFraction }).format(n)
 }
 

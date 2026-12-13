@@ -18,3 +18,9 @@ export function normalizePhone(value){
  if(!/^\+[1-9]\d{7,14}$/.test(phone))throw Error('Teléfono internacional inválido')
  return phone
 }
+
+// Legacy jobs keep their document id until the next scheduling.
+export function reminderHistoryItem(id,data,state){
+ const {date,time,days,scheduled}=data
+ return {id:data.alertId??id,date,time,days,state,scheduled}
+}

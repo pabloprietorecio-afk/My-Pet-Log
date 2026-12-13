@@ -1244,6 +1244,21 @@ const d: Record<string, string> = {
  "Cambiar o añadir mascota": "Switch or add a pet",
  "General": "General",
  "Datos y privacidad": "Data and privacy",
- "{0}, {1}. Cambiar de mascota": "{0}, {1}. Switch pet"
+ "{0}, {1}. Cambiar de mascota": "{0}, {1}. Switch pet",
+ "Concentración (mg/ml, opcional)": "Concentration (mg/ml, optional)",
+ "Solo si viene en el envase. Sirve para convertir entre mg y ml y comprobar la dosis por kg.": "Only if it is printed on the packaging. It converts between mg and ml and checks the dose per kg.",
+ "Equivale a {0} {1} por toma.": "That is {0} {1} per dose.",
+ "⚠ Atención: con esta frecuencia son {0} mg/kg al día, por encima del máximo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Warning: at this frequency that is {0} mg/kg per day, above the orientative daily maximum for “{1}” in {2} ({3} mg/kg per day). Check the prescription. If your vet prescribed it this way, you can save.",
+ "⚠ Atención: con esta frecuencia son {0} mg/kg al día, por debajo del mínimo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Warning: at this frequency that is {0} mg/kg per day, below the orientative daily minimum for “{1}” in {2} ({3} mg/kg per day). Check the prescription. If your vet prescribed it this way, you can save.",
+ "{0} mg/kg por toma.": "{0} mg/kg per dose.",
+ "Revisa la concentración: escribe un número mayor que cero o déjala vacía.": "Check the concentration: enter a number above zero or leave it empty.",
+ "⚠ Atención: {0} mg/kg por toma queda por encima del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Warning: {0} mg/kg per dose is above the usual indicative range for “{1}” in {2} ({3}–{4} mg/kg per dose). Check the decimal point and the prescription. If your vet prescribed it this way, you can save.",
+ "⚠ Atención: {0} mg/kg por toma queda por debajo del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Warning: {0} mg/kg per dose is below the usual indicative range for “{1}” in {2} ({3}–{4} mg/kg per dose). Check the decimal point and the prescription. If your vet prescribed it this way, you can save.",
+ "⚠ Atención: la dosis difiere al menos unas diez veces de la pauta anterior ({0} {1}). Comprueba la coma decimal y la unidad.": "⚠ Warning: this dose differs by at least about ten times from the previous one ({0} {1}). Check the decimal point and the unit.",
+ "⚠ Atención: {0} {1} por toma es una cantidad extrema (aviso genérico: Mimuko no tiene rango clínico de este medicamento para esta especie). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Warning: {0} {1} per dose is an extreme amount (generic warning: Mimuko has no clinical range for this medicine in this species). Check the decimal point and the prescription. If your vet prescribed it this way, you can save.",
+ "En gatos, el enrofloxacino no debe superar 5 mg/kg al día por riesgo para la retina.": "In cats, enrofloxacin must not exceed 5 mg/kg per day because of the risk to the retina.",
+ "El enrofloxacino se usa con cautela en animales en crecimiento; sigue la pauta veterinaria.": "Enrofloxacin is used with caution in growing animals; follow your vet’s instructions.",
+ "Rango orientativo habitual de «{0}» en {1}: {2}–{3} mg/kg por toma. Es solo orientativo; manda la pauta veterinaria.": "Usual indicative range for “{0}” in {1}: {2}–{3} mg/kg per dose. It is only indicative; your vet’s instructions prevail.",
+ "Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?": "Check the amount, the decimal point and the unit against the prescription. Mimuko’s ranges are only indicative. Do they match your vet’s instructions?"
 }
 export default d

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {normalizePhone,reminderDates} from './reminders.js'
+import {normalizePhone,reminderDates,reminderHistoryItem} from './reminders.js'
 
 test('avisos a las diez locales antes y después del cambio de hora de Madrid',()=>{
  const jobs=reminderDates('2027-03-30','Europe/Madrid',new Date('2027-03-01'))
@@ -20,4 +20,9 @@ test('rechaza fecha, zona y teléfono inválidos',()=>{
 test('conserva el día local en la línea de cambio de fecha',()=>{
  const [job]=reminderDates('2027-04-10','Pacific/Kiritimati',new Date('2027-04-01'))
  assert.equal(new Date(job.due).toISOString(),'2027-04-04T20:00:00.000Z')
+})
+
+test('el historial expone el id del aviso sin teléfono ni datos personales',()=>{
+ const item=reminderHistoryItem('abc123',{date:'2026-12-20',time:'10:00',days:1,scheduled:123,phone:'+34600123456',note:'x',group:'y'},'failed')
+ assert.deepEqual(item,{id:'abc123',date:'2026-12-20',time:'10:00',days:1,state:'failed',scheduled:123})
 })

@@ -3,11 +3,12 @@ import {useEvents,useEventTypes,usePet} from '../data/hooks'
 import { repo } from '../data/instance'
 import { SPECIES, DOSE_UNITS } from '../domain/eventTypes'
 import type { ScheduleMode, Treatment } from '../domain/types'
-import { isValidTime, toLocalDate } from '../domain/time'
+import { formatNumber, isValidTime, toLocalDate } from '../domain/time'
+import { evaluateDose } from '../domain/dose'
 import { Field, Seg, Sheet, confirmDialog, useToast } from './components'
 import { IconTrash } from './icons'
 import { DictateField } from './DictateField'
-import { tl } from '../i18n'
+import { lowerName, tl } from '../i18n'
 
 const EVERY: { value: number; label: string }[] = [
   { value: 1, label: tl('Cada día') },
@@ -40,6 +41,7 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
   const [maximum,setMaximum]=useState(range ? String(range.max) : '')
   const clearRange=()=>{setMinimum('');setMaximum('')}
   const [unitChanged,setUnitChanged] = useState(false)
+  const [concentration,setConcentration] = useState('')
   const [check,setCheck]=useState('')
   const recheck=!treatment || unitChanged || name.trim()!==treatment.name.trim() || Number(dose.replace(',','.'))!==treatment.dose
   const save = async () => {
@@ -64,20 +66,60 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
     if(hasRange && range && (range.species!==pet?.species || range.speciesName!==pet.speciesName) &&
        !await confirmDialog('La especie ha cambiado. ¿Has revisado el intervalo con el veterinario?',{confirmLabel:'Sí, revisado',danger:false}))return
     const prescribedRange=hasRange && pet ? {min,max,species:pet.species,speciesName:pet.speciesName,unit} : undefined
+    const concText=concentration.trim()
+    const conc=Number(concText.replace(',','.'))
+    if((unit==='mg' || unit==='ml') && concText && (!/^(?:\d+[.,]?\d*|[.,]\d+)$/.test(concText) || !Number.isFinite(conc) || conc<=0))
+      return setError(tl('Revisa la concentración: escribe un número mayor que cero o déjala vacía.'))
+    const concentrationMgMl=(unit==='mg' || unit==='ml') && concText ? conc : undefined
     const outside=!!(kg && hasRange && (d/kg<min-Number.EPSILON*min || d/kg>max+Number.EPSILON*max))
     const previous = treatment && treatment.name.trim().toLowerCase() === name.trim().toLowerCase() ? treatment : undefined
-    const ratio = previous && previous.unit === unit ? d / previous.dose : 1
+    const evaluation = pet ? evaluateDose({
+      name: name.trim(), dose: d, unit, species: pet.species, weightKg: kg,
+      previous: previous ? {dose: previous.dose, unit: previous.unit} : undefined,
+      concentrationMgMl,
+      dosesPerDay: mode === 'scheduled' && times.length ? times.length : undefined,
+      prescribedRange: hasRange ? {min, max, unit} : undefined,
+    }) : undefined
+    const speciesName = pet ? lowerName(SPECIES[pet.species].label) : ''
+    const doseWarnings = (evaluation?.warnings ?? []).map(w => {
+      if (w.kind === 'above-orientative-range' && w.range)
+        return tl('⚠ Atención: {0} mg/kg por toma queda por encima del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.mgPerKg ?? 0), name.trim(), speciesName, formatNumber(w.range.min), formatNumber(w.range.max))
+      if (w.kind === 'above-daily-range' && w.range)
+        return tl('⚠ Atención: con esta frecuencia son {0} mg/kg al día, por encima del máximo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.dailyMgPerKg ?? 0), name.trim(), speciesName, formatNumber(w.range.dailyMax))
+      if (w.kind === 'below-daily-range' && w.range)
+        return tl('⚠ Atención: con esta frecuencia son {0} mg/kg al día, por debajo del mínimo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.dailyMgPerKg ?? 0), name.trim(), speciesName, formatNumber(w.range.dailyMin))
+      if (w.kind === 'below-orientative-range' && w.range)
+        return tl('⚠ Atención: {0} mg/kg por toma queda por debajo del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.mgPerKg ?? 0), name.trim(), speciesName, formatNumber(w.range.min), formatNumber(w.range.max))
+      if (w.kind === 'tenfold-vs-previous' && previous)
+        return tl('⚠ Atención: la dosis difiere al menos unas diez veces de la pauta anterior ({0} {1}). Comprueba la coma decimal y la unidad.', formatNumber(previous.dose), previous.unit)
+      return tl('⚠ Atención: {0} {1} por toma es una cantidad extrema (aviso genérico: Mimuko no tiene rango clínico de este medicamento para esta especie). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.value ?? d), w.unit ?? unit)
+    })
+    const caution = evaluation?.range?.caution === 'enrofloxacin-cat'
+      ? tl('En gatos, el enrofloxacino no debe superar 5 mg/kg al día por riesgo para la retina.')
+      : evaluation?.range?.caution === 'enrofloxacin-young'
+        ? tl('El enrofloxacino se usa con cautela en animales en crecimiento; sigue la pauta veterinaria.')
+        : undefined
+    const equivalent = concentrationMgMl && evaluation
+      ? unit === 'ml' && evaluation.doseMg !== undefined
+        ? tl('Equivale a {0} {1} por toma.', formatNumber(evaluation.doseMg), 'mg') + (evaluation.mgPerKg !== undefined ? ' ' + tl('{0} mg/kg por toma.', formatNumber(evaluation.mgPerKg)) : '')
+        : unit === 'mg' && evaluation.doseMl !== undefined
+          ? tl('Equivale a {0} {1} por toma.', formatNumber(evaluation.doseMl), 'ml')
+          : undefined
+      : undefined
     const warnings = [
+      ...doseWarnings,
       outside && 'Atención. La cantidad queda fuera del intervalo indicado. Consulta al veterinario antes de administrarla.',
       hasRange && 'Intervalo de la receta: '+min+' a '+max+' '+unit+'/kg por toma.',
+      !hasRange && evaluation?.range && evaluation.mgPerKg !== undefined && tl('Rango orientativo habitual de «{0}» en {1}: {2}–{3} mg/kg por toma. Es solo orientativo; manda la pauta veterinaria.', name.trim(), speciesName, formatNumber(evaluation.range.min), formatNumber(evaluation.range.max)),
+      caution,
       unitChanged && 'Cambio de unidad. No se convierte la cantidad automáticamente. Revisa la concentración.',
-      (ratio >= 9.99 || ratio <= 0.1001) && 'La dosis difiere al menos unas diez veces de la anterior. Comprueba la coma decimal.',
       previous && 'Pauta anterior: '+previous.dose+' '+previous.unit,
       name.trim()+' · '+d+' '+unit+' por toma para '+(pet?.name??'tu mascota')+' ('+(pet?SPECIES[pet.species].pick:'')+')',
+      equivalent,
       kg && weight ? kg+' kg ('+weight.at.slice(0,10)+') · '+Number((d/kg).toPrecision(5))+' '+unit+'/kg' : 'Sin peso disponible para calcular la dosis por kg.',
-      'Comprueba la cantidad, la coma decimal y la unidad con la receta. Mimuko no verifica el rango clínico. ¿Coinciden con la pauta veterinaria?'
+      tl('Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?')
     ]
-    if ((!previous || previous.dose !== d || unitChanged || hasRange || range) && !await confirmDialog(warnings.filter(Boolean).join('\n'),{confirmLabel:'Confirmar dosis',danger:false})) return
+    if ((!previous || previous.dose !== d || unitChanged || hasRange || range || doseWarnings.length > 0) && !await confirmDialog(warnings.filter(Boolean).join('\n'),{confirmLabel:'Confirmar dosis',danger:false})) return
     const data = {
       name: name.trim(),
       dose: d,
@@ -102,6 +144,13 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
     }
   }
 
+  const liveDose = Number(dose.trim().replace(',', '.'))
+  const liveConc = Number(concentration.trim().replace(',', '.'))
+  const liveEquivalent = (unit === 'mg' || unit === 'ml') && liveDose > 0 && liveConc > 0 && Number.isFinite(liveDose) && Number.isFinite(liveConc)
+    ? unit === 'ml'
+      ? { value: liveDose * liveConc, unit: 'mg', mgPerKg: kg ? (liveDose * liveConc) / kg : undefined }
+      : { value: liveDose / liveConc, unit: 'ml', mgPerKg: undefined }
+    : undefined
   const canFinish = treatment && (!treatment.endDate || treatment.endDate >= toLocalDate(new Date()))
 
   return (
@@ -134,7 +183,7 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
         <label htmlFor="tr-name" className="lbl">
           {tl('Medicamento')}
         </label>
-        <DictateField id="tr-name" value={name} onChange={text => {setName(text);clearRange();setCheck('')}} placeholder={tl('p. ej. Prednisona')} autoFocus={!treatment} />
+        <DictateField id="tr-name" value={name} onChange={text => {setName(text);clearRange();setCheck('');setConcentration('')}} placeholder={tl('p. ej. Prednisona')} autoFocus={!treatment} />
       </div>
       <div className="two">
         <div className="field">
@@ -154,6 +203,21 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
           </select>
         </div>
       </div>
+      {(unit === 'mg' || unit === 'ml') && (
+        <div className="field">
+          <label htmlFor="tr-concentration" className="lbl">
+            {tl('Concentración (mg/ml, opcional)')}
+          </label>
+          <input id="tr-concentration" className="input" autoComplete="off" inputMode="decimal" value={concentration} onChange={(e) => setConcentration(e.target.value)} placeholder="50" />
+          <p className="hint">{tl('Solo si viene en el envase. Sirve para convertir entre mg y ml y comprobar la dosis por kg.')}</p>
+          {liveEquivalent && (
+            <p className="hint" role="status">
+              {tl('Equivale a {0} {1} por toma.', formatNumber(liveEquivalent.value), liveEquivalent.unit)}
+              {liveEquivalent.mgPerKg !== undefined && <> {tl('{0} mg/kg por toma.', formatNumber(liveEquivalent.mgPerKg))}</>}
+            </p>
+          )}
+        </div>
+      )}
       {recheck&&<label className="field">
         <span className="lbl">Vuelve a leer la receta y repite la cantidad por toma ({unit})</span>
         <input id="tr-check" className="input" autoComplete="off" inputMode="decimal" value={check} onChange={e=>setCheck(e.target.value)}/>
