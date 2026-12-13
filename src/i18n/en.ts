@@ -13,6 +13,7 @@ const d: Record<string, string> = {
  "Revisar": "Review",
  "Añadir y revisar otro registro": "Add and review another record",
  "Válida hasta": "Valid until",
+ "Si falta el microchip, gira la página 90° y vuelve a escanear el código de barras.": "If the microchip is missing, rotate the page 90° and rescan the barcode.",
  "Girar y volver a leer": "Rotate and rescan",
  "Código de barras": "Barcode",
  "Dar de alta con una foto": "Register from a photo",

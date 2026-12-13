@@ -55,8 +55,7 @@ export function Reminder({ phone, previous }: { phone?: string; previous?: strin
   return (
     <label>
       <span>
-        <input type="checkbox" name="remind" value={previous || phone} defaultChecked={!!previous} /> El dueño
-        autoriza avisos de WhatsApp al {previous || phone} cinco días antes y el día anterior a la cita.
+        <input type="checkbox" name="remind" value={previous || phone} defaultChecked={!!previous} /> Solicitar avisos de WhatsApp al {previous || phone} cinco días antes y el día anterior a la cita. El dueño debe autorizar este teléfono en los permisos de la app.
       </span>
     </label>
   )

@@ -90,7 +90,7 @@ export const isDate = (k: Key) => k === 'date' || k === 'validUntil' || k.endsWi
 export function parsePassport(text: string) {
   const options: Partial<Record<Key, string[]>> = {}
   const table = /antirr[aá]bica|rabies|contra la rabia|fabricante y nombre/i.test(text)
-  const lines = text.replace(/(fecha de colocaci[oó]n o lectura\*?)\s*\r?\n\s*(del transpondedor)/gi,'$1 $2')
+  const lines = text.replace(/fecha\s+de\s+colocaci[oó]n\s+o\s+lectura\s*\*?\s+del\s+transpondedor/gi,'Fecha de colocación o lectura del transpondedor')
     .split(/\r?\n/)
     .map((x) =>
       x
@@ -152,6 +152,23 @@ export function parsePassport(text: string) {
     if (!v || v.length > 120 || (k === 'microchip' && !/^\d{15}$/.test(v))) return
     const list = (options[k] ??= [])
     if (!list.includes(v)) list.push(v)
+  }
+  if(table){
+    // Accept only explicit sticker labels. Never infer a product from the column heading.
+    for(const line of lines){
+      const label=line.match(/^(producto|vacuna|vaccine|product|fabricante|manufacturer)\s*[:：]\s*(.{4,70})$/i)
+      if(!label||!/^[\p{L}\d][\p{L}\d .®+()-]*[\p{L}\d®)]$/u.test(label[2])||
+        /^(?:y |nombre|lote|fecha|batch|product|manufacturer|valida)|\b(?:lot|exp|fabricante|vacuna|batch|vaccine)\b/i.test(fold(label[2])))continue
+      const key=/fabricante|manufacturer/i.test(label[1])?'manufacturer':'product'
+      const values=(options[key]??=[])
+      if(!values.includes(label[2]))values.push(label[2])
+    }
+    // Page V: vaccination, valid from, valid until. Reject incomplete or ambiguous rows.
+    const cells=[...text.matchAll(/(?:^|[\s|])(?:\(([123])\)|([123])[.):]?)\s*[:.-]?\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})(?=$|[\s|])/gm)]
+    if(cells.length===3&&cells.every((c,i)=>Number(c[1]||c[2])===i+1)){
+      const [given,start,end]=cells.map(c=>passportDate(c[3]))
+      if(given&&start&&end&&given<=start&&start<=end){add('date',given);add('validUntil',end)}
+    }
   }
   for (const line of lines) {
     const norm = fold(line)

@@ -1,3 +1,4 @@
+import {ReminderHistory} from '../ReminderHistory'
 import {Team} from '../../web/Team'
 import {PassportButton,PassportForm} from '../Passport'
 import type {Scan} from '../../domain/passport'
@@ -125,7 +126,7 @@ export function Professional(){
   if(!await confirmDialog('¿Eliminar del archivo profesional '+names+' y sus consultas locales? La historia del dueño y su permiso se conservan.'))return
   setBusy(true);setError('')
   try{
-   const reminders=rows.flatMap(row=>row.notes.filter(n=>n.reminderPhone).map(n=>({id:n.id,grant:n.reminderGrant??row.shared?.grantId})))
+   const reminders=rows.flatMap(row=>row.notes.filter(n=>n.reminderPhone||row.shared&&!n.reminderGrant||n.reminderGrant&&n.followup).map(n=>({id:n.id,legacy:!n.reminderGrant,grant:n.reminderGrant??row.shared?.grantId})))
    if(reminders.length){
     const uid=await vetAccess().uid()
     if(rows.some(r=>r.shared&&r.shared.reader!==uid))throw Error()
@@ -175,6 +176,7 @@ export function Professional(){
    <button onClick={()=>{setPanel('Consultas');setFilter('')}}><IconDoc/>{tl('Consultas')}</button>
    <button onClick={()=>setPanel('Gestión')}><IconGear/>{tl('Gestión')}</button>
  </nav>}
+ {reader&&panel!=='Gestión'&&<ReminderHistory key={reader} alertsOnly/>}
  {panel&&<Sheet title={tl(panel)} onClose={()=>setPanel(null)}>
    {panel==='Equipo'?<Team key={reader} uid={reader} name={author.author} clinic={author.clinic}/>:panel==='Gestión'?<>
      <button className="btn block" onClick={()=>navigate('/perfiles')}><IconGear/>{tl('Cambiar de perfil')}</button>
@@ -241,18 +243,21 @@ function ConsultEditor({caseId,initial,onClose,author,remember}:{author:AuthorDe
   if(!when||!data.author.trim()||!data.reason.trim())return
   setBusy(true)
   try{const at=initial&&when===toInputDateTime(initial.at)?initial.at:fromInputDateTime(when);const fields={...data,reminderPhone:''}
-   const identity=(fields.reminderPhone||initial?.reminderPhone)?await vetAccess().professionalSession():null
-   if((fields.reminderPhone||initial?.reminderPhone)&&!identity)throw Error()
-   const saved=initial?{...initial,...fields,at}:await appendProfessionalNote(caseId,fields,at)
-   if(initial)await updateProfessionalNote(caseId,saved)
-   else remember({author:data.author,clinic:data.clinic})
-   if(identity){
-    const ok=await queueReminder(identity.uid,{id:saved.id,date:saved.followup,time:saved.followupTime,phone:fields.reminderPhone})
-    if(!ok)await confirmDialog('Consulta guardada. El cambio de avisos está pendiente de sincronización.')
+   if(initial?.reminderPhone){
+    const identity=await vetAccess().professionalSession()
+    const row=await repo.db.professionalCases.get(caseId)
+    if(!identity||!row||(row.shared&&row.shared.reader!==identity.uid))throw Error()
+    const ok=await queueReminder(identity.uid,{id:initial.id,grant:initial.reminderGrant??row.shared?.grantId,legacy:!initial.reminderGrant})
+    if(!ok){
+     setError('Cancelación de WhatsApp pendiente. Comprueba la conexión y vuelve a guardar.')
+     setBusy(false);return
+    }
    }
+   if(initial)await updateProfessionalNote(caseId,{...initial,...fields,at})
+   else {await appendProfessionalNote(caseId,fields,at);remember({author:data.author,clinic:data.clinic})}
    onClose()}catch{setError(tl('No se pudo guardar.'));setBusy(false)}
  }
- return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}><p className="hint">{tl('Identidad del autor no verificada por Mimuko. Documento redactado por su autor, no generado como recomendación médica por la app.')}</p> {!initial?.booking&&<Assistant data={data} apply={v=>setData(d=>({...d,...v}))} reasonMax={180} />} {fields.map(([key,label])=><label className="field" key={key}><span className="lbl">{label}</span>{['findings','assessment','plan'].includes(key)?<DictateField multiline rows={3} maxLength={5000} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>:<DictateField maxLength={180} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>}</label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value,followupTime:e.target.value?d.followupTime:''}))}/></label>{data.followup&&<label className="field">Hora de la cita<input className="input" type="time" value={data.followupTime} onChange={e=>setData(d=>({...d,followupTime:e.target.value}))}/></label>}{data.followup&&<p>Los avisos de WhatsApp requieren una ficha compartida activa.</p>} {error&&<p className="error">{error}</p>}<button className="btn primary block" disabled={busy||!data.author.trim()||!data.reason.trim()} onClick={()=>void save()}><Actions.IconCheck/> {tl('Guardar')}</button></Sheet>
+ return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}><p className="hint">{tl('Identidad del autor no verificada por Mimuko. Documento redactado por su autor, no generado como recomendación médica por la app.')}</p> {!initial?.booking&&<Assistant data={data} apply={v=>setData(d=>({...d,...v}))} reasonMax={180} />} {fields.map(([key,label])=><label className="field" key={key}><span className="lbl">{label}</span>{['findings','assessment','plan'].includes(key)?<DictateField multiline rows={3} maxLength={5000} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>:<DictateField maxLength={180} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>}</label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value,followupTime:e.target.value?d.followupTime:''}))}/></label>{data.followup&&<label className="field">Hora de la cita<input className="input" type="time" value={data.followupTime} onChange={e=>setData(d=>({...d,followupTime:e.target.value}))}/></label>}{initial?.reminderPhone&&<p>Guardar la copia local cancelará los avisos de esta consulta. Para reprogramarlos, edita la ficha compartida.</p>}{data.followup&&<p>Los avisos de WhatsApp requieren una ficha compartida activa.</p>} {error&&<p className="error">{error}</p>}<button className="btn primary block" disabled={busy||!data.author.trim()||!data.reason.trim()} onClick={()=>void save()}><Actions.IconCheck/> {tl('Guardar')}</button></Sheet>
 }
 
 function NewPatient({initial,patient,onClose,onSave}:{initial:boolean;patient?:ProfessionalCase;onClose:()=>void;onSave:(id:string)=>void}){

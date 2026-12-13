@@ -18,7 +18,7 @@ La configuración separada hosting.clinic.json define / y /admin. Comprueba el d
 
 ## Pruebas
 
-Ejecuta `npm test` y `node --test firebase/functions/*.test.js`. Para la integración instala las dependencias de firebase/test y firebase/functions. Como en el flujo firebase.yml, instala firebase-admin@14.6.0 en un directorio temporal indicado por MIMUKO_TEST_ADMIN_DIR. CHROME_BIN debe apuntar a Chromium o Chrome. Desde la raíz ejecuta en emuladores vacíos
+Ejecuta `npm test` y `node --test firebase/functions/*.test.js`. Para la integración instala las dependencias de firebase/test y firebase/functions. Como en el flujo firebase.yml, instala firebase-admin@14.6.0 en un directorio temporal indicado por MIMUKO_TEST_ADMIN_DIR. CHROME_PATH debe apuntar a Chromium o Chrome. Desde la raíz ejecuta en emuladores vacíos
 
 ```sh
 firebase/test/node_modules/.bin/firebase emulators:exec --project demo-petlog --config firebase/firebase.json --only firestore,auth "node firebase/test/clinic-fixtures.mjs && GCLOUD_PROJECT=demo-petlog node --test firebase/functions/metrics.integration.mjs && MIMUKO_CLINIC_FIXTURES=1 npx vitest run tests/clinical-emulator.test.ts && node tests/web-clinic.mjs"

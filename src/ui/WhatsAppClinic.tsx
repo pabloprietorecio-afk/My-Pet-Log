@@ -37,5 +37,5 @@ export function ReminderChoice({caseId,phone,onChange}:{caseId:string;phone:stri
  },[caseId])
  if(!sender&&!phone)return null
  return <label className="health-check"><input type="checkbox" checked={!!phone} disabled={!phone&&(!recipient||!sender)} onChange={e=>onChange(e.target.checked?recipient:'')}/>
- <span>{recipient||phone?'El dueño autoriza avisos por WhatsApp al '+(phone||recipient)+' cinco días antes y el día anterior.':'Añade el teléfono del dueño para activar los avisos.'}</span></label>
+ <span>{recipient||phone?'Solicitar avisos por WhatsApp al '+(phone||recipient)+' cinco días antes y el día anterior. El dueño debe autorizar este número en los permisos de la app.':'Añade el teléfono del dueño para activar los avisos.'}</span></label>
 }

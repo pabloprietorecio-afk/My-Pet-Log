@@ -1,6 +1,7 @@
+import {chromePath} from './chrome.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || '/usr/bin/google-chrome',args:['--no-sandbox']})
+const browser = await chromium.launch({executablePath:chromePath,args:['--no-sandbox']})
 try {
  const p=await browser.newPage({viewport:{width:390,height:844},locale:'es-ES'})
  p.setDefaultTimeout(8000)
@@ -26,6 +27,10 @@ try {
  await p.locator('#tr-name').fill('Prueba')
  const dose=p.locator('#tr-dose')
  await dose.fill('5')
+ await p.locator('#tr-check').fill('0,5')
+ await p.getByText('Guardar tratamiento',{exact:true}).click()
+ await p.getByText(/Las cantidades difieren/).waitFor()
+ await p.locator('#tr-check').fill('5')
  await p.locator('summary').filter({hasText:'Intervalo de la receta'}).click()
  await p.getByLabel('Mínimo (mg/kg)').fill('0,5')
  await p.getByLabel('Máximo (mg/kg)').fill('0,5')
@@ -37,6 +42,7 @@ try {
  await p.getByRole('radio',{name:/^Tratamientos/}).click()
  await p.getByRole('list',{name:'Tratamientos'}).getByRole('listitem').first().click()
  await dose.fill('50')
+ await p.locator('#tr-check').fill('50')
  await submit.click()
  assert.match(await dialog.innerText(),/diez veces/)
  assert.match(await dialog.innerText(),/fuera del intervalo/)
@@ -44,6 +50,7 @@ try {
  await p.locator('#tr-unit').selectOption('ml')
  assert.equal(await dose.inputValue(),'')
  await dose.fill('1')
+ await p.locator('#tr-check').fill('1')
  await submit.click()
  assert.match(await dialog.innerText(),/Cambio de unidad/)
  await dialog.getByText('Cancelar',{exact:true}).click()

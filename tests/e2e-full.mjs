@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Prueba funcional completa en Chrome a tamaño de móvil, simulando el teclado de Android
 // (al enfocar un campo la ventana encoge, como con adjustResize).
 // Uso: npm run dev -- --port 5199  y después  node tests/e2e-full.mjs
@@ -22,7 +23,7 @@ const ok = (cond, msg) => {
 }
 const section = (t) => console.log('\n' + t)
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: chromePath, args: ['--no-sandbox'] })
 const ctx = await browser.newContext({
   viewport: { width: W, height: H },
   deviceScaleFactor: 2,
@@ -233,6 +234,7 @@ await page.locator('.sheet-foot').getByRole('button', { name: 'Guardar tratamien
 ok(await page.getByRole('alert').isVisible(), 'tratamiento sin nombre avisa')
 await kb(page.getByLabel('Medicamento'), 'Prednisona', 'Tratamiento: medicamento')
 await kb(page.getByLabel('Dosis'), '5', 'Tratamiento: dosis')
+await page.locator('#tr-check').fill('5')
 await page.getByLabel('Nueva hora').fill('00:01')
 await page.getByRole('button', { name: 'Añadir', exact: true }).click()
 await page.getByLabel('Nueva hora').fill('23:59')
@@ -257,6 +259,7 @@ ok(await page.getByRole('list', { name: 'Tomas de hoy' }).getByText('Omitida').i
 await page.getByRole('radio', { name: /^Tratamientos/ }).click()
 await page.getByRole('list', { name: 'Tratamientos' }).getByRole('listitem').first().click()
 await kb(page.getByLabel('Dosis'), '2,5', 'Editar dosis')
+await page.locator('#tr-check').fill('2,5')
 await page.locator('.sheet-foot').getByRole('button', { name: 'Guardar tratamiento' }).click()
 await page.getByRole('button',{name:'Confirmar dosis'}).click()
 await wait(400)

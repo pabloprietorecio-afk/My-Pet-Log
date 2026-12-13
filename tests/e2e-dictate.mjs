@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Dictado en los campos de nota con la onda (como en A Chess Way): node tests/e2e-dictate.mjs
 // Requiere `npm run dev -- --port 5199`. Simula el reconocimiento de voz y usa el micro falso de Chrome (un pitido).
 import { chromium } from 'playwright-core'
@@ -9,7 +10,7 @@ let pass = 0, fails = 0
 const ok = (c, m) => (console.log(c ? '  ✓' : '  ✗', m), c ? pass++ : fails++)
 
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+  executablePath: chromePath,
   args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
 })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid', permissions: ['microphone'] })

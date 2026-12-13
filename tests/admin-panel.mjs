@@ -1,8 +1,9 @@
+import {chromePath} from './chrome.mjs'
 import { chromium } from 'playwright-core'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+  executablePath: chromePath,
   args: ['--no-sandbox'],
 })
 try {

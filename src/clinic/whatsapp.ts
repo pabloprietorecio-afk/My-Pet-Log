@@ -4,7 +4,7 @@ import {repo} from '../data/instance'
 import {vetAccess} from './access'
 
 export type ReminderStatus={date:string;time:string;days:number;state:string}
-type Job={id:string;grant?:string;iv?:string;date?:string;time?:string;phone?:string}
+type Job={id:string;legacy?:boolean;grant?:string;iv?:string;date?:string;time?:string;phone?:string}
 type Pending={uid:string;revision:string|number;zone:string;job:Job}
 export async function whatsapp(action:string,data:Record<string,unknown>={}){
  const service=getFunctions(getApp('mimuko-clinic-vet'),'europe-west1')
@@ -32,7 +32,7 @@ export async function retryReminders(){
  const rows=await repo.db.meta.where('key').startsWith(prefix+uid+':').toArray()
  for(const row of rows){
   const pending=row.value as Pending
-  if(!pending.job.grant)pending.job={id:pending.job.id}
+  if(!pending.job.grant)pending.job={id:pending.job.id,legacy:true}
   await deliver(row.key,pending).catch(()=>false)
  }
 }

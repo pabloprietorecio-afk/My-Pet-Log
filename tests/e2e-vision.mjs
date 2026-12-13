@@ -1,8 +1,9 @@
+import {chromePath} from './chrome.mjs'
 // Dev-server integration test. Only synthetic pages; never contact a live AI provider.
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+  executablePath: chromePath,
   args: ['--no-sandbox'],
 })
 try {

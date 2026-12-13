@@ -1,3 +1,4 @@
+import {chromePath} from './chrome.mjs'
 // Prueba de humo en un Chrome real a tamaño de móvil. Uso: node tests/e2e.mjs
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
@@ -7,7 +8,7 @@ const URL_ = 'http://localhost:5199/'
 const log = (...a) => console.log('•', ...a)
 const errors = []
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: chromePath, args: ['--no-sandbox'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid', acceptDownloads: true })
 const page = await ctx.newPage()
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))

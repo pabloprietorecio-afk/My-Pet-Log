@@ -1,7 +1,8 @@
+import {chromePath} from './chrome.mjs'
 // Run against the Vite dev server. Stub Android OCR only, using a synthetic page.
 import { chromium } from 'playwright-core'
 const b = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+  executablePath: chromePath,
   args: ['--no-sandbox'],
 })
 try {

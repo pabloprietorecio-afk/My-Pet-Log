@@ -1,10 +1,11 @@
+import {chromePath} from './chrome.mjs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import assert from 'node:assert/strict'
 const server = await createServer({ server: { port: 5236, host: '127.0.0.1' } })
 await server.listen()
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME_BIN || '/usr/bin/chromium',
+  executablePath: chromePath,
   args: ['--no-sandbox'],
 })
 try {

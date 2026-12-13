@@ -104,7 +104,7 @@ export function ClinicVet(){
   await archiveSharedCase(current,[saved],{reader:identity.uid,grantId:grant.id,expiresAt:data.expiresAt,version:data.version})
   if(n.reminderPhone||note?.reminderPhone){
    const ok=await queueReminder(identity.uid,{id,iv,grant:grant.id,date:n.followup,time:n.followupTime,phone:n.reminderPhone})
-   if(!ok)setError('Consulta guardada. El cambio de avisos de WhatsApp está pendiente de sincronización.')
+   if(!ok)setError('Consulta guardada. El cambio de avisos de WhatsApp está pendiente de sincronización. Comprueba que el dueño ha autorizado el número en los permisos de la app.')
   }
   await load(grant)
  }

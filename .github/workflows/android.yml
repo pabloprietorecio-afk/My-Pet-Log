@@ -47,7 +47,7 @@ jobs:
         if: github.ref != 'refs/heads/main'
         run: |
           if command -v google-chrome >/dev/null; then
-            export CHROME_BIN=$(command -v google-chrome)
+            export CHROME_PATH=$(command -v google-chrome)
           else
             npx playwright-core install --with-deps chromium
           fi

@@ -1,10 +1,11 @@
+import {chromePath} from './chrome.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 const base=process.env.PETLOG_URL??'http://127.0.0.1:5199/'
 const out=new URL('./.out/mimuko2/',import.meta.url).pathname
 await fs.mkdir(out,{recursive:true})
-const browser=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{}),args:['--no-sandbox']})
+const browser=await chromium.launch({executablePath:chromePath,args:['--no-sandbox']})
 const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,locale:'es-ES',timezoneId:'Europe/Madrid',acceptDownloads:true})
 page.setDefaultTimeout(15000)
 const errors=[]
