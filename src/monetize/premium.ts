@@ -1,6 +1,6 @@
 /**
  * Mimuko Premium: compra única en Google Play (complemento capacitor-plugin-cdv-purchase, Play Billing 9).
- * Quita los anuncios y el límite de mascotas. Sin servidor propio: la compra la confirma Google Play en el teléfono.
+ * Quita los anuncios. Sin servidor propio: la compra la confirma Google Play en el teléfono.
  *
  * El estado se guarda en localStorage para arrancar sin esperar a la tienda; la tienda lo corrige al iniciar.
  */
@@ -48,12 +48,15 @@ export function onPremium(l: Listener): () => void {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let store: any = null
-let started = false
+let startup: Promise<void> | undefined
 
 /** Conecta con Google Play. Sin Google Play (navegador, emulador sin tienda) no hace nada. */
-export async function startPremium(): Promise<void> {
-  if (started || Capacitor.getPlatform() !== 'android') return
-  started = true
+export function startPremium(): Promise<void> {
+  return startup ??= connectStore()
+}
+
+async function connectStore() {
+  if (Capacitor.getPlatform() !== 'android') return
   try {
     const mod = await import('capacitor-plugin-cdv-purchase')
     store = mod.store
