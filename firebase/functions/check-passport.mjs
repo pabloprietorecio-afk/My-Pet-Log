@@ -11,7 +11,7 @@ const apiKey = readFileSync(0,'utf8').trim()
 function fail(reason) {
   console.error('Prueba detenida. ' + reason)
   console.error('No se guardó la clave ni se inició el despliegue.')
-  process.exitCode = 1
+  process.exitCode = reason.startsWith('HTTP 401 ') ? 41 : 1
 }
 try {
   const {result,usage,diagnostic} = await invoke(pages,apiKey)
