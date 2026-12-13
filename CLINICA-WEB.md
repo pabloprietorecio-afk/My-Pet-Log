@@ -37,3 +37,20 @@ En Gestión, las tareas, esperas, ingresos, existencias por lote, presupuestos y
 Equipo requiere desplegar las reglas de Firestore de esta versión. Usa el identificador de cuenta mostrado dentro de Equipo. Lectura permite consultar horarios. Gestión de agenda permite reservar y liberar salas. Solo el responsable concede y retira permisos. El equipo comparte identificadores, horas y números de sala. Las reservas son de 30 minutos y se gestionan por separado de las citas clínicas. El personal no obtiene acceso a fichas, tareas privadas ni datos financieros. Validar permisos primero en un proyecto de prueba.
 
 La configuración de WhatsApp Business sigue requiriendo un número autorizado y una plantilla aprobada. Verifica con una clínica de prueba la recepción, reprogramación y cancelación de avisos antes de habilitarlos para clientes.
+
+## Piloto de comunicación PRESVET
+
+La web y «Abrir clínica en la nube» de Android incluyen la pestaña PRESVET. Desde Pacientes también se puede abrir «Comunicaciones PRESVET» con el paciente seleccionado. Este piloto prepara altas de antibióticos para animales de compañía en la modalidad de otras formas farmacéuticas. No expide recetas ni transmite al Ministerio.
+
+1. Selecciona la ficha y crea una comunicación. Verifica los datos del prescriptor, el código de especie y el medicamento. La consulta opcional a CIMAVet envía únicamente el código nacional. Si falla, consulta el catálogo oficial y completa los campos manualmente.
+2. Guarda el borrador o confirma los datos para prepararlo. Los registros y los índices de duplicados están cifrados por cuenta. Cuando la dispensación sea de botiquín se permite omitir el número de receta y se exceptúa el control de duplicados. La antigüedad mostrada se cuenta desde la fecha de prescripción. El color de aviso desde el día 12 es un recordatorio interno.
+3. Selecciona comunicaciones pendientes de un mismo prescriptor y tipo. Elige la plantilla vacía de alta XLSX obtenida del portal. Comprueba el resultado antes de subirlo. No uses plantillas de producción, modificación o premezclas. La exportación conserva el estado pendiente. Protege el fichero descargado porque contiene datos identificativos del prescriptor y no está cifrado.
+4. Si corresponde PRESVET, sube el Excel en su portal indicando el tipo correcto. Para los sistemas autonómicos comprueba el procedimiento propio. Registra el número de trabajo en Mimuko y, tras verificar cada registro, anota su resultado. Si se rechaza, registra el motivo y vuelve al borrador para corregirlo. Un resultado introducido manualmente no es un justificante oficial.
+
+### Pendiente de validación externa
+
+Verificar con plantilla original y entorno autorizado, contrastar códigos del catálogo y probar el flujo del dispositivo físico. Para automatizar la comunicación se necesita la especificación vigente de animales de compañía y el acceso de integración. No reutilizar el campo Explotacion de las especificaciones de ganadería. No guardar contraseñas ni tokens del portal en el cliente ni en el repositorio.
+
+- [Información, manuales y canales autonómicos del MAPA](https://www.mapa.gob.es/es/ganaderia/temas/sanidad-animal-higiene-ganadera/higiene-de-la-produccion-primaria-ganadera/medicamentos-veterinarios/presvet)
+- [Manual veterinario, apartados de registro mediante archivo](https://www.mapa.gob.es/dam/mapa/contenido/ganaderia/temas/sanidad-animal-e-higiene-ganadera/higiene-ganadera/presvet/mu-veterinario_mar2025_1109.pdf)
+- [Real Decreto 666/2023, art. 39 y anexo IV](https://www.boe.es/eli/es/rd/2023/07/18/666/con)

@@ -106,7 +106,7 @@ try {
   await standalone.getByText('Control de Chispa', { exact: true }).waitFor()
   await standalone.screenshot({ path: out + 'solo-web.png' })
   await press('Personalizar clínica')
-  await standalone.getByText('Clave de recuperación del archivo',{exact:true}).click()
+  await standalone.getByText('Clave de recuperación del archivo', { exact: true }).click()
   const recovery = await standalone.locator('code').innerText()
   await press('Cerrar')
   await press('Cerrar sesión')
@@ -180,19 +180,19 @@ try {
   await pc.reload()
   await pc.getByText('Cita compartida', { exact: true }).waitFor()
   await pc.getByText('Pacientes · 2').click()
-  await pc.locator('.columns > article button').filter({hasText:'Chispa'}).click()
+  await pc.locator('.columns > article button').filter({ hasText: 'Chispa' }).click()
   await pc.getByText('Relacionar con una ficha compartida').click()
-  pc.once('dialog',d=>d.accept())
-  await pc.locator('details.pro-box button').filter({hasText:'Nube'}).click()
-  await pc.getByText('Pacientes · 1',{exact:true}).waitFor()
+  pc.once('dialog', (d) => d.accept())
+  await pc.locator('details.pro-box button').filter({ hasText: 'Nube' }).click()
+  await pc.getByText('Pacientes · 1', { exact: true }).waitFor()
   await pc.reload()
-  await pc.getByText('Pacientes · 1',{exact:true}).click()
+  await pc.getByText('Pacientes · 1', { exact: true }).click()
   await pc.getByText(/Ver ficha privada/).click()
-  await pc.getByRole('heading',{name:'Chispa'}).waitFor()
-  assert.deepEqual(await page.evaluate(()=>window.checkOwnerAgenda()),[['Cita compartida','16:30']])
-  pc.once('dialog',d=>d.accept())
-  await pc.getByRole('button',{name:'Separar',exact:true}).click()
-  await pc.getByText('Pacientes · 2',{exact:true}).waitFor()
+  await pc.getByRole('heading', { name: 'Chispa' }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.checkOwnerAgenda()), [['Cita compartida', '16:30']])
+  pc.once('dialog', (d) => d.accept())
+  await pc.getByRole('button', { name: 'Separar', exact: true }).click()
+  await pc.getByText('Pacientes · 2', { exact: true }).waitFor()
   console.log('OK: invitación del dueño y cita compartida sin vincular móvil')
   await pc.close()
   await deleteApp(app)
@@ -273,25 +273,135 @@ try {
   await page.locator('.row').filter({ hasText: 'Revisión de Oso' }).getByText('Editar').click()
   await page.locator('[name=time]').fill('17:50')
   await button('Guardar').click()
-  await page.getByText('17:50', {exact:true}).waitFor()
+  await page.getByText('17:50', { exact: true }).waitFor()
   page.once('dialog', (d) => d.accept())
   await page.locator('.row').filter({ hasText: 'Revisión de Oso' }).getByText('Editar').click()
   await button('Cancelar cita').click()
-  await page.getByText('17:50', {exact:true}).waitFor({ state: 'hidden' })
+  await page.getByText('17:50', { exact: true }).waitFor({ state: 'hidden' })
   await page.getByText('Pacientes · 3').click()
   await page.getByText('Historial compartido').waitFor()
   await button('Nueva consulta').click()
   await page.getByText('Plantillas y borrador de consulta').click()
-  await page.getByLabel('Borrador de consulta').fill('Motivo: Control. Exploración: Observaciones. Plan: Revisión.')
+  await page
+    .getByLabel('Borrador de consulta')
+    .fill('Motivo: Control. Exploración: Observaciones. Plan: Revisión.')
   await button('Ordenar por encabezados').click()
   await button('Añadir al formulario').click()
-  assert.equal(await page.locator('[name=plan]').inputValue(),'Revisión.')
+  assert.equal(await page.locator('[name=plan]').inputValue(), 'Revisión.')
   await page.locator('[name=reason]').fill('Exploración general')
   await page.locator('[name=assessment]').fill('Sin incidencias')
   await button('Guardar').click()
   await page.getByText('Exploración general').waitFor()
+  await button('Comunicaciones PRESVET').click()
+  await button('Nueva comunicación').click()
+  const rx = page.locator('.rx')
+  const rxField = (key) => rx.locator('[name="' + key + '"]')
+  const testData = {
+    province: '28',
+    name: 'Prueba',
+    first: 'Uno',
+    second: 'Dos',
+    nif: '12345678Z',
+    license: '2800123',
+    number: 'TEST-1',
+    cn: '123456',
+    species: '80',
+    units: '1,2',
+    days: '2',
+    percent: '50',
+    ingredient: 'Ficticio',
+    form: 'Muestra',
+    pack: 'Prueba',
+    drug: 'Medicamento simulado',
+  }
+  for (const [key, value] of Object.entries(testData)) await rxField(key).fill(value)
+  for (const [key, value] of Object.entries({ purpose: '1', supply: '1', kind: 'N' }))
+    await rxField(key).selectOption(value)
+  await button('Guardar borrador').click()
+  await rx.getByText('Borrador', { exact: true }).filter({ visible: true }).click()
+  await rx.locator('.rx-check input').check()
+  await page.screenshot({ path: out + 'presvet.png', fullPage: true })
+  await button('Preparar para envío').click()
+  await rx.getByLabel('Exportar TEST-1').check()
+  const { zipSync, strToU8, unzipSync, strFromU8 } = await import('fflate')
+  const headers = [
+    'Provincia',
+    'NIF',
+    'Nombre',
+    'Primer Apellido',
+    'Segundo Apellido',
+    'Numero Colegiado',
+    'Fecha Prescripcion',
+    'Codigo Nacional',
+    'Especie REGA',
+    'Numero de Envases',
+    'Numero Receta',
+    'Tipo Dispensacion',
+    'Clase Tratamiento',
+    'Porcentaje Envase Total',
+    'Duracion Tratamiento',
+    'Codigo Medicamento',
+  ]
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+  const fixture = zipSync({
+    'xl/workbook.xml': strToU8('<workbook xmlns="' + ns + '"/>'),
+    'xl/worksheets/sheet1.xml': strToU8(
+      '<worksheet xmlns="' +
+        ns +
+        '"><sheetData><row r="1">' +
+        headers
+          .map(
+            (h, i) =>
+              '<c t="inlineStr" r="' + String.fromCharCode(i + 65) + '1"><is><t>' + h + '</t></is></c>',
+          )
+          .join('') +
+        '</row></sheetData></worksheet>',
+    ),
+  })
+  const download = page.waitForEvent('download', { timeout: 12000 })
+  page.once('dialog', (d) => d.accept())
+  await rx.locator('input[type=file]').setInputFiles({
+    name: 'plantilla.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(fixture),
+  })
+  const { readFile } = await import('node:fs/promises')
+  const xml = strFromU8(unzipSync(await readFile(await (await download).path()))['xl/worksheets/sheet1.xml'])
+  assert(xml.includes('TEST-1') && xml.includes('<v>1.2</v>') && !xml.includes('Medicamento simulado'))
+  await rx.locator('.rx-item button').filter({ hasText: 'Pendiente de envío' }).click()
+  await rx.getByLabel(/Referencia oficial/).fill('Trabajo simulado')
+  page.once('dialog', (d) => d.accept())
+  await button('Anotar envío manual').click()
+  await rx.getByText('Pendiente de respuesta', { exact: true }).filter({ visible: true }).click()
+  await rx.getByLabel(/Referencia oficial/).fill('Resultado simulado')
+  page.once('dialog', (d) => d.accept())
+  await button('Anotar aceptación').click()
+  await rx
+    .locator('.rx-item')
+    .getByText(/Aceptada según/)
+    .waitFor()
+  await page.reload()
+  await button('PRESVET').click()
+  await rx
+    .locator('.rx-item')
+    .getByText(/Aceptada según/)
+    .waitFor()
+  console.log('OK: PRESVET borrador, exportación simulada, estados y recarga cifrada')
+  await page.setViewportSize({ width: 390, height: 844 })
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await page.setViewportSize({ width: 1360, height: 850 })
+  await rx.getByRole('combobox', { name: 'Paciente', exact: true }).selectOption({ index: 1 })
+  await button('Nueva comunicación').click()
+  for (const [key, value] of Object.entries(testData)) await rxField(key).fill(value)
+  for (const [key, value] of Object.entries({ purpose: '1', supply: '1', kind: 'N' }))
+    await rxField(key).selectOption(value)
+  await rx.locator('.rx-check input').check()
+  await button('Preparar para envío').click()
+  await rx.getByText(/Ya existe una comunicación/).waitFor()
+  page.once('dialog', (d) => d.accept())
+  await button('Volver al listado').click()
   await button('Gestión').click()
-  await page.getByLabel('Tipo de actividad').selectOption({label:'Tarea'})
+  await page.getByLabel('Tipo de actividad').selectOption({ label: 'Tarea' })
   await page.getByLabel('Motivo o tarea').fill('Revisar resultados')
   await button('Registrar').click()
   await button('Completar').click()
@@ -302,15 +412,15 @@ try {
   await button('Registrar').click()
   await page.getByText('20 uds.').waitFor()
   await button('Caja y presupuestos').click()
-  await page.getByLabel('Operación').selectOption({label:'Cobro'})
+  await page.getByLabel('Operación').selectOption({ label: 'Cobro' })
   await page.getByLabel('Concepto').fill('Consulta')
   await page.getByLabel('Precio final unitario').fill('35,50')
   await button('Registrar').click()
   await page.getByText(/Saldo del día · 35,50/).waitFor()
-  await page.screenshot({path:out+'gestion.png'})
+  await page.screenshot({ path: out + 'gestion.png' })
   await button('Equipo').click()
-  await page.getByLabel('Sala',{exact:true}).fill('2')
-  await page.getByLabel('Inicio',{exact:true}).fill('13:30')
+  await page.getByLabel('Sala', { exact: true }).fill('2')
+  await page.getByLabel('Inicio', { exact: true }).fill('13:30')
   await button('Reservar sala').click()
   await button('Liberar').waitFor()
   await button('Gestión').click()

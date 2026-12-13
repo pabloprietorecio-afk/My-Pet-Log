@@ -1,3 +1,4 @@
+import { duplicateKey, transition, type RecordRx, type Status } from '../presvet/model'
 import { getApp } from 'firebase/app'
 import {
   collection,
@@ -73,6 +74,64 @@ async function ensureOwner(root: DocumentReference, uid: string) {
 }
 import { type Board, emptyBoard } from './operations'
 export class Archive {
+  private async rxSpace() {
+    const root = await space(this.user, 'presvet:')
+    await ensureOwner(root, this.user.uid)
+    return collection(root, 'records')
+  }
+  async prescriptions(): Promise<RecordRx[]> {
+    const rows = await getDocs(await this.rxSpace())
+    const items: RecordRx[] = []
+    for (const snap of rows.docs) {
+      if (!snap.id.startsWith('rx-')) continue
+      const box = snap.data() as Box
+      const { scope, row } = await open<{ scope: string; row: RecordRx }>(this.keys, box)
+      if (scope !== 'presvet:' + this.user.uid || snap.id !== 'rx-' + row.id) throw Error('invalid')
+      items.push({ ...row, revision: box.iv })
+    }
+    return items.sort((a, b) => b.data.date.localeCompare(a.data.date))
+  }
+  async savePrescription(input: RecordRx, state: Status, reference: string) {
+    const records = await this.rxSpace(),
+      scope = 'presvet:' + this.user.uid
+    const target = doc(records, 'rx-' + input.id)
+    return runTransaction(records.firestore, async (tx) => {
+      const snap = await tx.get(target)
+      if (snap.data()?.iv !== input.revision) throw Error('conflict')
+      const old = snap.exists()
+        ? await open<{ scope: string; row: RecordRx }>(this.keys, snap.data() as Box)
+        : null
+      if (old && (old.scope !== scope || old.row.id !== input.id || old.row.patient !== input.patient))
+        throw Error('invalid')
+      const previous: RecordRx = old?.row ?? {
+        id: input.id,
+        patient: input.patient,
+        data: input.data,
+        state: 'draft',
+        events: [],
+      }
+      const row = transition(
+        previous.state === 'draft' ? { ...previous, data: input.data } : previous,
+        state,
+        reference,
+      )
+      const lock = (r: RecordRx) =>
+        r.state !== 'draft' && r.state !== 'void' && r.state !== 'rejected' && r.data.supply !== '3'
+      if (lock(previous) !== lock(row)) {
+        const key = await recordId(this.keys, 'presvet-lock', duplicateKey(row.data))
+        const ref = doc(records, 'key-' + key),
+          prior = await tx.get(ref)
+        const owner = prior.exists()
+          ? await open<{ key: string; id: string }>(this.keys, prior.data() as Box)
+          : undefined
+        if (owner && (owner.key !== key || (owner.id && owner.id !== row.id))) throw Error('duplicate')
+        tx.set(ref, write(this.user.uid, await seal(this.keys, { key, id: lock(row) ? row.id : '' })))
+      }
+      const box = await seal(this.keys, { scope, row })
+      tx.set(target, write(this.user.uid, box))
+      return { ...row, revision: box.iv }
+    })
+  }
   private async boardRef() {
     const uid = this.user.uid
     const root = await space(this.user, 'operations:')

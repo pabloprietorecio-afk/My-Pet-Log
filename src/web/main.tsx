@@ -1,3 +1,5 @@
+import { Presvet } from '../presvet/Presvet'
+import { IconDoc } from '../ui/icons'
 import { Team } from './Team'
 import { TreatmentReview } from '../pro/TreatmentReview'
 import { Management } from './Management'
@@ -161,7 +163,8 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
   const [patients, setPatients] = useState<Patient[]>([]),
     [query, setQuery] = useState(''),
     [date, setDate] = useState(today)
-  const [view, setView] = useState<'agenda' | 'patients' | 'management' | 'team'>('agenda'),
+  const [rxPatient, setRxPatient] = useState('')
+  const [view, setView] = useState<'agenda' | 'patients' | 'management' | 'team' | 'presvet'>('agenda'),
     [selected, setSelected] = useState('')
   const [weekly, setWeekly] = useState(false)
   const [iconTarget, setIconTarget] = useState<Patient>()
@@ -546,6 +549,16 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
             <IconPaw />
             Pacientes · {grouped(patients, pairs).length}
           </button>
+          <button
+            aria-pressed={view === 'presvet'}
+            onClick={() => {
+              setRxPatient('')
+              setView('presvet')
+            }}
+          >
+            <IconDoc />
+            PRESVET
+          </button>
           <button aria-pressed={view === 'team'} onClick={() => setView('team')}>
             <IconToday />
             Equipo
@@ -568,7 +581,13 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           </button>
         </nav>
         <div className="desk">
-          {view === 'team' ? (
+          {view === 'presvet' ? (
+            ready ? (
+              <Presvet archive={archive} patients={patients} start={rxPatient} />
+            ) : (
+              <p>{status}</p>
+            )
+          ) : view === 'team' ? (
             <Team uid={user.uid} />
           ) : view === 'management' ? (
             <>
@@ -857,6 +876,15 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                         </details>
                       )
                     )}
+                    <button
+                      onClick={() => {
+                        setRxPatient(patient.ref.id)
+                        setView('presvet')
+                      }}
+                    >
+                      <IconDoc />
+                      Comunicaciones PRESVET
+                    </button>
                     <RecordView
                       key={patient.ref.id}
                       patient={patient}

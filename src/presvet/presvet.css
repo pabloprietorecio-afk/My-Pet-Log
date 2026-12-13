@@ -1,0 +1,86 @@
+.rx {
+  min-width: 0;
+  padding: 24px 0;
+  overflow-wrap: anywhere;
+}
+.rx article {
+  margin-top: 16px;
+  min-width: 0;
+}
+.rx small {
+  display: block;
+  line-height: 1.55;
+  color: #42645e;
+  font-weight: 450;
+}
+.rx label {
+  display: block;
+  margin: 10px 0;
+  font-weight: 650;
+  font-size: 14px;
+  min-width: 0;
+}
+.rx label:not(.rx-check) input:not([type='checkbox']),
+.rx select {
+  margin-top: 6px;
+  max-width: 100%;
+  width: 100%;
+  min-width: 0;
+  background: white;
+  color: #163f3d;
+  border: 1px solid #aecdc6;
+  border-radius: 10px;
+  padding: 10px;
+}
+.rx input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  accent-color: #005254;
+}
+.rx .rx-check {
+  margin-top: 20px;
+}
+.rx .rx-error {
+  color: #982f20;
+  background: #fff2eb;
+  border-radius: 8px;
+  padding: 6px;
+}
+.rx [aria-invalid='true'] {
+  outline: 1px solid #982f20;
+}
+.rx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 0 16px;
+}
+.rx-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #e1ece6;
+  padding: 10px 0;
+}
+.rx-item button {
+  flex: 1;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  text-align: left;
+  white-space: normal;
+  min-width: 0;
+}
+.rx [role='status'] {
+  background: #e0f6ec;
+  padding: 12px;
+  border-radius: 12px;
+}
+.rx .pro-actions button:first-child {
+  background: #005254;
+  color: white;
+}
+@media print {
+  .rx {
+    display: none;
+  }
+}
