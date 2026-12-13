@@ -71,3 +71,11 @@ describe('avisos de WhatsApp sin confirmar (DEF-04)',()=>{
   expect(parseAckedAlerts(JSON.stringify({viejo:{n:1,at:0},nuevo:{n:1,at:now}}),now)).toEqual({nuevo:{n:1,at:now}})
  })
 })
+
+it('un fallo revisado no oculta el de una cita reprogramada',()=>{
+ const first=row('failed',{id:'original'})
+ const ack=acknowledgeAlerts([first],{})
+ const sameTime=row('failed',{id:'new'})
+ const changedTime={...first,time:'11:00'}
+ expect(unacknowledgedAlerts([first,sameTime,changedTime],ack)).toEqual([sameTime,changedTime])
+})

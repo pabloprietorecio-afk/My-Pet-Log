@@ -253,3 +253,13 @@ it('la caducidad del producto nunca es el fin de validez, en ningún formato',()
  expect(parsePassport('V. Antirrábica\nVERSIGUARD Rabies\nCaducidad: 07/2027\n12/05/2025\n12/05/2026')).toEqual({product:['VERSIGUARD Rabies'],date:['2025-05-12'],validUntil:['2026-05-12']})
  expect(parsePassport('V. Antirrábica\nVERSIGUARD Rabies\nExp 31/07/2027\n12/05/2025\n12/05/2026')).toEqual({product:['VERSIGUARD Rabies'],date:['2025-05-12'],validUntil:['2026-05-12']})
 })
+
+it('separa fechas rotuladas en líneas distintas de la página V',()=>{
+ const page=(ocr:string)=>parsePassport('V. Antirrábica\n'+ocr)
+ expect(page('Válida desde\n22/01/2025\nVálida hasta\n01/01/2026')).toEqual({validUntil:['2026-01-01']})
+ expect(page('Fecha de vacunación\n02/04/25\nCaducidad del producto\n03/04/26')).toEqual({date:['2025-04-02']})
+ expect(page('Valid from:\n22/01/25\nValid until:\n01/01/26')).toEqual({validUntil:['2026-01-01']})
+ expect(page('Fecha de vacunación: 02/04/26\nVálida hasta: 02/04/25')).toEqual({})
+ expect(page('Fecha de vacunación\n02/04/26\nVálida desde\n03/04/26\nVálida hasta\n02/04/26')).toEqual({})
+ expect(page('Fecha de vacunación\n01/02/25\nVálida desde\n21/02/25\nVálida hasta\n01/02/26')).toEqual({date:['2025-02-01'],validUntil:['2026-02-01']})
+})

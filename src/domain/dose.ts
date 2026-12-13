@@ -157,12 +157,12 @@ export interface DoseInput {
   previous?: { dose: number; unit: string }
   /** Concentración del producto en mg/ml, si el usuario la conoce. */
   concentrationMgMl?: number
-  /** Tomas al día de la pauta (horas/día ÷ cada cuántos días), si se conoce. */
+  /** Tomas en un día de administración, sin promediar días de descanso, si se conoce. */
   dosesPerDay?: number
   /**
    * Intervalo por kg indicado por el veterinario para esta mascota (en la
    * unidad de la dosis). Si la dosis cae dentro, no se emiten avisos de rango
-   * orientativo ni genéricos: manda el veterinario. El aviso ×10 se mantiene.
+   * orientativo ni genéricos: manda el veterinario. Se mantienen los avisos diarios y ×10.
    */
   prescribedRange?: { min: number; max: number; unit: string }
 }
@@ -242,11 +242,11 @@ export function evaluateDose(input: DoseInput): DoseEvaluation {
     dosePerKg <= prescribedRange.max
   )
 
-  if (validDose && !withinPrescribed) {
+  if (validDose) {
     if (range && mgPerKg !== undefined) {
-      if (mgPerKg > range.max)
+      if (!withinPrescribed && mgPerKg > range.max)
         warnings.push({ kind: 'above-orientative-range', severity: 'high', mgPerKg, dailyMgPerKg, range })
-      else if (mgPerKg < range.min)
+      else if (!withinPrescribed && mgPerKg < range.min)
         warnings.push({ kind: 'below-orientative-range', severity: 'medium', mgPerKg, dailyMgPerKg, range })
       // Total diario: una toma dentro de rango puede superar el límite del
       // día si la frecuencia es mayor que la de la ficha (p. ej. enrofloxacino
@@ -255,7 +255,7 @@ export function evaluateDose(input: DoseInput): DoseEvaluation {
         warnings.push({ kind: 'above-daily-range', severity: 'high', mgPerKg, dailyMgPerKg, range })
       else if (dailyMgPerKg !== undefined && dailyMgPerKg < range.dailyMin)
         warnings.push({ kind: 'below-daily-range', severity: 'medium', mgPerKg, dailyMgPerKg, range })
-    } else {
+    } else if (!withinPrescribed) {
       // Sin rango clínico aplicable: solo límites genéricos extremos.
       const u = normUnit(unit)
       if (mgPerKg !== undefined && mgPerKg > GENERIC_LIMITS.mgPerKg)

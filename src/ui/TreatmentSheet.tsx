@@ -77,7 +77,7 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
       name: name.trim(), dose: d, unit, species: pet.species, weightKg: kg,
       previous: previous ? {dose: previous.dose, unit: previous.unit} : undefined,
       concentrationMgMl,
-      dosesPerDay: mode === 'scheduled' && times.length ? times.length / every : undefined,
+      dosesPerDay: mode === 'scheduled' && times.length ? times.length : undefined,
       prescribedRange: hasRange ? {min, max, unit} : undefined,
     }) : undefined
     const speciesName = pet ? lowerName(SPECIES[pet.species].label) : ''

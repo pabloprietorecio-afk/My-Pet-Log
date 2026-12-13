@@ -137,3 +137,10 @@ describe('correcciones de la revisión (DEF-03)', () => {
     expect(kinds('Cefalexina', 400, 'mg', 'dog', 10)).toEqual(['above-orientative-range'])
   })
 })
+
+it('un intervalo manual por toma no anula el control del total diario',()=>{
+ const input={name:'Baytril',species:'cat' as const,weightKg:5,unit:'ml',dose:1,
+   concentrationMgMl:25,prescribedRange:{min:0.2,max:0.2,unit:'ml'}}
+ expect(evaluateDose({...input,dosesPerDay:2}).warnings.map(w=>w.kind)).toEqual(['above-daily-range'])
+ expect(evaluateDose(input).dailyMgPerKg).toBeUndefined()
+})

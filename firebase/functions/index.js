@@ -147,7 +147,9 @@ export const clinicWhatsApp=onCall({region},async req=>{
    const ref=refs[index],prev=previous[index].data(),trigger=dates.find(d=>d.days===days)
    if(!trigger){if(prev?.due)tx.delete(ref);continue}
    if(prev?.date===input.date&&prev?.time===time&&prev?.phone===phone&&['claimed','sent','unknown'].includes(prev?.state))continue
-   tx.set(ref,{uid,group,consentVersion:consent.version,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation'),phoneId:connection.get('phoneId')})
+   // The storage key is stable for cancellation. A newly scheduled job
+   // gets a fresh public id even if the date and time have not changed.
+   tx.set(ref,{alertId:randomBytes(16).toString('hex'),uid,group,consentVersion:consent.version,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation'),phoneId:connection.get('phoneId')})
   }
  })
  return {}

@@ -44,11 +44,8 @@ export async function retryReminders(){
 // profesional muestra un contador persistente con los avisos no reconocidos.
 // El reconocimiento se guarda en local por aviso y estado: si un aviso cambia
 // de estado (p. ej. claimed -> unknown) o aparece uno nuevo, vuelve a contar.
-// No hay reintento directo desde la alerta: el historial del servidor no
-// expone id de consulta, ficha ni teléfono, y 'schedule' exige esos datos con
-// el consentimiento vigente del dueño; además el servidor no reenvía un aviso
-// claimed/sent/unknown con los mismos datos. Reprogramar = editar la cita en
-// la ficha compartida, que vuelve a programar con el consentimiento vigente.
+// El identificador de alerta no permite reintentar un envío. La reprogramación
+// requiere editar la cita con el consentimiento vigente del dueño.
 // Push real (FCM) requeriría: plugin @capacitor/push-notifications y
 // google-services.json en Android (y APNs en iOS), registro y guardado de
 // tokens por profesional en el servidor, y una función que envíe la
@@ -60,12 +57,12 @@ export const WHATSAPP_STATE_LABELS:Record<string,string>={unauthorized:'Sin auto
 export function isWhatsAppAlert(row:ReminderStatus){
  return (WHATSAPP_ALERT_STATES as readonly string[]).includes(row.state)
 }
-// Cada aviso lleva el id de su documento en Firebase (hash sin datos
+// Cada programación lleva un identificador nuevo de Firebase (sin datos
 // personales): reconocer uno nunca oculta otro nuevo aunque coincidan en
 // fecha/hora/días/estado. Sin id (servidor antiguo o caché previa) se cae a
 // la clave por datos y el reconocimiento guarda cuántos se han revisado.
 export function whatsappAlertKey(row:ReminderStatus){
- return row.id?['id',row.id,row.state].join('|'):[row.scheduled??'',row.date,row.time,row.days,row.state].join('|')
+ return row.id?['id',row.id,row.scheduled??'',row.date,row.time,row.state].join('|'):[row.scheduled??'',row.date,row.time,row.days,row.state].join('|')
 }
 export type AckedAlerts=Record<string,{n:number;at:number}>
 const ACK_TTL_MS=180*24*60*60*1000
