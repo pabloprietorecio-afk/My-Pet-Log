@@ -19,6 +19,10 @@ const labels = {
 type Key = keyof typeof labels
 type Counts = Record<Key, number>
 type Row = {
+  name?: string | null
+  email?: string | null
+  clinic?: string | null
+  alias?: string | null
   ref: string
   verified: boolean
   professional: boolean
@@ -30,9 +34,13 @@ const backend = getFunctions(app, 'europe-west1')
 const read = httpsCallable<void, Counts>(backend, 'mimukoAccountCounts', {
   timeout: 125000,
 })
-const details = httpsCallable<{ category: Key; cursor?: string }, Page>(backend, 'mimukoAccountCounts', {
-  timeout: 125000,
-})
+const details = httpsCallable<{ category: Key; cursor?: string; identity: boolean }, Page>(
+  backend,
+  'mimukoAccountCounts',
+  {
+    timeout: 125000,
+  },
+)
 const paths = {
   registered:
     'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 6 M18 15q4 1 4 6',
@@ -103,15 +111,28 @@ const descriptions = {
 }
 function Detail({ k, c, close }: { k: Key; c: Counts; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const [query, setQuery] = useState('')
   const [rows, setRows] = useState<Row[]>([]),
     [next, setNext] = useState<string | null>(null),
     [status, setStatus] = useState<'loading' | 'ready' | 'old' | 'error'>('loading')
+  const normalize = (text: string) =>
+    text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+  const matches = rows.filter((a) =>
+    normalize([a.name, a.email, a.alias, a.clinic, a.ref].join(' ')).includes(normalize(query.trim())),
+  )
   const parts = breakdown(c, k),
     total = parts[0][1] + parts[1][1]
   async function load(cursor?: string) {
     setStatus('loading')
     try {
-      const { data } = await details({ category: k, cursor })
+      const { data } = await details({
+        category: k,
+        identity: k !== 'anonymous',
+        ...(cursor ? { cursor } : {}),
+      })
       if (!Array.isArray(data.rows)) {
         setStatus('old')
         return
@@ -169,9 +190,39 @@ function Detail({ k, c, close }: { k: Key; c: Counts; close: () => void }) {
             <p>No hay cuentas en esta categoría.</p>
           ) : (
             <>
-              {rows.map((a) => (
+              {rows.length > 0 &&
+                k !== 'anonymous' &&
+                (rows[0].email === undefined ? (
+                  <p>La actualización de Firebase está pendiente. Por ahora solo se muestran referencias.</p>
+                ) : (
+                  <label className="account-search">
+                    Buscar en las cuentas cargadas
+                    <input
+                      type="search"
+                      placeholder="Nombre, correo, alias o clínica"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                ))}
+              {query && !matches.length && <p>Sin coincidencias en las cuentas cargadas.</p>}
+              {matches.map((a) => (
                 <div key={a.ref} className="account-row">
-                  <b>#{a.ref}</b>
+                  <b className="account-name">
+                    {a.name || a.email || (a.alias ? '@' + a.alias : '#' + a.ref)}
+                  </b>
+                  {a.name && a.email && <div className="account-email">{a.email}</div>}
+                  {a.alias && <small>@{a.alias}</small>}
+                  {a.clinic ? (
+                    <div className="account-clinic">
+                      <Icon name="professionals" />
+                      <span>{a.clinic}</span>
+                    </div>
+                  ) : (
+                    a.email !== undefined && (
+                      <small>{a.professional ? 'Clínica sin indicar' : 'Sin clínica asociada'}</small>
+                    )
+                  )}
                   <small>
                     {k === 'disabled'
                       ? 'Deshabilitada'

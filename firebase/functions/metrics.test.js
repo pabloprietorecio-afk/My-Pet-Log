@@ -34,7 +34,7 @@ test('cuenta páginas sin devolver identificadores ni duplicar profesionales', a
   }
   const db = {
     collection: (id) => ({
-      doc: () => ({ exists: true, ref: { parent: { id } } }),
+      doc: () => ({ exists: true, data: () => ({}), ref: { parent: { id } } }),
     }),
     getAll: async (...refs) => refs,
   }
@@ -46,7 +46,7 @@ test('cuenta páginas sin devolver identificadores ni duplicar profesionales', a
     disabled: 1,
   })
 })
-test('detalle filtrado, paginado y sin identidad ni datos clínicos', async () => {
+test('detalle paginado con identidad opcional y sin datos clínicos', async () => {
   const auth = {
     getUser: async () => ({
       emailVerified: true,
@@ -87,7 +87,13 @@ test('detalle filtrado, paginado y sin identidad ni datos clínicos', async () =
       doc: () => ({
         exists: true,
         ref: { parent: { id } },
-        data: () => ({ active: false }),
+        data: () => ({
+          active: false,
+          name: 'Ana García',
+          clinic: 'Clínica Norte',
+          alias: 'ana',
+          privateField: 'hidden',
+        }),
       }),
     }),
     getAll: async (...refs) => refs,
@@ -111,6 +117,22 @@ test('detalle filtrado, paginado y sin identidad ni datos clínicos', async () =
   assert.equal((await read('professionals')).rows[0].ref, (await read('verified')).rows[1].ref)
   assert.equal(await read('all'), null)
   assert.equal(await read('registered', 42), null)
+  const identified = (category) =>
+    accountCounts({ ...request, data: { category, identity: true, cursor: null } }, auth, db)
+  assert.deepEqual(await read('registered', null), first)
+  const [professional] = (await identified('professionals')).rows
+  assert.deepEqual(professional, {
+    ...(await read('professionals')).rows[0],
+    name: 'Ana García',
+    clinic: 'Clínica Norte',
+    alias: 'ana',
+    email: 'four@test.invalid',
+  })
+  assert.equal((await identified('registered')).rows[0].clinic, null)
+  assert.equal((await identified('registered')).rows[0].email, 'private@test.invalid')
+  assert.equal((await identified('anonymous')).rows[0].email, undefined)
+  assert.equal((await identified('disabled')).rows[0].professional, false)
   auth.getUser = async () => ({ emailVerified: true, customClaims: {} })
   assert.equal(await read('registered'), null)
+  assert.equal(await identified('verified'), null)
 })

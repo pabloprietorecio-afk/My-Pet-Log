@@ -84,7 +84,7 @@
 }
 .big-count {
   font:
-    750 44px/1.05 "Bricolage Grotesque Variable",
+    750 44px/1.05 'Bricolage Grotesque Variable',
     sans-serif;
   letter-spacing: -0.04em;
 }
@@ -175,7 +175,7 @@ html:has(.account-detail[open]) {
   font-size: 14px;
 }
 .account-row dt,
-.account-scroll [role="status"] {
+.account-scroll [role='status'] {
   color: #526c69;
   font-size: 14px;
 }
@@ -251,4 +251,39 @@ html:has(.account-detail[open]) {
   .account-scroll {
     padding: 16px;
   }
+}
+.account-row {
+  overflow-wrap: anywhere;
+}
+.account-name {
+  font-size: 18px;
+}
+.account-email {
+  margin: 4px 0;
+  color: #315653;
+  font-size: 15px;
+}
+.account-clinic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #005254;
+  font-weight: 700;
+  margin: 10px 0;
+}
+.account-clinic svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+.account-search {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: #405f5c;
+}
+.account-search input {
+  width: 100%;
+  font-size: 16px;
 }

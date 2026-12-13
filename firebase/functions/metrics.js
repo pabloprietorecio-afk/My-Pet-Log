@@ -8,7 +8,10 @@ export async function accountCounts(request, auth, db) {
   if (!caller?.uid || caller.token.email_verified !== true || caller.token.mimukoAdmin !== true) return null
   const user = await auth.getUser(caller.uid)
   if (user.disabled || !user.emailVerified || user.customClaims?.mimukoAdmin !== true) return null
-  const { category, cursor } = request.data ?? {}
+  const { category, cursor: rawCursor, identity } = request.data ?? {}
+  const cursor = rawCursor ?? undefined
+  const identify = identity === true && category && category !== 'anonymous'
+  const field = (value) => (typeof value === 'string' ? value.trim().slice(0, 320) || null : null)
   if (category !== undefined && !categories.includes(category)) return null
   if (cursor !== undefined && (!category || typeof cursor !== 'string' || !cursor || cursor.length > 4096))
     return null
@@ -28,8 +31,13 @@ export async function accountCounts(request, auth, db) {
       if (!u.email && !u.phoneNumber && !u.providerData.length) return ['anonymous']
       return u.emailVerified ? ['registered', 'verified'] : ['registered']
     })
-    const verified = page.users.map((u, i) => ({ u, i })).filter(({ i }) => groups[i].includes('verified'))
-    if (!category || ['registered', 'verified', 'professionals'].includes(category)) {
+    const identities = new Map()
+    const verified = page.users
+      .map((u, i) => ({ u, i }))
+      .filter(({ i }) =>
+        category === 'disabled' && identify ? groups[i].includes('disabled') : groups[i].includes('verified'),
+      )
+    if (category !== 'anonymous' && (category !== 'disabled' || identify)) {
       for (let i = 0; i < verified.length; i += 100) {
         const batch = verified.slice(i, i + 100)
         const profiles = await db.getAll(
@@ -42,8 +50,15 @@ export async function accountCounts(request, auth, db) {
           ),
         )
         profiles.forEach((p, j) => {
-          if (p.exists && (p.ref.parent.id === 'professionalProfiles' || p.data().active === true))
-            groups[batch[j].i].push('professionals')
+          if (!p.exists) return
+          const { i } = batch[j]
+          const profile = p.data()
+          if (
+            !page.users[i].disabled &&
+            (p.ref.parent.id === 'professionalProfiles' || profile.active === true)
+          )
+            groups[i].push('professionals')
+          if (identify) identities.set(i, profile)
         })
       }
     }
@@ -51,7 +66,16 @@ export async function accountCounts(request, auth, db) {
       group.forEach((key) => counts[key]++)
       if (!category || !group.includes(category)) return
       const u = page.users[i]
+      const profile = identities.get(i)
       rows.push({
+        ...(identify
+          ? {
+              name: field(profile?.name) ?? field(u.displayName),
+              email: field(u.email),
+              clinic: field(profile?.clinic),
+              alias: field(profile?.alias),
+            }
+          : {}),
         ref: createHash('sha256')
           .update('mimuko:accounts:' + u.uid)
           .digest('hex')

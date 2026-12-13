@@ -35,6 +35,8 @@ try {
         })
       if (u.hostname.endsWith('cloudfunctions.net')) {
         const d = r.request().postDataJSON().data
+        if (d?.category && (d.cursor === null || d.identity !== (d.category !== 'anonymous')))
+          return r.fulfill({ status: 403, json: { error: { status: 'PERMISSION_DENIED' } } })
         return r.fulfill({
           json: {
             result:
@@ -44,6 +46,14 @@ try {
                     rows: [
                       {
                         ref: d.cursor ? 'SECOND' : 'FIRST',
+                        ...(d.identity && width === 390
+                          ? {
+                              name: d.cursor ? 'Pedro' : 'Ana García',
+                              email: 'ejemplo-de-cuenta-profesional-larga@example.invalid',
+                              alias: 'ana',
+                              clinic: d.cursor ? 'Clínica Sur' : 'Clínica Norte',
+                            }
+                          : {}),
                         created: '2026-01-10',
                         lastLogin: null,
                         professional: true,
@@ -70,9 +80,16 @@ try {
       if (!counts[key]) await page.getByText('No hay cuentas en esta categoría.').waitFor()
       else if (width === 320) await page.getByText(/servidor aún/).waitFor()
       else {
-        await page.getByText('#FIRST').waitFor()
+        const identity = width === 390 && key !== 'anonymous'
+        await page.getByText(identity ? 'Ana García' : '#FIRST').waitFor()
         await page.getByText('Ver más cuentas').click()
-        await page.getByText('#SECOND').waitFor()
+        await page.getByText(identity ? 'Pedro' : '#SECOND').waitFor()
+        if (identity) {
+          await page.getByRole('searchbox').fill('clinica norte')
+          assert.equal(await page.locator('.account-row').count(), 1)
+          await page.getByText('Ana García').waitFor()
+          await page.getByText('ejemplo-de-cuenta-profesional-larga@example.invalid').waitFor()
+        }
       }
       assert.ok(await page.locator('.account-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth))
       if (key === 'anonymous') await page.keyboard.press('Escape')
