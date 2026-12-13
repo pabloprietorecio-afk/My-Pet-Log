@@ -2,9 +2,8 @@ import { useState } from 'react'
 import type { ClinicalAccess, VetIdentity } from '../clinic/access'
 import { professionalAlias } from '../clinic/alias'
 import { Archive } from './archive'
-import { Brand, appLink } from './shared'
-import { PetIllustration } from '../ui/art/pets'
-import { IconDevice } from '../ui/icons'
+import { Brand } from './shared'
+import { Preview } from './Preview'
 
 const titles = {
   login: 'Acceso profesional',
@@ -48,7 +47,7 @@ export function AccessForm({
         await access.registerProfessional(email, password)
         go(
           'profile',
-          'Te hemos enviado un correo. Abre el enlace de verificación y vuelve aquí para completar tu perfil.',
+          'Busca el correo de Mimuko, también en spam. Sigue el enlace y vuelve aquí para terminar el alta. Para reenviarlo basta con introducir tu contraseña.',
         )
         return
       }
@@ -63,7 +62,9 @@ export function AccessForm({
           return
         }
         await access.resendProfessionalVerification(email, password)
-        setMessage('Si el correo todavía no está verificado, recibirás otro enlace.')
+        setMessage(
+          'Si tu correo sigue pendiente de verificación, busca el nuevo enlace de Mimuko en tu bandeja de entrada o en spam.',
+        )
         return
       }
       if (step === 'profile') {
@@ -87,7 +88,10 @@ export function AccessForm({
       const code = (e as { code?: string }).code,
         msg = (e as Error).message
       if (code === 'clinic/not-professional') {
-        location.assign(appLink)
+        go(
+          'profile',
+          'Este correo aún no tiene perfil profesional. Si trabajas en una clínica, completa tus datos para acceder desde aquí.',
+        )
         return
       }
       if (msg === 'recovery') {
@@ -112,142 +116,154 @@ export function AccessForm({
     }
   }
   return (
-    <main className="entry">
-      <section className="cover">
+    <main className="portal">
+      <header>
         <Brand label="Profesional" />
-        <div>
-          <h1>Tu clínica, al día.</h1>
+        <button
+          disabled={busy}
+          onClick={() => {
+            go('login')
+            document.querySelector('form')?.scrollIntoView({ block: 'center' })
+          }}
+        >
+          Acceso a la clínica
+        </button>
+      </header>
+      <div className="landing">
+        <div className="intro">
+          <h1>
+            Tu consulta veterinaria,
+            <br /> en un solo lugar.
+          </h1>
           <p>
-            Gestiona pacientes, consultas y citas desde el ordenador. Las familias reciben los cambios en su
-            agenda cuando comparten la ficha contigo.
+            Gestiona la clínica desde el navegador, sin instalar nada. Las citas de las fichas compartidas
+            también aparecen en la agenda de las familias.
           </p>
+          <Preview />
         </div>
-        <div className="pets">
-          <PetIllustration species="dog" />
-          <PetIllustration species="cat" />
-        </div>
-      </section>
-      <form
-        key={step}
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit(e.currentTarget)
-        }}
-      >
-        <h2>{titles[step]}</h2>
-        {step === 'login' && <p>Entra con tu cuenta de Mimuko o crea una aquí.</p>}
-        {step === 'signup' && (
-          <p>1 de 2 · Regístrate con tu correo profesional. Te enviaremos un enlace de verificación.</p>
-        )}
-        {step === 'profile' && (
-          <p>
-            2 de 2 · Las familias podrán buscarte por nombre, clínica o alias. Estos datos serán visibles en
-            el directorio.
-          </p>
-        )}
-        {step === 'reset' && (
-          <p>
-            Necesitarás tu clave de recuperación para abrir el archivo cifrado tras cambiar la contraseña. Si
-            tienes otra sesión abierta, guárdala desde los ajustes antes de continuar.
-          </p>
-        )}
-        {message && <p role="status">{message}</p>}
-        <label>
-          Correo electrónico
-          <input
-            name="email"
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        {step !== 'reset' && (
+        <form
+          key={step}
+          onSubmit={(e) => {
+            e.preventDefault()
+            void submit(e.currentTarget)
+          }}
+        >
+          <h2>{titles[step]}</h2>
+          {step === 'login' && <p>Usa tu cuenta de Mimuko o registra tu clínica aquí.</p>}
+          {step === 'signup' && (
+            <p>1 de 2 · Regístrate con tu correo profesional. Te enviaremos un enlace de verificación.</p>
+          )}
+          {step === 'profile' && (
+            <p>
+              2 de 2 · Las familias podrán buscarte por nombre, clínica o alias. Estos datos serán visibles en
+              el directorio.
+            </p>
+          )}
+          {step === 'reset' && (
+            <p>
+              Necesitarás tu clave de recuperación para abrir el archivo cifrado tras cambiar la contraseña.
+              Si tienes otra sesión abierta, guárdala desde los ajustes antes de continuar.
+            </p>
+          )}
+          {message && <p role="status">{message}</p>}
           <label>
-            Contraseña
+            Correo electrónico
             <input
-              name="password"
-              type="password"
-              minLength={step === 'signup' ? 8 : undefined}
-              placeholder={step === 'signup' ? 'Mínimo 8 caracteres' : undefined}
-              autoComplete={step === 'signup' ? 'new-password' : 'current-password'}
+              name="email"
+              type="email"
+              autoComplete="username"
               required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-        )}
-        {step === 'signup' && (
-          <label>
-            Repetir contraseña
-            <input name="confirm" type="password" autoComplete="new-password" required />
-          </label>
-        )}
-        {step === 'recover' && (
-          <label>
-            Clave de recuperación
-            <input name="recovery" type="password" required autoComplete="off" />
-          </label>
-        )}
-        {step === 'profile' && (
-          <>
+          {step !== 'reset' && (
             <label>
-              Nombre y apellidos
-              <input name="name" required maxLength={120} />
+              Contraseña
+              <input
+                name="password"
+                type="password"
+                minLength={step === 'signup' ? 8 : undefined}
+                placeholder={step === 'signup' ? 'Mínimo 8 caracteres' : undefined}
+                autoComplete={step === 'signup' ? 'new-password' : 'current-password'}
+                required
+              />
             </label>
+          )}
+          {step === 'signup' && (
             <label>
-              Nombre de la clínica
-              <input name="clinic" required maxLength={120} />
+              Repetir contraseña
+              <input name="confirm" type="password" autoComplete="new-password" required />
             </label>
+          )}
+          {step === 'recover' && (
             <label>
-              Alias profesional
-              <input name="alias" placeholder="Ej. ana-veterinaria" required minLength={3} maxLength={64} />
+              Clave de recuperación
+              <input name="recovery" type="password" required autoComplete="off" />
             </label>
-          </>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy} className="primary">
-          {busy
-            ? 'Un momento…'
-            : step === 'login'
-              ? 'Iniciar sesión'
-              : step === 'signup'
-                ? 'Enviar verificación'
-                : step === 'profile'
-                  ? 'Guardar y entrar'
-                  : step === 'reset'
-                    ? 'Enviar enlace'
-                    : 'Recuperar archivo'}
-        </button>
-        {step === 'login' ? (
-          <>
-            <button type="button" disabled={busy} onClick={() => go('signup')}>
-              Crear cuenta profesional
-            </button>
-            <div className="access-links">
-              <button type="button" disabled={busy} onClick={() => go('profile')}>
-                Completar perfil
+          )}
+          {step === 'profile' && (
+            <>
+              <label>
+                Nombre y apellidos
+                <input name="name" required maxLength={120} />
+              </label>
+              <label>
+                Nombre de la clínica
+                <input name="clinic" required maxLength={120} />
+              </label>
+              <label>
+                Alias profesional
+                <input name="alias" placeholder="Ej. ana-veterinaria" required minLength={3} maxLength={64} />
+              </label>
+            </>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <button disabled={busy} className="primary">
+            {busy
+              ? 'Un momento…'
+              : step === 'login'
+                ? 'Iniciar sesión'
+                : step === 'signup'
+                  ? 'Enviar verificación'
+                  : step === 'profile'
+                    ? 'Guardar y entrar'
+                    : step === 'reset'
+                      ? 'Enviar enlace'
+                      : 'Recuperar archivo'}
+          </button>
+          {step === 'login' ? (
+            <>
+              <button type="button" disabled={busy} onClick={() => go('signup')}>
+                Crear cuenta profesional
               </button>
-              <button type="button" disabled={busy} onClick={() => go('reset')}>
-                Olvidé mi contraseña
+              <div className="access-links">
+                <button type="button" disabled={busy} onClick={() => go('profile')}>
+                  Completar perfil
+                </button>
+                <button type="button" disabled={busy} onClick={() => go('reset')}>
+                  Olvidé mi contraseña
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {step === 'profile' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => void submit(e.currentTarget.form!, true)}
+                >
+                  Reenviar verificación
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={() => go('login')}>
+                Volver al acceso
               </button>
-            </div>
-            <a href={appLink}>
-              <IconDevice /> Soy dueño · Abrir Mimuko
-            </a>
-          </>
-        ) : (
-          <>
-            {step === 'profile' && (
-              <button type="button" disabled={busy} onClick={(e) => void submit(e.currentTarget.form!, true)}>
-                Reenviar verificación
-              </button>
-            )}
-            <button type="button" disabled={busy} onClick={() => go('login')}>
-              Volver al acceso
-            </button>
-          </>
-        )}
-      </form>
+            </>
+          )}
+        </form>
+      </div>
     </main>
   )
 }

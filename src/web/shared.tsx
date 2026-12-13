@@ -4,13 +4,6 @@ import './web.css'
 import { useState } from 'react'
 import { PetIllustration } from '../ui/art/pets'
 
-const store = 'https://play.google.com/store/apps/details?id=app.petlog.diario'
-export const appLink = /Android/i.test(navigator.userAgent)
-  ? 'intent://inicio#Intent;scheme=petlog;package=app.petlog.diario;S.browser_fallback_url=' +
-    encodeURIComponent(store) +
-    ';end'
-  : store
-
 export function Brand({ label }: { label: string }) {
   return (
     <div className="brand">

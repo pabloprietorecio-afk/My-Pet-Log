@@ -22,15 +22,14 @@ body{font:17px/1.5 system-ui;color:#173c3d;background:#f3f6f4;max-width:30rem;ma
 main{padding:2rem;background:white;border-radius:22px;border:1px solid #dce6e2}
 h1{font-size:1.8rem;line-height:1.15}strong{color:#005254}
 a{display:block;text-align:center;background:#005254;color:white;padding:.75em 1em;border-radius:.75em;text-decoration:none;font-weight:600;margin-top:1em}
-#open{background:#d7efe5;color:#005254}a[hidden]{display:none}
+a[hidden]{display:none}
 </style>
 <main><strong>Mimuko · Profesional</strong><h1>Invitación clínica</h1>
 <p id="status">Abre la ficha en el navegador e inicia sesión con la cuenta profesional a la que el dueño ha dado acceso.</p>
-<a id="web" hidden>Abrir en la web</a><a id="open" hidden>Abrir en la app</a></main>
+<a id="web" hidden>Abrir en Mimuko Profesional</a></main>
 <script>
-const code=location.hash.slice(1),link=document.getElementById('open'),web=document.getElementById('web');
+const code=location.hash.slice(1),web=document.getElementById('web');
 if(/^MC1\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(code)){
  web.href='https://mimukoapp.github.io/#'+code;web.hidden=false;
- link.href='petlog://consulta/'+code;link.hidden=false;
 }else{document.getElementById('status').textContent='El enlace está incompleto. Pide al dueño que vuelva a compartirlo.'}
 </script></html>
