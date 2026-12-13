@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core'
 const BASE = 'http://localhost:5199/'
 const OUT = '/home/claude/store'
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 const page = await browser.newPage({ viewport: { width: 512, height: 512 } })
 await page.goto(`${BASE}#/icono?layer=full&kind=dog`)
 await page.waitForTimeout(1200)

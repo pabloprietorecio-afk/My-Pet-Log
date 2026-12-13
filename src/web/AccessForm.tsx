@@ -149,6 +149,7 @@ export function AccessForm({
           }}
         >
           <h2>{titles[step]}</h2>
+          <small>Firebase gestiona tu cuenta, el equipo y las fichas compartidas. <a href="https://pabloprietorecio-afk.github.io/My-Pet-Log/privacidad/" target="_blank" rel="noreferrer">Privacidad y servicios opcionales</a></small>
           {step === 'login' && <p>Usa tu cuenta de Mimuko o registra tu clínica aquí.</p>}
           {step === 'signup' && (
             <p>1 de 2 · Regístrate con tu correo profesional. Te enviaremos un enlace de verificación.</p>

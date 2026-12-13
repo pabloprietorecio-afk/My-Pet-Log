@@ -1,3 +1,4 @@
+import {toLocalDate} from '../../domain/time'
 import {PassportForm} from '../Passport'
 import type {Scan} from '../../domain/passport'
 import {useHealthItems} from '../../data/hooks'
@@ -79,6 +80,14 @@ export function PetForm({ pet }: { pet?: Pet }) {
   }
 
   const save = async () => {
+    if (birth && birth > toLocalDate(new Date())) {
+      setPart('data')
+      return setError('La fecha de nacimiento no puede ser futura.')
+    }
+    if (name.length>100) {
+      setPart('data')
+      return setError('El nombre admite hasta 100 caracteres.')
+    }
     if (!name.trim()) {
       setPart('data')
       return setError(tl('Escribe el nombre de tu mascota.'))
@@ -162,10 +171,10 @@ export function PetForm({ pet }: { pet?: Pet }) {
               </button>
               <div className="field" style={{ flex: 1 }}>
                 <label htmlFor="p-name" className="lbl">
-                  {tl('Nombre')}
+                  {tl('Nombre')} · {name.length}/100
                 </label>
                 <DictateField
-                  id="p-name"
+                  id="p-name" maxLength={100}
 
                   value={name}
                   onChange={text => {
@@ -206,7 +215,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                 <label htmlFor="p-birth" className="lbl">
                   {tl('Nacimiento')}
                 </label>
-                <input id="p-birth" className="input" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} />
+                <input id="p-birth" max={toLocalDate(new Date())} className="input" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} />
               </div>
               {pet ? (
                 <div className="field">

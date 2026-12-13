@@ -22,7 +22,7 @@ const ok = (cond, msg) => {
 }
 const section = (t) => console.log('\n' + t)
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 const ctx = await browser.newContext({
   viewport: { width: W, height: H },
   deviceScaleFactor: 2,
@@ -239,6 +239,7 @@ await page.getByLabel('Nueva hora').fill('23:59')
 await page.getByRole('button', { name: 'Añadir', exact: true }).click()
 await kb(page.getByLabel(/^Notas/), 'Con comida', 'Tratamiento: notas')
 await page.locator('.sheet-foot').getByRole('button', { name: 'Guardar tratamiento' }).click()
+await page.getByRole('button',{name:'Confirmar dosis'}).click()
 await wait(400)
 ok((await repo(async (id) => (await window.__petlog.repo.listTreatments(id)).length, petId())) === 1, 'tratamiento creado')
 await page.getByRole('radio', { name: /^Tomas de hoy/ }).click()
@@ -257,6 +258,7 @@ await page.getByRole('radio', { name: /^Tratamientos/ }).click()
 await page.getByRole('list', { name: 'Tratamientos' }).getByRole('listitem').first().click()
 await kb(page.getByLabel('Dosis'), '2,5', 'Editar dosis')
 await page.locator('.sheet-foot').getByRole('button', { name: 'Guardar tratamiento' }).click()
+await page.getByRole('button',{name:'Confirmar dosis'}).click()
 await wait(400)
 ok(await repo(async (id) => (await window.__petlog.repo.listTreatments(id)).some((t) => t.dose === 2.5), petId()), 'dosis editada a 2,5')
 await page.getByRole('list', { name: 'Tratamientos' }).getByRole('listitem').first().click()
@@ -385,7 +387,7 @@ await page.getByRole('button', { name: 'Cerrar' }).click()
 
 // ─────────────────────────────────────────────────────────────────────────
 section('7. Ficha y botones')
-await tab('Más').click()
+await page.getByRole('link',{name:'Volver'}).click()
 await page.getByRole('link', { name: /Ficha de Oso/ }).click()
 await wait(300)
 await kb(page.getByLabel('Raza'), 'Labrador', 'Ficha: raza')
@@ -427,6 +429,7 @@ await page.getByRole('button', { name: 'Cerrar' }).click()
 
 // ─────────────────────────────────────────────────────────────────────────
 section('8. Varias mascotas')
+await page.getByRole('link',{name:'Volver'}).click()
 await page.locator('.who').click()
 await page.getByRole('button', { name: 'Añadir mascota' }).click()
 await kb(page.getByLabel('Nombre'), 'Mia', 'Segunda mascota')

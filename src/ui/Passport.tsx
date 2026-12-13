@@ -330,6 +330,8 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
           </button>
         </div>
         {busy && !sending && <p role="status">{tl('Leyendo en el dispositivo…')}</p>}
+        {pages.some(p=>!p.codes.length) && <p>Si falta el microchip, gira la página 90° y vuelve a escanear el código de barras.</p>}
+        {pages.length>0 && <p>En la página V comprueba y completa a mano el producto, fabricante, lote y fechas de vacunación y validez. También puedes usar la IA opcional. No confundas la caducidad del producto con la validez de la vacuna.</p>}
         {pages.length > 0 && <b>{tl('IA visual opcional · Elige hasta 5 páginas del mismo pasaporte')}</b>}
         {archived.length > 0 && (
           <details>

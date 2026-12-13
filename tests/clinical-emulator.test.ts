@@ -30,12 +30,13 @@ run('Acceso clínico real contra emuladores',()=>{
     await expect(setDoc(doc(db,member.path),{role:'schedule'})).rejects.toThrow()
     await setDoc(member,{role:'schedule'})
     await expect(setDoc(slot,{...data,notes:'confidencial'})).rejects.toThrow()
-    await setDoc(slot,data)
+    // Only the transactional callable can write, including for the team owner.
+    await expect(setDoc(doc(boss,slot.path),data)).rejects.toThrow()
     await expect(setDoc(slot,data)).rejects.toThrow()
     await deleteDoc(member)
     await expect(getDoc(slot)).rejects.toThrow()
     await expect(deleteDoc(slot)).rejects.toThrow()
-    await deleteDoc(doc(boss,slot.path))
+    await expect(deleteDoc(doc(boss,slot.path))).rejects.toThrow()
    }finally{await admin.logout();await user.logout()}
  },60000)
  it('vincula el PC, sincroniza la agenda y rechaza conflictos y accesos revocados',async()=>{

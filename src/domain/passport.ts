@@ -72,7 +72,7 @@ const patterns: Record<Key, RegExp> = {
   issuer: /^(nombre veterinario autorizado|veterinario autorizado|veterinario emisor|authorised veterinarian)$/,
   registration: /^(colegiado|numero de colegiado|n[.º° ]* de colegiado)$/,
   product: /^(producto|vacuna|vaccine|product|nombre de la vacuna)$/,
-  lot: /^(lote|batch|batch number|numero de lote)$/,
+  lot: /^(lot|lote|batch|batch number|numero de lote)$/,
   manufacturer: /^(fabricante|manufacturer)$/,
   date: /^(fecha (?:de )?(?:vacunacion|administracion|desparasitacion)|date of vaccination|administrado el)$/,
   validUntil: /^(valida hasta(?: el)?|valid until)$/,
@@ -89,7 +89,8 @@ const keys = Object.keys(labels) as Key[]
 export const isDate = (k: Key) => k === 'date' || k === 'validUntil' || k.endsWith('Date')
 export function parsePassport(text: string) {
   const options: Partial<Record<Key, string[]>> = {}
-  const lines = text
+  const table = /antirr[aá]bica|rabies|contra la rabia|fabricante y nombre/i.test(text)
+  const lines = text.replace(/(fecha de colocaci[oó]n o lectura\*?)\s*\r?\n\s*(del transpondedor)/gi,'$1 $2')
     .split(/\r?\n/)
     .map((x) =>
       x
@@ -118,6 +119,9 @@ export function parsePassport(text: string) {
     if (k === 'ownerPhone' && !/^\+?[0-9 ()-]{7,24}$/.test(v)) return
     if (['name', 'breed', 'color', 'issuer', 'ownerName'].includes(k) && (!/\p{L}/u.test(v) || /[{}|/<>@]/.test(v)))
       return
+    if (k === 'passportNumber' && !/^[a-z]{2}[ -]*[a-z]?(?:[ -]*\d){6,12}$/i.test(v)) return
+    if ((k==='product'||k==='manufacturer') && (table || /^(y |nombre |lote|fecha|batch|product|manufacturer)/i.test(v))) return
+    if (k==='lot' && !/^[a-z0-9.-]{2,30}$/i.test(v)) return
     if (k === 'microchip') v = v.replace(/[ -]/g, '')
     if (isDate(k)) {
       // Only a date explicitly labelled as vaccination/validity can use a short year.
@@ -209,7 +213,7 @@ export function parsePassport(text: string) {
       pending = undefined
     }
     if (/^(?:\d[ -]?){15}$/.test(line)) add('microchip', line)
-    if (/^ES\s*[- ]?\s*[A-Z]?\s*\d{6,12}$/i.test(line)) add('passportNumber', line)
+    if (/^ES[ -]*[A-Z]?(?:[ -]*\d){6,12}$/i.test(line)) add('passportNumber', line)
   }
   return options
 }

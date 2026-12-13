@@ -111,3 +111,12 @@ it('separa fechas rotuladas de vacunación, validez y caducidad del producto', (
     validUntil: ['2026-04-02'],
   })
 })
+
+it('descarta PARA y reconoce el número perforado por grupos',()=>{
+ expect(parsePassport('PASAPORTE PARA ANIMALES').passportNumber).toBeUndefined()
+ expect(parsePassport('ES 123 456 789').passportNumber).toEqual(['ES 123 456 789'])
+})
+it('admite rótulos partidos y evita confundir columnas de la página V',()=>{
+ expect(parsePassport('Fecha de colocación o lectura\ndel transpondedor\n01/02/2025')).toEqual({chipDate:['2025-02-01']})
+ expect(parsePassport('V. Antirrábica\nFabricante y nombre\nProducto: ABC\nLot: X123')).toEqual({lot:['X123']})
+})

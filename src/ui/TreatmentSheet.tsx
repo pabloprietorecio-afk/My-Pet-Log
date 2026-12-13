@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import {useEvents,useEventTypes,usePet} from '../data/hooks'
 import { repo } from '../data/instance'
-import { DOSE_UNITS } from '../domain/eventTypes'
+import { SPECIES, DOSE_UNITS } from '../domain/eventTypes'
 import type { ScheduleMode, Treatment } from '../domain/types'
-import { formatNumber, isValidTime, toLocalDate } from '../domain/time'
+import { isValidTime, toLocalDate } from '../domain/time'
 import { Field, Seg, Sheet, confirmDialog, useToast } from './components'
 import { IconTrash } from './icons'
 import { DictateField } from './DictateField'
@@ -18,7 +19,7 @@ const EVERY: { value: number; label: string }[] = [
 export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; treatment?: Treatment; onClose: () => void }) {
   const toast = useToast()
   const [name, setName] = useState(treatment?.name ?? '')
-  const [dose, setDose] = useState(treatment ? formatNumber(treatment.dose, 3).replace(/\./g, '') : '')
+  const [dose, setDose] = useState(treatment ? String(treatment.dose).replace('.', ',') : '')
   const [unit, setUnit] = useState(treatment?.unit ?? 'mg')
   const [mode, setMode] = useState<ScheduleMode>(treatment?.mode ?? 'scheduled')
   const [every, setEvery] = useState(treatment?.everyDays ?? 1)
@@ -30,12 +31,28 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
   const [notes, setNotes] = useState(treatment?.notes ?? '')
   const [error, setError] = useState('')
 
+  const pet = usePet(petId)
+  const weightType = useEventTypes(petId)?.find(t => t.key === 'weight')
+  const weight = useEvents(petId)?.slice().reverse().find(e => e.typeId === weightType?.id && e.value && e.value > 0 && Date.parse(e.at) <= Date.now())
+  const kg = weight?.unit === 'g' ? Number(weight.value)/1000 : weight?.unit === 'kg' ? weight.value : undefined
+  const [unitChanged,setUnitChanged] = useState(false)
   const save = async () => {
     const d = Number(dose.trim().replace(',', '.'))
     if (!name.trim()) return setError(tl('Escribe el nombre del medicamento.'))
-    if (!Number.isFinite(d) || d <= 0) return setError(tl('Escribe una dosis válida.'))
+    if (!/^(?:\d+[.,]?\d*|[.,]\d+)$/.test(dose.trim()) || !Number.isFinite(d) || d <= 0) return setError(tl('Escribe una dosis válida.'))
     if (mode === 'scheduled' && times.length === 0) return setError(tl('Añade al menos una hora.'))
     if (end && end < start) return setError(tl('La fecha de fin es anterior al inicio.'))
+    const previous = treatment && treatment.name.trim().toLowerCase() === name.trim().toLowerCase() ? treatment : undefined
+    const ratio = previous && previous.unit === unit ? d / previous.dose : 1
+    const warnings = [
+      unitChanged && 'Cambio de unidad. No se convierte la cantidad automáticamente. Revisa la concentración.',
+      (ratio >= 9.99 || ratio <= 0.1001) && 'La dosis difiere al menos unas diez veces de la anterior. Comprueba la coma decimal.',
+      previous && 'Pauta anterior: '+previous.dose+' '+previous.unit,
+      name.trim()+' · '+d+' '+unit+' por toma para '+(pet?.name??'tu mascota')+' ('+(pet?SPECIES[pet.species].pick:'')+')',
+      kg && weight ? kg+' kg ('+weight.at.slice(0,10)+') · '+Number((d/kg).toPrecision(5))+' '+unit+'/kg' : 'Sin peso disponible para calcular la dosis por kg.',
+      'Comprueba la cantidad, la coma decimal y la unidad con la receta. Mimuko no verifica el rango clínico. ¿Coinciden con la pauta veterinaria?'
+    ]
+    if ((!previous || previous.dose !== d || unitChanged) && !await confirmDialog(warnings.filter(Boolean).join('\n'),{confirmLabel:'Confirmar dosis',danger:false})) return
     const data = {
       name: name.trim(),
       dose: d,
@@ -104,7 +121,7 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
           <label htmlFor="tr-unit" className="lbl">
             {tl('Unidad')}
           </label>
-          <select id="tr-unit" className="input" value={unit} onChange={(e) => setUnit(e.target.value)}>
+          <select id="tr-unit" className="input" value={unit} onChange={(e) => {setUnitChanged(true);setUnit(e.target.value);setDose('');setError('Unidad modificada. Introduce de nuevo la dosis según la receta.')}}>
             {[...new Set([...DOSE_UNITS, unit])].map((u) => (
               <option key={u}>{u}</option>
             ))}

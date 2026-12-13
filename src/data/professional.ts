@@ -4,7 +4,7 @@ import type {ClinicalSnapshot} from '../domain/clinicalSnapshot'
 import {seedEventTypes} from '../domain/eventTypes'
 import type {Entity,Pet} from '../domain/types'
 import {newId} from '../domain/ids'
-export interface ProfessionalNote {booking?:boolean;followupTime?:string;reminderPhone?:string;id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
+export interface ProfessionalNote {reminderGrant?:string;booking?:boolean;followupTime?:string;reminderPhone?:string;id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
 export interface ProfessionalCase extends Entity {snapshot:ClinicalSnapshot;notes:ProfessionalNote[];contact?:{name:string;phone:string};shared?:{reader:string;grantId:string;expiresAt:number;version?:string}}
 /** Archivo local separado del diario. No se sincroniza como mascota ni se usa en widgets/voz. */
 export async function professionalCases():Promise<ProfessionalCase[]>{
@@ -65,7 +65,7 @@ export async function archiveSharedCase(snapshot:ClinicalSnapshot, notes:Profess
   const old=rows.find(c=>!c.deletedAt&&c.snapshot.pet.id===snapshot.pet.id&&c.shared?.reader===shared.reader)
    ??rows.find(c=>!c.deletedAt&&!c.shared&&c.snapshot.pet.id===snapshot.pet.id)
   const merged=new Map(old?.notes.map(note=>[note.id,note]))
-  for(const note of notes)merged.set(note.id,note)
+  for(const note of notes)merged.set(note.id,{...note,reminderGrant:shared.grantId})
   const updates={snapshot,notes:Array.from(merged.values()),shared}
   if(old&&JSON.stringify([old.snapshot,old.notes,old.shared])===JSON.stringify([snapshot,updates.notes,shared]))return {id:old.id,changed:false}
   const now=new Date().toISOString()

@@ -8,7 +8,7 @@ fs.mkdirSync(OUT, { recursive: true })
 let fails = 0
 const ok = (c, m) => (console.log(c ? '  ✓' : '  ✗', m), c || fails++)
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const page = await ctx.newPage()
 const errs = []

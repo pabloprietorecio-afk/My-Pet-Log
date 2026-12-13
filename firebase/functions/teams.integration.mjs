@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initializeApp, deleteApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
+import { getAuth } from 'firebase-admin/auth'
 import { clinicTeam } from './teams.js'
 import { randomUUID } from 'node:crypto'
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080') throw Error('Local emulator required')
@@ -12,6 +13,7 @@ test('Equipo, permisos e invitaciones vinculadas a la cuenta', async (t) => {
     owner = randomUUID(),
     vet = randomUUID(),
     other = randomUUID()
+  t.mock.method(getAuth(app),'getUserByEmail',async email=>({uid:email.toLowerCase().split('@')[0]}))
   const run = (uid, action, args = {}, verified = true) =>
     clinicTeam.run({
       auth: { uid, token: { email_verified: verified, email: uid + '@example.invalid' } },
@@ -40,10 +42,19 @@ test('Equipo, permisos e invitaciones vinculadas a la cuenta', async (t) => {
   assert.equal((await member.get()).get('role'), 'read')
   assert.equal((await run(vet, 'list')).teams[1].name, 'Tres Cantos')
   assert.equal((await run(vet, 'people', { team: owner })).names[0].name, 'Ana')
-  await invite()
+  await assert.rejects(invite(),{code:'already-exists'})
+  const slot = {staff:vet,date:'2099-01-02',time:'10:00',room:'1'}
+  await assert.rejects(run(vet,'reserve',{...slot,team:owner}))
+  const results=await Promise.allSettled(['1','2'].map(room=>run(owner,'reserve',{...slot,room})))
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
+  await run(owner,'release',{...slot,room:results[0].status==='fulfilled'?'1':'2'})
+  await run(owner,'reserve',slot)
+  await member.update({role:'schedule'})
+  await run(vet,'release',{...slot,team:owner})
+  await run(vet,'reserve',{...slot,team:owner})
   await assert.rejects(run(other, 'remove', { team: owner, id: vet }))
   await run(owner, 'remove', { id: vet })
-  await assert.rejects(run(vet, 'accept', { id: (await run(vet, 'list')).pending[0].id }))
+  assert.equal((await run(vet,'list')).pending.length,0)
   assert.equal((await run(vet, 'list')).teams.length, 1)
   await assert.rejects(run(vet, 'people', { team: owner }))
   await invite()

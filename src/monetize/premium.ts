@@ -2,7 +2,7 @@
  * Mimuko Premium: compra única en Google Play (complemento capacitor-plugin-cdv-purchase, Play Billing 9).
  * Quita los anuncios. Sin servidor propio: la compra la confirma Google Play en el teléfono.
  *
- * El estado se guarda en localStorage para arrancar sin esperar a la tienda; la tienda lo corrige al iniciar.
+ * En producción solo se reconoce la compra confirmada por la tienda en esta sesión.
  */
 import { Capacitor } from '@capacitor/core'
 import { PREMIUM_PRODUCT } from './config'
@@ -18,10 +18,9 @@ export interface PremiumState {
   error?: string
 }
 
-const KEY = 'petlog-premium'
 const read = (): boolean => {
   try {
-    return localStorage.getItem(KEY) === '1' || (import.meta.env.DEV && localStorage.getItem('petlog-dev-premium') === '1')
+    return (import.meta.env.DEV && localStorage.getItem('petlog-dev-premium') === '1')
   } catch {
     return false
   }
@@ -31,11 +30,7 @@ let state: PremiumState = { premium: read(), canBuy: false, busy: false }
 const listeners = new Set<Listener>()
 const emit = (patch: Partial<PremiumState>) => {
   state = { ...state, ...patch }
-  try {
-    localStorage.setItem(KEY, state.premium ? '1' : '0')
-  } catch {
-    /* sin almacenamiento */
-  }
+
   for (const l of listeners) l(state)
 }
 
@@ -71,6 +66,7 @@ async function connectStore() {
       .finished(() => refresh())
       .receiptUpdated(() => refresh())
     await store.initialize([mod.Platform.GOOGLE_PLAY])
+    window.addEventListener('online',()=>void restorePremium().catch(()=>emit({error:'unavailable'})))
     refresh()
   } catch (e) {
     emit({ canBuy: false, error: (e as Error).message })

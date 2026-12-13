@@ -1,3 +1,4 @@
+import { getAuth } from 'firebase-admin/auth'
 import { randomInt, createHash } from 'node:crypto'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { onCall, HttpsError } from 'firebase-functions/v2/https'
@@ -47,6 +48,34 @@ export const clinicTeam = onCall({ region: 'europe-west1' }, async (req) => {
   }
   function rootFor(key) {
     return db.doc('clinicTeams/' + key)
+  }
+  if (action === 'reserve' || action === 'release') {
+    const { date, room, time, staff } = req.data
+    if (!valid(staff) || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        typeof room !== 'string' || !/^[1-9]\d?$/.test(room) ||
+        typeof time !== 'string' || !/^([01]\d|2[0-3]):(00|30)$/.test(time)) invalid()
+    const day = root.collection('days').doc(date)
+    const slots = day.collection('slots')
+    const ref = slots.doc(room + '-' + time)
+    // Serialize competing reservations even when neither room existed yet.
+    const guard = day.collection('staffTimes').doc(hash(staff + ':' + time))
+    return db.runTransaction(async tx => {
+      if (team !== uid && (await tx.get(members.doc(uid))).get('role') !== 'schedule') deny()
+      const [current, lock] = await tx.getAll(ref,guard)
+      if (action === 'release') {
+        if (current.get('staff') !== staff) deny()
+        tx.delete(ref)
+        if (lock.get('room') === room) tx.delete(guard)
+      } else {
+        if (staff !== team && !(await tx.get(members.doc(staff))).exists) deny()
+        const sameTime = await tx.get(slots.where('time','==',time))
+        if (current.exists || lock.exists || sameTime.docs.some(d => d.get('staff') === staff))
+          throw new HttpsError('already-exists','Sala o profesional ocupado.')
+        tx.create(guard,{room})
+        tx.create(ref,{room,staff,time})
+      }
+      return {}
+    })
   }
   if (action === 'people') {
     if (team !== uid && !(await members.doc(uid).get()).exists) deny()
@@ -117,15 +146,22 @@ export const clinicTeam = onCall({ region: 'europe-west1' }, async (req) => {
     const ref = invites.doc(hash(team + ':' + recipient))
     const code = String(randomInt(100000, 1000000))
     const expires = Timestamp.fromMillis(Date.now() + 86400000)
-    await ref.set({
-      team,
-      recipient,
-      role,
-      code,
-      expires,
-      created: Timestamp.now(),
-      owner: me.name,
-      name: (await root.get()).get('name') || me.clinic,
+    let account
+    try {
+      account = await getAuth().getUserByEmail(email.trim())
+    } catch (error) {
+      if (error.code !== 'auth/user-not-found') throw error
+    }
+    await db.runTransaction(async tx => {
+      if (account && (await tx.get(members.doc(account.uid))).exists)
+        throw new HttpsError('already-exists','Este profesional ya pertenece al equipo.')
+      const info = await tx.get(root)
+      tx.set(ref, {
+        team, recipient, role, code, expires,
+        created: Timestamp.now(),
+        owner: me.name,
+        name: info.get('name') || me.clinic,
+      })
     })
     return { code }
   }

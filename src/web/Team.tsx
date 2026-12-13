@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getApp } from 'firebase/app'
-import { collection, doc, getFirestore, getDocs, setDoc, runTransaction } from 'firebase/firestore/lite'
+import { collection, doc, getFirestore, getDocs, setDoc } from 'firebase/firestore/lite'
 import { toLocalDate } from '../domain/time'
 type Slot = { room: string; time: string; staff: string }
 type Member = { uid: string; role: string }
@@ -172,8 +172,8 @@ function Invitation({ clinic }: { clinic: string }) {
       const link = clinicWeb + '#equipo=' + code
       const qr = await (await import('qrcode')).toDataURL(link, { width: 220 })
       setResult({ email, code, qr, link })
-    } catch {
-      setNotice('No se pudo crear la invitación. Comprueba el correo y la conexión.')
+    } catch (error) {
+      setNotice((error as {code?:string}).code==='functions/already-exists' ? 'Este profesional ya pertenece al equipo.' : 'No se pudo crear la invitación. Comprueba el correo y la conexión.')
     } finally {
       setBusy(false)
     }
@@ -289,8 +289,8 @@ function Day({ team, date, uid, owner }: { owner: string; team: string; date: st
       setRows([])
       setPeople([])
       setError(
-        (e as Error).message === 'occupied'
-          ? 'Esa sala ya está reservada. Actualiza la agenda.'
+        (e as {code?:string}).code === 'functions/already-exists'
+          ? 'La sala o el profesional ya tiene una reserva. Actualiza la agenda.'
           : 'No se pudo acceder. Comprueba los permisos y la conexión.',
       )
     } finally {
@@ -301,7 +301,7 @@ function Day({ team, date, uid, owner }: { owner: string; team: string; date: st
     void refresh()
   }, [])
   useEffect(() => {
-    if (busy || error || uid === team) return
+    if (busy || error) return
     const timer = window.setTimeout(() => void refresh(), 30000)
     const verify = () => {
       if (!document.hidden) void refresh()
@@ -370,11 +370,7 @@ function Day({ team, date, uid, owner }: { owner: string; team: string; date: st
               return
             }
             void refresh(() =>
-              runTransaction(root.firestore, async (tx) => {
-                const ref = doc(slots, room + '-' + time)
-                if ((await tx.get(ref)).exists()) throw Error('occupied')
-                tx.set(ref, { staff, room, time })
-              }),
+              call<void>('reserve',{team,date,staff,room,time}),
             )
           }}
         >
@@ -410,11 +406,7 @@ function Day({ team, date, uid, owner }: { owner: string; team: string; date: st
               onClick={() => {
                 if (confirm('¿Liberar esta sala?'))
                   void refresh(() =>
-                    runTransaction(root.firestore, async (tx) => {
-                      const ref = doc(slots, r.room + '-' + r.time)
-                      if ((await tx.get(ref)).data()?.staff !== r.staff) throw Error()
-                      tx.delete(ref)
-                    }),
+                    call<void>('release',{team,date,staff:r.staff,room:r.room,time:r.time}),
                   )
               }}
             >

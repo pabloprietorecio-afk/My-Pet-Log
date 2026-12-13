@@ -203,7 +203,7 @@ export function Settings() {
                 <div className="list">
                   <Item ico={<SettingIcon name="share" />} title={tl('Compartir con otros dueños')} sub={tl('Llevar el diario entre varias personas')} onClick={() => nav('/compartir')} />
                   <Item ico={<SettingIcon name="backup" />} title={tl('Copia de seguridad')} sub={tl('Guardar o restaurar tus datos')} onClick={() => setPanel('backup')} />
-                  <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad')} sub={tl('Privacidad de los anuncios')} onClick={() => setPanel('privacy')} />
+                  <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad')} sub="Firebase, WhatsApp, Anthropic y AdMob" onClick={() => setPanel('privacy')} />
                 </div>
                 <div className="list">
                   <Item
@@ -325,12 +325,12 @@ export function Settings() {
       )}
       {panel === 'privacy' && (
         <Sheet title={tl('Privacidad')} onClose={() => setPanel(null)}>
-          <p>{tl('Mimuko no tiene cuentas ni analítica propia. Tus datos viven en este dispositivo, y los informes solo salen cuando tú los compartes.')}
+          <p>{tl('El diario se guarda localmente por defecto. Firebase gestiona cuentas profesionales, equipos y datos compartidos. Los avisos autorizados envían teléfono y cita a WhatsApp (Meta). Solo con tu permiso se envían las fotos seleccionadas a Anthropic para leer el pasaporte.')}
           </p>
           <p>
             {tl('Solo los dueños sin Premium ven banners de Google AdMob y anuncios ocasionales a pantalla completa. El perfil profesional no muestra anuncios. Los anuncios no son personalizados y no reciben nada de lo que anotas; Google sí recibe datos técnicos del teléfono (como el identificador de publicidad) para mostrarlos y evitar fraudes. Con Premium no se carga ningún anuncio.')}</p>
           <p>
-            {tl('Solo si compartes una mascota con otros dueños, sus datos se envían a un servidor de Google (Firebase) para que los demás los reciban. Van')}{' '}<b>{tl('cifrados en tu móvil')}</b> {tl('con una clave que solo está en la invitación: el servidor no puede leerlos.')}
+            {tl('Al compartir una mascota con otros dueños, sus datos se envían a un servidor de Google (Firebase) para que los demás los reciban. Van')}{' '}<b>{tl('cifrados en tu móvil')}</b> {tl('con una clave que solo está en la invitación: el servidor no puede leerlos.')}
           </p>
           <p>
             {tl('Al anotar por voz, el micrófono solo se activa mientras lo usas. El dictado lo hace el reconocimiento de voz de Android: si el teléfono tiene el idioma descargado se hace en el propio móvil; si no, el servicio de voz del teléfono puede usar internet. Mimuko no guarda el audio.')}

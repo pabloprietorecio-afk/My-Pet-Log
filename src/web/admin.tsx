@@ -2,7 +2,7 @@ import {VisionUsage} from './VisionUsage'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
 import { initializeApp } from 'firebase/app'
-import { initializeAuth, inMemoryPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth'
+import { onAuthStateChanged, initializeAuth, inMemoryPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { getFunctions, httpsCallable } from 'firebase/functions'
 import { FIREBASE_CONFIG } from '../sync/config'
 import { Login, Brand } from './shared'
@@ -129,6 +129,11 @@ function Detail({ k, c, close }: { k: Key; c: Counts; close: () => void }) {
   async function load(cursor?: string) {
     setStatus('loading')
     try {
+      const token=await auth.currentUser?.getIdTokenResult()
+      if(!token || Date.now()-Date.parse(token.authTime)>=900000){
+        await signOut(auth)
+        return
+      }
       const { data } = await details({
         category: k,
         identity: k !== 'anonymous',
@@ -274,10 +279,44 @@ function Admin() {
     [selected, select] = useState<Key>(),
     [stamp, setStamp] = useState(''),
     [failed, setFailed] = useState(false)
+  const session = useRef(0)
+  function logout(){
+    session.current++
+    select(undefined)
+    setCounts(undefined)
+    void signOut(auth)
+  }
+  useEffect(()=>onAuthStateChanged(auth,user=>{
+    if(!user){session.current++;select(undefined);setCounts(undefined)}
+  }),[])
+  const signedIn = !!counts
+  useEffect(()=>{
+    if(!signedIn)return
+    const limit=15*60*1000
+    let last=Date.now(),timer=window.setTimeout(logout,limit)
+    const activity=()=>{
+      if(Date.now()-last>=limit)return logout()
+      last=Date.now()
+      clearTimeout(timer)
+      timer=window.setTimeout(logout,limit)
+    }
+    const check=()=>{if(Date.now()-last>=limit)logout()}
+    const events=['pointerdown','keydown','wheel','touchstart']
+    events.forEach(e=>window.addEventListener(e,activity,true))
+    document.addEventListener('visibilitychange',check)
+    return ()=>{
+      clearTimeout(timer)
+      events.forEach(e=>window.removeEventListener(e,activity,true))
+      document.removeEventListener('visibilitychange',check)
+    }
+  },[signedIn])
   async function refresh() {
+    const generation=session.current
     setBusy(true)
     try {
-      setCounts((await read()).data)
+      const result=await read()
+      if(generation!==session.current)return
+      setCounts(result.data)
       setStamp(new Date().toLocaleTimeString('es-ES'))
       setFailed(false)
     } catch (error) {
@@ -294,6 +333,7 @@ function Admin() {
         {failed && <p role="alert">No se pudo actualizar. Vuelve a iniciar sesión.</p>}
         <Login
           login={async (email, password) => {
+            select(undefined)
             await signInWithEmailAndPassword(auth, email, password)
             await refresh()
           }}
@@ -315,8 +355,7 @@ function Admin() {
         <button
           disabled={busy}
           onClick={() => {
-            setCounts(undefined)
-            void signOut(auth)
+            logout()
           }}
         >
           Cerrar sesión

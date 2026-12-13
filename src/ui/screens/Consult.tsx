@@ -6,7 +6,7 @@ import { useHealthItems, useNow, usePet } from '../../data/hooks'
 import { makePeriod, type PeriodPreset } from '../../domain/report'
 import { clinicalItem, healthLabel } from '../../domain/health'
 import type { Pet } from '../../domain/types'
-import { formatDateTime } from '../../domain/time'
+import { addDays,toLocalDate,formatDateTime } from '../../domain/time'
 import { useReportModel,selectReportContent } from '../reportData'
 import { Avatar, Seg } from '../components'
 import { IconBack, IconShare, IconCode, IconChat, IconMail } from '../icons'
@@ -31,7 +31,9 @@ export function Consult(){
 function ClinicalView({pet}:{pet:Pet}){
   const now=useNow()
   const [preset,setPreset]=useState<PeriodPreset>('7d')
-  const period=useMemo(()=>makePeriod(preset,now),[preset,now])
+  const [from, setFrom] = useState(toLocalDate(addDays(new Date(), -13)))
+  const [to, setTo] = useState(toLocalDate(new Date()))
+  const period=useMemo(()=>makePeriod(preset,now,{from,to}),[preset,now,from,to])
   const [photos,setPhotos]=useState(true)
   const [contact,setContact]=useState(true)
   const rawModel=useReportModel(pet,period,now)
@@ -73,7 +75,25 @@ function ClinicalView({pet}:{pet:Pet}){
     <main className="screen clinical-screen">
       <div className="health-scroll">
         <section className="health-card clinical-hero"><div className="health-row"><Avatar pet={pet}/><div className="health-grow"><h2>{pet.name}</h2><p>{[model?.pet.species,model?.pet.age,model?.pet.weight?.text].filter(Boolean).join(' · ')}</p></div></div><p className="hint">{tl('Vista de solo lectura de los datos aportados por el propietario; no es una identidad profesional verificada.')}</p></section>
-        <Seg<PeriodPreset> label={tl('Periodo del informe')} value={preset} onChange={setPreset} options={[{value:'24h',label:'24 h'},{value:'7d',label:tl('7 días')},{value:'30d',label:tl('30 días')}]}/>
+        <Seg<PeriodPreset> label={tl('Periodo del informe')} value={preset} onChange={setPreset} options={[{value:'24h',label:'24 h'},{value:'7d',label:tl('7 días')},{value:'30d',label:tl('30 días')},{value:'custom',label:tl('Fechas')}]}/>
+      {preset === 'custom' && (
+        <div className="two" style={{ flex: 'none' }}>
+          <div className="field">
+            <label htmlFor="r-from" className="lbl">
+              {tl('Desde')}
+            </label>
+            <input id="r-from" className="input" type="date" value={from} max={to} onChange={(e) => e.target.value && e.target.value<=to && setFrom(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="r-to" className="lbl">
+              {tl('Hasta')}
+            </label>
+            <input id="r-to" className="input" type="date" value={to} min={from} onChange={(e) => e.target.value && e.target.value>=from && setTo(e.target.value)} />
+          </div>
+        </div>
+      )}
+
+
         <section className="health-card"><h2>{tl('Alergias')}</h2><p>{pet.allergies.join(' · ')||tl('Sin datos')}</p><h2>{tl('Patologías')}</h2><p>{pet.conditions.join(' · ')||tl('Sin datos')}</p></section>
         <section className="health-card"><h2>{tl('Tratamientos en curso')}</h2>{model?.currentTreatments.length?model.currentTreatments.map((t,i)=><div key={i} className="clinical-line"><b>{t.name} · {t.dose}</b><small>{t.schedule}</small>{t.notes&&<p>{t.notes}</p>}</div>):<p className="muted">{tl('Sin datos')}</p>}</section>
         <section className="health-card"><h2>{tl('Resumen del periodo')}</h2>{model?.summary.map((s,i)=><div className="clinical-line health-row" key={i}><span className="health-grow">{s.label}</span><b>{s.value}</b></div>)}</section>
