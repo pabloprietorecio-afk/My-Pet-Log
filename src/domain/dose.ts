@@ -7,13 +7,15 @@ import type { Species } from './types'
  * al registrar un tratamiento, NO prescribir. Todo aviso es no bloqueante: si el
  * veterinario ha indicado esa pauta, el usuario puede guardar tras confirmarla.
  *
- * Rangos: valores habituales por toma (vía oral) recogidos en formularios
- * veterinarios de uso común (p. ej. Plumb's Veterinary Drug Handbook y fichas
- * técnicas de los productos), redondeados y ensanchados a propósito para no
- * dar falsas alarmas con pautas legítimas. No son una recomendación clínica:
- * la dosis correcta depende de la indicación, la frecuencia, la formulación y
- * el animal. Solo se incluyen fármacos y especies (perro/gato) con rangos
- * ampliamente conocidos; para el resto se aplican límites genéricos extremos.
+ * Rangos: contrastados el 14/12/2026 con fichas técnicas de CIMAVet/AEMPS
+ * (ver `source` en cada entrada) y ensanchados a propósito para no dar
+ * falsas alarmas con pautas legítimas. La amoxicilina sola no se pudo
+ * contrastar con una ficha oral perro/gato en CIMAVet: su rango queda
+ * marcado como orientativo sin fuente oficial (`source` ausente). No son
+ * una recomendación clínica: la dosis correcta depende de la indicación, la
+ * frecuencia, la formulación y el animal. Solo se incluyen fármacos y
+ * especies (perro/gato) con rangos ampliamente conocidos; para el resto se
+ * aplican límites genéricos extremos.
  */
 
 export interface OrientativeRange {
@@ -22,6 +24,11 @@ export interface OrientativeRange {
   /** mg/kg por toma. */
   min: number
   max: number
+  /** mg/kg al día orientativos (con la frecuencia habitual de la ficha). */
+  dailyMin: number
+  dailyMax: number
+  /** Ficha oficial CIMAVet/AEMPS contrastada; ausente = sin fuente oficial. */
+  source?: string
   /** Cautela específica que conviene mostrar junto al rango. */
   caution?: 'enrofloxacin-cat' | 'enrofloxacin-young'
 }
@@ -30,8 +37,9 @@ interface DrugEntry {
   drug: string
   /** Fragmentos normalizados (sin acentos, minúsculas) que identifican el fármaco. */
   aliases: string[]
-  dog: { min: number; max: number }
-  cat: { min: number; max: number }
+  dog: { min: number; max: number; dailyMin: number; dailyMax: number }
+  cat: { min: number; max: number; dailyMin: number; dailyMax: number }
+  source?: string
   caution?: (species: Species) => OrientativeRange['caution']
 }
 
@@ -44,47 +52,55 @@ const DRUGS: DrugEntry[] = [
   {
     drug: 'amoxicilina-clavulánico',
     aliases: ['amoxicilina-clavulan', 'amoxicilina clavulan', 'amoxicillin-clavulan', 'clavulanico', 'synulox', 'clavaseptin', 'clavamox', 'kesium'],
-    // Habitual 12,5–25 mg/kg cada 12 h en perro y gato.
-    dog: { min: 10, max: 25 },
-    cat: { min: 10, max: 25 },
+    // CIMAVet Clavubactin 2221 ESP: 12,5 mg/kg combinados cada 12 h,
+    // dosis doble (25 mg/kg cada 12 h) en casos refractarios.
+    dog: { min: 10, max: 25, dailyMin: 20, dailyMax: 50 },
+    cat: { min: 10, max: 25, dailyMin: 20, dailyMax: 50 },
+    source: 'CIMAVet/AEMPS Clavubactin 2221 ESP',
   },
   {
     drug: 'amoxicilina',
     aliases: ['amoxicilina', 'amoxicillin'],
-    // Habitual 10–20 mg/kg cada 8–12 h; se ensancha el techo (pautas altas).
-    dog: { min: 10, max: 30 },
-    cat: { min: 10, max: 30 },
+    // Sin ficha oral perro/gato localizada en CIMAVet: orientativo sin
+    // fuente oficial (habitual 10–20 mg/kg cada 8–12 h, techo ensanchado).
+    dog: { min: 10, max: 30, dailyMin: 20, dailyMax: 60 },
+    cat: { min: 10, max: 30, dailyMin: 20, dailyMax: 60 },
   },
   {
     drug: 'cefalexina',
     aliases: ['cefalexina', 'cephalexin', 'cefalexin'],
-    // Perro habitual 15–30 mg/kg cada 12 h (hasta ~50 en algunas indicaciones);
-    // gato 15–30 mg/kg cada 12 h.
-    dog: { min: 15, max: 50 },
-    cat: { min: 15, max: 30 },
+    // CIMAVet Tsefalen 3955 ESP: 15 mg/kg cada 12 h, duplicable a
+    // 30 mg/kg cada 12 h en afecciones graves (perro y gato).
+    dog: { min: 15, max: 30, dailyMin: 30, dailyMax: 60 },
+    cat: { min: 15, max: 30, dailyMin: 30, dailyMax: 60 },
+    source: 'CIMAVet/AEMPS Tsefalen 3955 ESP',
   },
   {
     drug: 'doxiciclina',
     aliases: ['doxiciclina', 'doxycycline'],
-    // Habitual 5 mg/kg cada 12 h o 10 mg/kg cada 24 h en perro y gato.
-    dog: { min: 3, max: 10 },
-    cat: { min: 3, max: 10 },
+    // CIMAVet Doxycare 3847 ESP: 10 mg/kg AL DÍA (5 cada 12 h o 10 cada 24 h).
+    dog: { min: 3, max: 10, dailyMin: 5, dailyMax: 10 },
+    cat: { min: 3, max: 10, dailyMin: 5, dailyMax: 10 },
+    source: 'CIMAVet/AEMPS Doxycare 3847 ESP',
   },
   {
     drug: 'metronidazol',
     aliases: ['metronidazol', 'metronidazole'],
-    // Habitual 10–15 mg/kg cada 12 h; techo más bajo en gato por neurotoxicidad.
-    dog: { min: 10, max: 25 },
-    cat: { min: 10, max: 20 },
+    // CIMAVet Metrovis 3804 ESP: 50 mg/kg AL DÍA, divisible en
+    // 25 mg/kg dos veces al día (perro y gato).
+    dog: { min: 10, max: 25, dailyMin: 25, dailyMax: 50 },
+    cat: { min: 10, max: 25, dailyMin: 25, dailyMax: 50 },
+    source: 'CIMAVet/AEMPS Metrovis 3804 ESP',
   },
   {
     drug: 'enrofloxacino',
     aliases: ['enrofloxacino', 'enrofloxacin', 'baytril'],
-    // Perro 5–20 mg/kg cada 24 h. Gato: no superar 5 mg/kg AL DÍA (riesgo de
-    // toxicidad retiniana), de ahí el techo de 5 por toma y la cautela.
-    // En animales en crecimiento, cautela por el cartílago articular.
-    dog: { min: 5, max: 20 },
-    cat: { min: 2.5, max: 5 },
+    // CIMAVet Floxabactin 2211 ESP / Enrocat 3873 ESP: 5 mg/kg AL DÍA en
+    // una toma, perro y gato. En gato no superar esa dosis diaria (riesgo
+    // de toxicidad retiniana). En crecimiento, cautela por el cartílago.
+    dog: { min: 2.5, max: 5, dailyMin: 2.5, dailyMax: 5 },
+    cat: { min: 2.5, max: 5, dailyMin: 2.5, dailyMax: 5 },
+    source: 'CIMAVet/AEMPS Floxabactin 2211 ESP y Enrocat 3873 ESP',
     caution: (species) => (species === 'cat' ? 'enrofloxacin-cat' : 'enrofloxacin-young'),
   },
 ]
@@ -110,6 +126,8 @@ export const GENERIC_LIMITS = {
 export type DoseWarningKind =
   | 'above-orientative-range'
   | 'below-orientative-range'
+  | 'above-daily-range'
+  | 'below-daily-range'
   | 'generic-extreme'
   | 'tenfold-vs-previous'
 
@@ -119,6 +137,8 @@ export interface DoseWarning {
   severity: 'high' | 'medium'
   /** mg/kg por toma calculados, si se conocen peso y mg. */
   mgPerKg?: number
+  /** mg/kg al día calculados (por toma × tomas/día), si se conoce la frecuencia. */
+  dailyMgPerKg?: number
   /** Rango orientativo aplicado (mg/kg por toma), si lo hay. */
   range?: OrientativeRange
   /** Para 'generic-extreme': valor y unidad que disparan el aviso. */
@@ -137,6 +157,8 @@ export interface DoseInput {
   previous?: { dose: number; unit: string }
   /** Concentración del producto en mg/ml, si el usuario la conoce. */
   concentrationMgMl?: number
+  /** Tomas al día de la pauta (horas/día ÷ cada cuántos días), si se conoce. */
+  dosesPerDay?: number
   /**
    * Intervalo por kg indicado por el veterinario para esta mascota (en la
    * unidad de la dosis). Si la dosis cae dentro, no se emiten avisos de rango
@@ -154,6 +176,8 @@ export interface DoseEvaluation {
   dosePerKg?: number
   /** mg/kg por toma. */
   mgPerKg?: number
+  /** mg/kg al día, si se conocen peso, mg y tomas/día. */
+  dailyMgPerKg?: number
   /** Rango orientativo del fármaco/especie, si existe en la tabla. */
   range?: OrientativeRange
   warnings: DoseWarning[]
@@ -170,8 +194,8 @@ export function orientativeRange(name: string, species: Species): OrientativeRan
   const n = normalize(name)
   const entry = DRUGS.find((d) => d.aliases.some((a) => n.includes(a)))
   if (!entry) return undefined
-  const { min, max } = entry[species]
-  return { drug: entry.drug, min, max, caution: entry.caution?.(species) }
+  const { min, max, dailyMin, dailyMax } = entry[species]
+  return { drug: entry.drug, min, max, dailyMin, dailyMax, source: entry.source, caution: entry.caution?.(species) }
 }
 
 /** Convierte una dosis a mg si es posible (mg, g, o ml con concentración). */
@@ -197,7 +221,7 @@ function toMl(dose: number, unit: string, concentrationMgMl?: number): number | 
  * avisos estructurados para que la interfaz los muestre antes de guardar.
  */
 export function evaluateDose(input: DoseInput): DoseEvaluation {
-  const { dose, unit, species, weightKg, previous, concentrationMgMl, prescribedRange } = input
+  const { dose, unit, species, weightKg, previous, concentrationMgMl, prescribedRange, dosesPerDay } = input
   const warnings: DoseWarning[] = []
   const validDose = Number.isFinite(dose) && dose > 0
   const kg = weightKg && Number.isFinite(weightKg) && weightKg > 0 ? weightKg : undefined
@@ -205,6 +229,8 @@ export function evaluateDose(input: DoseInput): DoseEvaluation {
   const doseMl = validDose ? toMl(dose, unit, concentrationMgMl) : undefined
   const dosePerKg = validDose && kg ? dose / kg : undefined
   const mgPerKg = doseMg !== undefined && kg ? doseMg / kg : undefined
+  const perDay = dosesPerDay && Number.isFinite(dosesPerDay) && dosesPerDay > 0 ? dosesPerDay : undefined
+  const dailyMgPerKg = mgPerKg !== undefined && perDay ? mgPerKg * perDay : undefined
   const range = orientativeRange(input.name, species)
 
   // ¿La dosis cae dentro del intervalo indicado por el veterinario?
@@ -219,9 +245,16 @@ export function evaluateDose(input: DoseInput): DoseEvaluation {
   if (validDose && !withinPrescribed) {
     if (range && mgPerKg !== undefined) {
       if (mgPerKg > range.max)
-        warnings.push({ kind: 'above-orientative-range', severity: 'high', mgPerKg, range })
+        warnings.push({ kind: 'above-orientative-range', severity: 'high', mgPerKg, dailyMgPerKg, range })
       else if (mgPerKg < range.min)
-        warnings.push({ kind: 'below-orientative-range', severity: 'medium', mgPerKg, range })
+        warnings.push({ kind: 'below-orientative-range', severity: 'medium', mgPerKg, dailyMgPerKg, range })
+      // Total diario: una toma dentro de rango puede superar el límite del
+      // día si la frecuencia es mayor que la de la ficha (p. ej. enrofloxacino
+      // 5 mg/kg dos veces al día en gato = 10 mg/kg/día).
+      if (dailyMgPerKg !== undefined && dailyMgPerKg > range.dailyMax)
+        warnings.push({ kind: 'above-daily-range', severity: 'high', mgPerKg, dailyMgPerKg, range })
+      else if (dailyMgPerKg !== undefined && dailyMgPerKg < range.dailyMin)
+        warnings.push({ kind: 'below-daily-range', severity: 'medium', mgPerKg, dailyMgPerKg, range })
     } else {
       // Sin rango clínico aplicable: solo límites genéricos extremos.
       const u = normUnit(unit)
@@ -250,5 +283,5 @@ export function evaluateDose(input: DoseInput): DoseEvaluation {
       warnings.push({ kind: 'tenfold-vs-previous', severity: 'high', ratio, mgPerKg })
   }
 
-  return { doseMg, doseMl, dosePerKg, mgPerKg, range, warnings }
+  return { doseMg, doseMl, dosePerKg, mgPerKg, dailyMgPerKg, range, warnings }
 }

@@ -51,6 +51,17 @@ describe('avisos de WhatsApp sin confirmar (DEF-04)',()=>{
   expect(unacknowledgedAlerts([row('failed'),row('unknown',{days:5})],second)).toEqual([])
  })
 
+ it('con id de Firebase, reconocer un aviso no oculta otro idéntico nuevo',()=>{
+  const first=row('failed',{id:'job-a-1'})
+  const acked=acknowledgeAlerts([first],{},1000)
+  expect(unacknowledgedAlerts([first],acked)).toEqual([])
+  const second=row('failed',{id:'job-b-1'})
+  expect(unacknowledgedAlerts([first,second],acked)).toEqual([second])
+  // El mismo aviso cambiando de estado vuelve a contar.
+  expect(unacknowledgedAlerts([row('unknown',{id:'job-a-1'})],acked)).toHaveLength(1)
+  expect(whatsappAlertKey(first)).not.toBe(whatsappAlertKey(second))
+ })
+
  it('parseAckedAlerts tolera datos corruptos y poda reconocimientos antiguos',()=>{
   expect(parseAckedAlerts(null)).toEqual({})
   expect(parseAckedAlerts('no-json')).toEqual({})

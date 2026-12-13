@@ -77,12 +77,17 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
       name: name.trim(), dose: d, unit, species: pet.species, weightKg: kg,
       previous: previous ? {dose: previous.dose, unit: previous.unit} : undefined,
       concentrationMgMl,
+      dosesPerDay: mode === 'scheduled' && times.length ? times.length / every : undefined,
       prescribedRange: hasRange ? {min, max, unit} : undefined,
     }) : undefined
     const speciesName = pet ? lowerName(SPECIES[pet.species].label) : ''
     const doseWarnings = (evaluation?.warnings ?? []).map(w => {
       if (w.kind === 'above-orientative-range' && w.range)
         return tl('⚠ Atención: {0} mg/kg por toma queda por encima del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.mgPerKg ?? 0), name.trim(), speciesName, formatNumber(w.range.min), formatNumber(w.range.max))
+      if (w.kind === 'above-daily-range' && w.range)
+        return tl('⚠ Atención: con esta frecuencia son {0} mg/kg al día, por encima del máximo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.dailyMgPerKg ?? 0), name.trim(), speciesName, formatNumber(w.range.dailyMax))
+      if (w.kind === 'below-daily-range' && w.range)
+        return tl('⚠ Atención: con esta frecuencia son {0} mg/kg al día, por debajo del mínimo diario orientativo de «{1}» en {2} ({3} mg/kg al día). Comprueba la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.dailyMgPerKg ?? 0), name.trim(), speciesName, formatNumber(w.range.dailyMin))
       if (w.kind === 'below-orientative-range' && w.range)
         return tl('⚠ Atención: {0} mg/kg por toma queda por debajo del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.', formatNumber(w.mgPerKg ?? 0), name.trim(), speciesName, formatNumber(w.range.min), formatNumber(w.range.max))
       if (w.kind === 'tenfold-vs-previous' && previous)
@@ -178,7 +183,7 @@ export function TreatmentSheet({ petId, treatment, onClose }: { petId: string; t
         <label htmlFor="tr-name" className="lbl">
           {tl('Medicamento')}
         </label>
-        <DictateField id="tr-name" value={name} onChange={text => {setName(text);clearRange();setCheck('')}} placeholder={tl('p. ej. Prednisona')} autoFocus={!treatment} />
+        <DictateField id="tr-name" value={name} onChange={text => {setName(text);clearRange();setCheck('');setConcentration('')}} placeholder={tl('p. ej. Prednisona')} autoFocus={!treatment} />
       </div>
       <div className="two">
         <div className="field">

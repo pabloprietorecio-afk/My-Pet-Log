@@ -4,7 +4,7 @@ import {onCall,onRequest,HttpsError} from 'firebase-functions/v2/https'
 import {onSchedule} from 'firebase-functions/v2/scheduler'
 import {randomBytes,createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {normalizePhone,reminderDates} from './reminders.js'
+import {normalizePhone,reminderDates,reminderHistoryItem} from './reminders.js'
 initializeApp()
 const db=getFirestore(),region='europe-west1'
 const hash=s=>createHash('sha256').update(s).digest('hex')
@@ -73,9 +73,10 @@ export const clinicWhatsApp=onCall({region},async req=>{
    for(const record of records)if(record.get('active'))versions.set(record.id,record.get('version'))
   }
   return {items:list.docs.map(d=>{
-   const {date,time,days,state,scheduled,consentVersion}=d.data()
+   const data=d.data(),{state,consentVersion}=data
    const paused=state==='pending'&&account.get('template')!=='APPROVED'
-   return {date,time,days,state:state==='pending'&&(!consentVersion||versions.get(d.get('group'))!==consentVersion)?'unauthorized':paused?'paused':state,scheduled}
+   const shown=state==='pending'&&(!consentVersion||versions.get(d.get('group'))!==consentVersion)?'unauthorized':paused?'paused':state
+   return reminderHistoryItem(d.id,data,shown)
   }).sort((a,b)=>b.scheduled-a.scheduled)}
  }
  if(input.action==='status'){

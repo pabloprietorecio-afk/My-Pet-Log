@@ -4,7 +4,7 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import {repo} from '../data/instance'
 import {vetAccess} from './access'
 
-export type ReminderStatus={date:string;time:string;days:number;state:string;scheduled?:number}
+export type ReminderStatus={id?:string;date:string;time:string;days:number;state:string;scheduled?:number}
 type Job={id:string;legacy?:boolean;grant?:string;iv?:string;date?:string;time?:string;phone?:string}
 type Pending={uid:string;revision:string|number;zone:string;job:Job}
 export async function whatsapp(action:string,data:Record<string,unknown>={}){
@@ -60,11 +60,12 @@ export const WHATSAPP_STATE_LABELS:Record<string,string>={unauthorized:'Sin auto
 export function isWhatsAppAlert(row:ReminderStatus){
  return (WHATSAPP_ALERT_STATES as readonly string[]).includes(row.state)
 }
-// El servidor no devuelve id del aviso; la clave usa los datos que sí expone.
-// Dos avisos idénticos en fecha/hora/días/estado comparten clave, por eso el
-// reconocimiento guarda cuántos de esa clave se han revisado (ver abajo).
+// Cada aviso lleva el id de su documento en Firebase (hash sin datos
+// personales): reconocer uno nunca oculta otro nuevo aunque coincidan en
+// fecha/hora/días/estado. Sin id (servidor antiguo o caché previa) se cae a
+// la clave por datos y el reconocimiento guarda cuántos se han revisado.
 export function whatsappAlertKey(row:ReminderStatus){
- return [row.scheduled??'',row.date,row.time,row.days,row.state].join('|')
+ return row.id?['id',row.id,row.state].join('|'):[row.scheduled??'',row.date,row.time,row.days,row.state].join('|')
 }
 export type AckedAlerts=Record<string,{n:number;at:number}>
 const ACK_TTL_MS=180*24*60*60*1000

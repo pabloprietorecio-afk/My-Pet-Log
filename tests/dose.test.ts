@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { evaluateDose, orientativeRange } from '../src/domain/dose'
+import { formatNumber } from '../src/domain/time'
 
 const kinds = (name: string, dose: number, unit: string, species: 'dog' | 'cat' | 'rabbit', weightKg?: number, extra = {}) =>
   evaluateDose({ name, dose, unit, species, weightKg, ...extra }).warnings.map((w) => w.kind)
@@ -30,10 +31,12 @@ describe('validación orientativa de dosis (DEF-03)', () => {
     const r = evaluateDose({ name: 'Enrofloxacino', dose: 50, unit: 'mg', species: 'cat', weightKg: 5 })
     expect(r.range).toMatchObject({ min: 2.5, max: 5, caution: 'enrofloxacin-cat' })
     expect(r.warnings.map((w) => w.kind)).toEqual(['above-orientative-range'])
-    // En perro el mismo mg/kg está dentro de rango, con cautela de crecimiento.
+    // En perro la ficha CIMAVet también es 5 mg/kg al día: 10 mg/kg avisa.
     const d = evaluateDose({ name: 'Baytril', dose: 100, unit: 'mg', species: 'dog', weightKg: 10 })
     expect(d.range?.caution).toBe('enrofloxacin-young')
-    expect(d.warnings).toEqual([])
+    expect(d.warnings.map((w) => w.kind)).toEqual(['above-orientative-range'])
+    const ok = evaluateDose({ name: 'Baytril', dose: 50, unit: 'mg', species: 'dog', weightKg: 10, dosesPerDay: 1 })
+    expect(ok.warnings).toEqual([])
   })
 
   it('salto ≥10× frente a la pauta anterior, en ambos sentidos', () => {
@@ -100,5 +103,37 @@ describe('validación orientativa de dosis (DEF-03)', () => {
     // Fuera del intervalo del veterinario vuelve el aviso orientativo.
     expect(kinds('Metronidazol', 400, 'mg', 'dog', 10, { prescribedRange: { min: 10, max: 15, unit: 'mg' } }))
       .toEqual(['above-orientative-range'])
+  })
+})
+
+describe('correcciones de la revisión (DEF-03)', () => {
+  it('una cantidad positiva pequeña nunca se muestra como 0', () => {
+    expect(formatNumber(0.002)).toBe('0,002')
+    expect(formatNumber(0.0004)).not.toBe('0')
+    expect(formatNumber(0)).toBe('0')
+    expect(formatNumber(2.5)).toBe('2,5')
+  })
+
+  it('total diario: enrofloxacino 5 mg/kg dos veces al día en gato supera el día', () => {
+    const r = evaluateDose({ name: 'Enrofloxacino', dose: 25, unit: 'mg', species: 'cat', weightKg: 5, dosesPerDay: 2 })
+    expect(r.mgPerKg).toBe(5)
+    expect(r.dailyMgPerKg).toBe(10)
+    expect(r.warnings.map((w) => w.kind)).toEqual(['above-daily-range'])
+    const once = evaluateDose({ name: 'Enrofloxacino', dose: 25, unit: 'mg', species: 'cat', weightKg: 5, dosesPerDay: 1 })
+    expect(once.warnings).toEqual([])
+  })
+
+  it('total diario: doxiciclina 10 mg/kg dos veces al día duplica el día de la ficha', () => {
+    expect(kinds('Doxiciclina', 100, 'mg', 'dog', 10, { dosesPerDay: 2 })).toEqual(['above-daily-range'])
+    expect(kinds('Doxiciclina', 50, 'mg', 'dog', 10, { dosesPerDay: 2 })).toEqual([])
+  })
+
+  it('rangos contrastados con CIMAVet y amoxicilina sola sin fuente oficial', () => {
+    expect(orientativeRange('Cefalexina', 'dog')).toMatchObject({ min: 15, max: 30, dailyMax: 60 })
+    expect(orientativeRange('Cefalexina', 'dog')?.source).toContain('CIMAVet')
+    expect(orientativeRange('Metronidazol', 'cat')).toMatchObject({ max: 25, dailyMax: 50 })
+    expect(orientativeRange('Amoxicilina', 'dog')?.source).toBeUndefined()
+    // 40 mg/kg de cefalexina ya no pasa como dentro de rango en perro.
+    expect(kinds('Cefalexina', 400, 'mg', 'dog', 10)).toEqual(['above-orientative-range'])
   })
 })

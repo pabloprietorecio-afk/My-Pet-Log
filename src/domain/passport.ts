@@ -424,21 +424,59 @@ export function parsePassport(text: string) {
         else if (end) add('validUntil', end)
       }
     } else {
+      // Labelled dates keep their meaning and leave the loose pool: a
+      // "válida desde" date is never the vaccination date, and the product
+      // expiry (full date or MM/YYYY, labelled or after "fecha de
+      // caducidad") is never the vaccination validity.
       const loose: string[] = []
       let invalid = false
+      let labelledDate = ''
+      let labelledUntil = ''
+      const dateToken = '(\\d{1,2}[./-]\\d{1,2}[./-](?:\\d{4}|\\d{2}))'
       for (const line of lines) {
         if (/\b(nacimiento|birth|expedicion|issue|transpondedor|microchip|chip)\b/.test(fold(line))) continue
-        const cleaned = line.replace(
-          /\b(?:exp|cad|caducidad|expiry|vencimiento)\b\.?\s*[: ]?\s*\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2})/gi,
-          ' ',
+        let cleaned = line
+          .replace(new RegExp('\\b(?:v[aá]lida desde|valid from)\\b\\s*(?:el\\s+)?[:.-]?\\s*' + dateToken, 'gi'), ' ')
+          .replace(
+            new RegExp(
+              '\\b(?:fecha de caducidad(?: del producto)?|caducidad(?: del producto)?|exp|expiry|vencimiento)\\b\\.?\\s*[:.-]?\\s*(?:' +
+                dateToken +
+                '|(?:0[1-9]|1[0-2])[./-](?:\\d{4}|\\d{2}))',
+              'gi',
+            ),
+            ' ',
+          )
+        const until = cleaned.match(new RegExp('\\b(?:v[aá]lida hasta|valid until)\\b\\s*(?:el\\s+)?[:.-]?\\s*' + dateToken, 'i'))
+        if (until) {
+          const date = expand(until[1])
+          if (!date || (labelledUntil && labelledUntil !== date)) invalid = true
+          else labelledUntil = date
+          cleaned = cleaned.replace(until[0], ' ')
+        }
+        const given = cleaned.match(
+          new RegExp('\\b(?:fecha (?:de )?(?:vacunaci[oó]n|administraci[oó]n)|date of vaccination|administrado el)\\b\\s*[:.-]?\\s*' + dateToken, 'i'),
         )
+        if (given) {
+          const date = expand(given[1])
+          if (!date || (labelledDate && labelledDate !== date)) invalid = true
+          else labelledDate = date
+          cleaned = cleaned.replace(given[0], ' ')
+        }
         for (const token of cleaned.matchAll(/\b(\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))\b/g)) {
           const date = expand(token[1])
           if (!date) invalid = true
           else if (!loose.includes(date)) loose.push(date)
         }
       }
-      if (!invalid && loose.length === 2 && plausibleValidity(loose[0], loose[1])) {
+      if (!invalid && (labelledDate || labelledUntil)) {
+        // Explicit labels win; loose leftovers are not paired on top.
+        if (labelledDate && labelledUntil && !plausibleValidity(labelledDate, labelledUntil) && gap(labelledDate, labelledUntil) <= 0) {
+          // Incoherent labelled pair: leave both empty rather than guess.
+        } else {
+          if (labelledDate) add('date', labelledDate)
+          if (labelledUntil) add('validUntil', labelledUntil)
+        }
+      } else if (!invalid && loose.length === 2 && plausibleValidity(loose[0], loose[1])) {
         add('date', loose[0])
         add('validUntil', loose[1])
       } else if (

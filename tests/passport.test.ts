@@ -242,3 +242,14 @@ Sello vacunación antirrábica 2026`),
     validUntil: ['2026-05-12'],
   })
 })
+
+it('válida desde rotulada no es la fecha de vacunación',()=>{
+ expect(parsePassport('V. Antirrábica\nVálida desde: 31/01/2025\nVálida hasta: 31/01/2026')).toEqual({validUntil:['2026-01-31']})
+ expect(parsePassport('V. Antirrábica\nValid from: 31/01/2025\nValid until: 31/01/2026')).toEqual({validUntil:['2026-01-31']})
+ expect(parsePassport('V. Antirrábica\nFecha de vacunación: 10/01/2025\nVálida desde: 31/01/2025\nVálida hasta: 31/01/2026')).toEqual({date:['2025-01-10'],validUntil:['2026-01-31']})
+})
+it('la caducidad del producto nunca es el fin de validez, en ningún formato',()=>{
+ expect(parsePassport('V. Antirrábica\nVERSIGUARD Rabies\nFecha de caducidad del producto: 31/07/2027\n12/05/2025')).toEqual({product:['VERSIGUARD Rabies']})
+ expect(parsePassport('V. Antirrábica\nVERSIGUARD Rabies\nCaducidad: 07/2027\n12/05/2025\n12/05/2026')).toEqual({product:['VERSIGUARD Rabies'],date:['2025-05-12'],validUntil:['2026-05-12']})
+ expect(parsePassport('V. Antirrábica\nVERSIGUARD Rabies\nExp 31/07/2027\n12/05/2025\n12/05/2026')).toEqual({product:['VERSIGUARD Rabies'],date:['2025-05-12'],validUntil:['2026-05-12']})
+})

@@ -18,3 +18,11 @@ export function normalizePhone(value){
  if(!/^\+[1-9]\d{7,14}$/.test(phone))throw Error('Teléfono internacional inválido')
  return phone
 }
+
+// History row for one reminder job. `id` is the Firestore document id (a hash
+// of uid+grant+note+days): it identifies this exact reminder so the client
+// can acknowledge alerts one by one, and it exposes no phone or personal data.
+export function reminderHistoryItem(id,data,state){
+ const {date,time,days,scheduled}=data
+ return {id,date,time,days,state,scheduled}
+}
