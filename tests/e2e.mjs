@@ -7,7 +7,7 @@ const URL_ = 'http://localhost:5199/'
 const log = (...a) => console.log('•', ...a)
 const errors = []
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid', acceptDownloads: true })
 const page = await ctx.newPage()
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message))

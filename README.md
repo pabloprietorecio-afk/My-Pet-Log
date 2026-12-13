@@ -126,3 +126,7 @@ npx cap open android
 - **Pendiente (no implementado):** recordatorios/notificaciones de tomas, comandos de voz en otros idiomas, cifrado de la copia, importar analíticas.
 - Las fotos se reducen a ≤1024 px y se guardan dentro de la base (y de las copias): muchas fotos engordan las copias.
 - Probado solo con la zona horaria Europe/Madrid.
+
+### Pruebas web reproducibles
+
+Ejecuta `npm ci` al clonar o cambiar de versión para instalar las dependencias del lockfile, incluida zxing-wasm. Arranca `npm run dev -- --port 5199` y en otra terminal ejecuta `CHROME_PATH=/usr/bin/chromium npm run test:e2e`. Si omites CHROME_PATH se usa /usr/bin/google-chrome. Para las funciones usa `cd firebase/functions && npm ci && node --test *.test.js`.

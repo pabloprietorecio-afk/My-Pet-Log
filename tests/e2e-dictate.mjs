@@ -9,7 +9,7 @@ let pass = 0, fails = 0
 const ok = (c, m) => (console.log(c ? '  ✓' : '  ✗', m), c ? pass++ : fails++)
 
 const browser = await chromium.launch({
-  executablePath: '/usr/bin/google-chrome',
+  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
   args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
 })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid', permissions: ['microphone'] })

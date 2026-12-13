@@ -57,13 +57,13 @@ export function Premium() {
             </button>
           ) : (
             <>
-              <button className="btn primary block" disabled={s.busy || (!s.canBuy && !import.meta.env.DEV)} onClick={() => void buyPremium()}>
+              <button className="btn primary block" disabled={s.busy || !s.canBuy} onClick={() => void buyPremium()}>
                 {s.busy ? tl('Conectando con Google Play…') : s.price ? tl('Conseguir Premium · {0}', s.price) : tl('Conseguir Premium')}
               </button>
               <button className="btn tonal block" disabled={s.busy || !s.canBuy} onClick={() => void restorePremium()}>
                 {tl('Ya lo compré: restaurar')}
               </button>
-              {!s.canBuy && !import.meta.env.DEV && <p className="hint">{tl('La compra solo está disponible en la app instalada desde Google Play.')}</p>}
+              {!s.canBuy && <p className="hint">{tl('La compra solo está disponible en la app instalada desde Google Play.')}</p>}
               {s.error && s.error !== 'unavailable' && <p className="status err">{tl('No se pudo completar la compra: {0}', s.error)}</p>}
             </>
           )}

@@ -35,6 +35,14 @@ async function templateStatus(waba,token,create){
 }
 export const clinicWhatsApp=onCall({region},async req=>{
  const uid=await professional(req),input=req.data??{},sender=channel(uid)
+ if(input.action==='history'){
+  const [list,account]=await Promise.all([jobs.where('uid','==',uid).get(),sender.get()])
+  return {items:list.docs.map(d=>{
+   const {date,time,days,state,scheduled}=d.data()
+   const paused=state==='pending'&&account.get('template')!=='APPROVED'
+   return {date,time,days,state:paused?'paused':state,scheduled}
+  }).sort((a,b)=>b.scheduled-a.scheduled)}
+ }
  if(input.action==='status'){
   const snapshot=await sender.get(),c=snapshot.data()
   if(!c)return {number:null}
@@ -60,10 +68,17 @@ export const clinicWhatsApp=onCall({region},async req=>{
  await db.runTransaction(async tx=>{
   const version=db.collection('clinicWhatsAppVersions').doc(key)
   const [stamp,...previous]=await tx.getAll(version,...refs)
-  if(!Number.isSafeInteger(input.revision))throw new HttpsError('invalid-argument','Revisión no válida.')
-  if((stamp.get('revision')??0)>=input.revision)return
-  const mark=()=>tx.set(version,{revision:input.revision})
+  // The consultation IV identifies the edit. Client clocks never determine ordering.
+  let revision=input.iv??null
+  if(!input.enabled&&group!=='local'){
+   const note=await tx.get(db.doc('clinicalGrants/'+group+'/consultations/'+input.id))
+   if(input.iv&&note.exists&&note.get('iv')!==input.iv)throw new HttpsError('failed-precondition','La consulta ha cambiado.')
+   revision=note.get('iv')??null
+  }
+  const mark=()=>tx.set(version,{sequence:(stamp.get('sequence')??0)+1,updatedAt:FieldValue.serverTimestamp(),cancelled:!input.enabled,iv:revision})
   if(!input.enabled){mark();refs.forEach(ref=>tx.delete(ref));return}
+  if(group==='local')throw new HttpsError('failed-precondition','Se requiere una ficha compartida.')
+  if(stamp.get('cancelled')&&stamp.get('iv')===input.iv)throw new HttpsError('failed-precondition','Aviso cancelado.')
   if(input.consent!==true)throw new HttpsError('failed-precondition','Falta autorización para los avisos.')
   const connection=await tx.get(sender)
   if(!connection.exists||connection.get('template')!=='APPROVED')throw new HttpsError('failed-precondition','Conecta WhatsApp Business.')
@@ -82,8 +97,8 @@ export const clinicWhatsApp=onCall({region},async req=>{
   for(const [index,days] of [5,1].entries()){
    const ref=refs[index],prev=previous[index].data(),trigger=dates.find(d=>d.days===days)
    if(!trigger){if(prev?.due)tx.delete(ref);continue}
-   if(prev?.date===input.date&&prev?.time===time&&prev?.phone===phone&&prev?.state==='claimed')continue
-   tx.set(ref,{uid,group,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation')})
+   if(prev?.date===input.date&&prev?.time===time&&prev?.phone===phone&&['claimed','sent','unknown'].includes(prev?.state))continue
+   tx.set(ref,{uid,group,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation'),phoneId:connection.get('phoneId')})
   }
  })
  return {}
@@ -124,37 +139,43 @@ export const sendClinicWhatsApp=onSchedule({region,schedule:'every 5 minutes',ti
    const j=(await tx.get(doc.ref)).data()
    if(!j?.due||j.due>Date.now())return
    const c=(await tx.get(channel(j.uid))).data()
-   let valid=c?.generation===j.sender&&Date.now()-j.scheduled<12*3600000
-   if(valid&&j.group!=='local'){
+   const fail=()=>tx.update(doc.ref,{due:FieldValue.delete(),state:'failed',phone:FieldValue.delete()})
+   if(j.group==='local'||Date.now()-j.scheduled>=12*3600000){fail();return}
+   // Keep the original deadline. A reconnected, approved channel for this professional resumes pending jobs.
+   if(c?.template!=='APPROVED'){tx.update(doc.ref,{due:Date.now()+300000});return}
+   if(j.phoneId ? j.phoneId!==c.phoneId : j.sender!==c.generation){fail();return}
+   let valid
+   {
     const grant=db.doc('clinicalGrants/'+j.group)
     const [g,n]=await tx.getAll(grant,grant.collection('consultations').doc(j.note))
     valid=g.get('active')&&g.get('reader')===j.uid&&g.get('expiresAt').toMillis()>Date.now()&&n.get('iv')===j.iv
    }
-   if(!valid){tx.delete(doc.ref);return}
+   if(!valid){fail();return}
    // Claim before contacting Meta. An ambiguous network failure must not duplicate a reminder.
-   tx.update(doc.ref,{due:FieldValue.delete(),state:'claimed'})
-   return {j,c}
+   const claim=randomBytes(16).toString('hex')
+   tx.update(doc.ref,{due:FieldValue.delete(),state:'claimed',claim,sender:c.generation})
+   return {j,c,claim}
   })
   if(!task)continue
-  const {j,c}=task
+  const {j,c,claim}=task
+  let state='unknown'
   try{
    const [year,month,day]=j.date.split('-')
    const response=await fetch(graph()+'/'+c.phoneId+'/messages',{method:'POST',headers:{Authorization:'Bearer '+c.token,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:j.phone.slice(1),type:'template',template:{name:process.env.WHATSAPP_TEMPLATE||'mimuko_recordatorio_cita',language:{code:process.env.WHATSAPP_TEMPLATE_LANG||'es'},components:[{type:'body',parameters:[{type:'text',text:day+'/'+month+'/'+year+(j.time?' a las '+j.time:'')}]}]}}),signal:AbortSignal.timeout(15000)})
-   if(!response.ok){
-    console.error('WhatsApp rechazó el aviso',doc.id,response.status)
-    if(response.status===429)await db.runTransaction(async tx=>{
-     const fresh=(await tx.get(doc.ref)).data()
-     if(fresh?.state==='claimed'&&fresh.scheduled===j.scheduled&&fresh.phone===j.phone&&fresh.iv===j.iv&&fresh.time===j.time)
-      tx.update(doc.ref,{state:'pending',due:Date.now()+300000})
-    })
-   }
+   state=response.ok?'sent':response.status===429?'pending':'failed'
   }catch{console.error('Resultado de envío desconocido',doc.id)}
+  await db.runTransaction(async tx=>{
+   if((await tx.get(doc.ref)).get('claim')!==claim)return
+   tx.update(doc.ref,{state,claim:FieldValue.delete(),...(state==='pending'?{due:Date.now()+300000}:{})})
+  })
  }
 })
 
 import {getAuth} from 'firebase-admin/auth'
 import {accountCounts} from './metrics.js'
 export const mimukoAccountCounts=onCall({region,timeoutSeconds:120,maxInstances:2},async request=>{
+ if(request.data?.identity===true&&!(request.auth?.token.auth_time>=Date.now()/1000-900))
+  throw new HttpsError('unauthenticated','Vuelve a iniciar sesión para consultar identidades.')
  const counts=await accountCounts(request,getAuth(),db)
  if(!counts)throw new HttpsError('permission-denied','Acceso restringido.')
  return counts

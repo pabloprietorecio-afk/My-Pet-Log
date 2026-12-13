@@ -9,7 +9,7 @@ const ROUTES = ['gastos', 'hoy', 'historial', 'medicacion', 'graficas', 'informe
 // Palabras españolas que no deberían verse en otros idiomas (sí en los ejemplos de voz, que van en español).
 const ES = /\b(Hoy|Historial|Gráficas|Informe|Ajustes|Mascota|Añadir|Registro|Consejos|Tomas)\b/
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 const problems = []
 for (const lang of LANGS) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, locale: lang })

@@ -96,15 +96,8 @@ service cloud.firestore {
       }
       match /days/{day}/slots/{slot} {
         allow read: if owner() || member(['read','schedule']);
-        allow delete: if owner() || member(['schedule']);
-        allow create: if (owner() || member(['schedule']))
-          && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
-          && request.resource.data.keys().hasOnly(['room','staff','time'])
-          && request.resource.data.room.matches('[1-9][0-9]?')
-          && request.resource.data.time.matches('([01][0-9]|2[0-3]):(00|30)')
-          && slot == request.resource.data.room + '-' + request.resource.data.time
-          && (request.resource.data.staff == team ||
-              exists(/databases/$(database)/documents/clinicTeams/$(team)/members/$(request.resource.data.staff)));
+        // clinicTeam validates room and professional in one transaction.
+        allow write: if false;
       }
     }
     function ownerAccount() {

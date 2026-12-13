@@ -1,3 +1,4 @@
+import {ReminderHistory} from './ReminderHistory'
 import {useEffect,useState} from 'react'
 import {whatsapp,retryReminders} from '../clinic/whatsapp'
 import {CLINIC_ENABLED} from '../clinic/access'
@@ -24,7 +25,7 @@ export function WhatsAppClinic(){
  }
  return <section className="health-card"><h2>WhatsApp de la clínica</h2>{number&&<p>{number}</p>}
  <button className="btn" disabled={busy} onClick={()=>void change()}>{number?<IconClose/>:<IconChat/>}{number?'Desconectar número':'Conectar WhatsApp Business'}</button>
- <button className="btn" onClick={()=>void update()}><IconRefresh/> Actualizar estado</button>{message&&<p role="status">{message}</p>}</section>
+ <button className="btn" onClick={()=>void update()}><IconRefresh/> Actualizar estado</button>{message&&<p role="status">{message}</p>}<ReminderHistory key={number}/></section>
 }
 export function ReminderChoice({caseId,phone,onChange}:{caseId:string;phone:string;onChange:(phone:string)=>void}){
  const [recipient,setRecipient]=useState(''),[sender,setSender]=useState('')

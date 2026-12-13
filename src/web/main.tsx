@@ -18,6 +18,7 @@ import {
   type ClinicalConsultation,
   type ConsultationInput,
 } from '../clinic/access'
+import { ReminderHistory } from '../ui/ReminderHistory'
 import { whatsapp } from '../clinic/whatsapp'
 import { invitationCode } from '../clinic/invite'
 import { parseDirectory } from '../clinic/directory'
@@ -510,7 +511,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           plan: cancel ? initial!.plan : value('plan'),
           followup,
           followupTime: followup ? value('time') : '',
-          reminderPhone: followup ? value('remind') || undefined : undefined,
+          reminderPhone: followup && !target.privateCase ? value('remind') || undefined : undefined,
         }
         if (!editor.booking && !cancel && initial?.followup && !followup && !confirm('¿Cancelar esta cita?'))
           return
@@ -528,7 +529,6 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
               phone: fields.reminderPhone || '',
               date: followup,
               time: fields.followupTime || '',
-              revision: Date.now(),
               zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             })
           } catch {
@@ -635,6 +635,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           ) : view === 'management' ? (
             <>
               <h1>Gestión</h1>
+              {!demo && <ReminderHistory/>}
               {ready ? <Management archive={archive} patients={patients} clinic={brand} /> : <p>{status}</p>}
             </>
           ) : (
@@ -1080,7 +1081,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                     />
                   </label>
                 )}
-                {!demo && (
+                {!demo && !currentPatient?.privateCase && (
                   <Reminder
                     key={currentPatient?.ref.id}
                     phone={currentPatient?.snapshot.pet.ownerPhone}

@@ -138,7 +138,7 @@ export class ClinicalAccess {
   const pages=await Promise.all([prefix('alias',lower.replace(/ /g,'-')),...Array.from(variants).flatMap(v=>[prefix('name',v),prefix('clinic',v)])])
   const matches=new Map<string,VetIdentity>()
   for(const page of pages)for(const d of page.docs)matches.set(d.id,d.data() as VetIdentity)
-  return [...matches.values()].sort((a,b)=>a.name.localeCompare(b.name,'es')||(a.alias??'').localeCompare(b.alias??'','es'))
+  return [...matches.values()].sort((a,b)=>a.name.localeCompare(b.name,'es')||(a.alias??'').localeCompare(b.alias??'','es')).slice(0,25)
  }
  async resetPassword(email:string){await sendPasswordResetEmail(this.auth,email.trim())}
  async listOwnerGrants(){

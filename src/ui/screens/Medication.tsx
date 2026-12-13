@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useDoseLogs, useNow, useTreatments } from '../../data/hooks'
 import { adherence, doseStateLabel, doseText, isTreatmentActive, scheduleText, recordedDose } from '../../domain/schedule'
@@ -19,8 +19,10 @@ const badge: Record<string, string> = { given: 'ok', late: 'warn', skipped: '', 
 
 export function Medication() {
   const { pet } = useOutletContext<{ pet: Pet }>()
-  const now = useNow()
+  // Refresh the clock immediately after a prescription revision as well as on periodic ticks.
+  const tick = useNow()
   const treatments = useTreatments(pet.id)
+  const now = useMemo(()=>new Date(),[tick,treatments])
   const weekStart = startOfLocalDay(addDays(now, -6))
   const logs = useDoseLogs(pet.id, weekStart, endOfLocalDay(now))
   const act = useDoseActions(pet.id)

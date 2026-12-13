@@ -29,9 +29,10 @@ it('conserva las consultas locales y actualiza la compartida sin duplicarla',asy
  const local=await appendProfessionalNote(id,{author:'Eva',clinic:'Centro',reason:'Local',findings:'',assessment:'',plan:''})
  const snapshot=(await repo.db.professionalCases.get(id))!.snapshot
  const grant={reader:'vet',grantId:'grant',expiresAt:Date.now()+10000}
- const shared={...local,id:'shared-note',reason:'Vacuna'}
+ const shared={...local,id:'shared-note',reason:'Vacuna',reminderPhone:'+34600000000'}
  await archiveSharedCase(snapshot,[shared],grant)
  await archiveSharedCase(snapshot,[{...shared,reason:'Revisión'}],grant)
+ expect((await repo.db.professionalCases.get(id))?.notes.map(n=>n.reminderGrant)).toEqual([undefined,grant.grantId])
  expect((await repo.db.professionalCases.get(id))?.notes.map(n=>n.reason)).toEqual(['Local','Revisión'])
 })
 

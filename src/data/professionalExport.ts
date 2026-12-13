@@ -5,7 +5,7 @@ import {importClinicalCase,type ProfessionalCase,type ProfessionalNote} from './
 const format='mimuko-professional-cases-v1'
 export function isCaseBundle(file:string){return JSON.parse(file)?.format===format}
 export function exportCases(rows:ProfessionalCase[],password:string){
- const records=rows.map(({snapshot,notes,contact})=>({snapshot,contact,notes:notes.map(({reminderPhone,...note})=>note)}))
+ const records=rows.map(({snapshot,notes,contact})=>({snapshot,contact,notes:notes.map(({reminderGrant,reminderPhone,...note})=>note)}))
  return encryptPortable(JSON.stringify(records),password,format)
 }
 export async function importCases(file:string,password:string){
@@ -24,7 +24,7 @@ export async function importCases(file:string,password:string){
    const id=await importClinicalCase(record.snapshot)
    const current=await repo.db.professionalCases.get(id)
    if(!current)throw Error('Paciente no disponible.')
-   const notes=new Map(record.notes.map(({reminderPhone,...n})=>[n.id,n]))
+   const notes=new Map(record.notes.map(({reminderGrant,reminderPhone,...n})=>[n.id,n]))
    for(const n of current.notes)notes.set(n.id,n)
    await repo.db.professionalCases.update(id,{notes:[...notes.values()],contact:current.contact??record.contact})
    first||=id

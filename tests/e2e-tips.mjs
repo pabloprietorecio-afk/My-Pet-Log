@@ -10,7 +10,7 @@ const ok = (cond, msg) => {
   else fails.push(msg)
   console.log(cond ? '  ✓' : '  ✗', msg)
 }
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-ES' })
 const page = await ctx.newPage()
 const errors = []

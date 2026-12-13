@@ -12,7 +12,7 @@ const T = {
   pt: ['O diário de saúde do seu animal', 'Um toque para registar. Um relatório claro para o veterinário.'],
 }
 const icon = b64(`${S}/icon-512.png`)
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
 const page = await browser.newPage({ viewport: { width: 1024, height: 500 } })
 for (const [l, [title, sub]] of Object.entries(T)) {
   const a = b64(`${S}/shots/${l}-1-hoy.png`), c = b64(`${S}/shots/${l}-5-informe.png`)
