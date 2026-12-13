@@ -28,32 +28,12 @@ if gcloud secrets versions list MIMUKO_ANTHROPIC_KEY --project="$project" --filt
   echo 'El secreto ya está configurado. No se sustituirá.'
 else
   while true; do
-    printf '%s\n' 'Abre el portapapeles del teclado y elige la clave completa de Mimuko (sk-ant-…).'
-    IFS= read -rs -p 'Pega la clave y pulsa Intro. No se verá al pegarla. Ctrl+C cancela: ' key </dev/tty
-    echo
-    # Strip terminal paste delimiters, copied quotes and surrounding whitespace.
-    key="${key//$'\033[200~'/}"
-    key="${key//$'\033[201~'/}"
-    key="${key#"${key%%[![:space:]]*}"}"
-    key="${key%"${key##*[![:space:]]}"}"
-    if [[ "$key" == \"*\" || "$key" == \'*\' ]]; then key="${key:1:-1}"; fi
-    if [[ -z "$key" ]]; then
-      echo 'No ha llegado ningún texto. Mantén pulsado en la terminal y selecciona Pegar.'
-    elif [[ "$key" == *activar-pasaporte.sh* || "$key" == git\ * ]]; then
-      echo 'Has pegado el comando. Elige la entrada anterior del portapapeles.'
-    elif [[ "$key" == *...* || "$key" == *…* || "$key" == *'***'* ]]; then
-      echo 'La clave está enmascarada. Usa la copia original que guardaste al crearla.'
-    elif [[ "$key" != sk-ant-* ]]; then
-      echo 'Ese texto no empieza por sk-ant-. No se ha enviado.'
-    elif [[ "$key" =~ [[:space:][:cntrl:]] || ${#key} -lt 30 || ${#key} -gt 512 ]]; then
-      echo 'La clave parece incompleta o tiene espacios. Pega la clave entera en una línea.'
+    key="$(python3 ../scripts/leer-clave.py)"
+    if printf '%s' "$key" | node functions/check-passport.mjs; then
+      break
     else
-      if printf '%s' "$key" | node functions/check-passport.mjs; then
-        break
-      else
-        status=$?
-        if [[ "$status" != 41 ]]; then exit "$status"; fi
-      fi
+      status=$?
+      if [[ "$status" != 41 ]]; then exit "$status"; fi
     fi
     unset key
   done
