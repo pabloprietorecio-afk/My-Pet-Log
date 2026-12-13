@@ -1,3 +1,4 @@
+import {importEntries,type Entry} from '../domain/passport'
 import Dexie, { type DexieOptions, type Table } from 'dexie'
 import type { ProfessionalCase } from './professional'
 import { newId } from '../domain/ids'
@@ -184,13 +185,14 @@ export class LocalRepository {
   }
 
   /** Crea la mascota con los botones de su especie y, si se indica, su primer peso (en la unidad de su especie). */
-  async createPet(input: NewEntity<Pet>, initialWeight?: number): Promise<Pet> {
+  async createPet(input: NewEntity<Pet>, initialWeight?: number, entries:Entry[]=[]): Promise<Pet> {
     return this.mutate(async () => {
       const pet = this.stamp<Pet>(input)
       const standard = seedEventTypes(pet.id, pet.createdAt, pet.species)
       const types = [...standard,...missingCarePresets(pet.id,standard,pet.createdAt,pet.species)]
-      await this.db.transaction('rw', this.db.pets, this.db.eventTypes, this.db.events, async () => {
+      await this.db.transaction('rw', this.db.pets, this.db.eventTypes, this.db.events, this.db.healthItems, async () => {
         await this.db.pets.add(pet)
+        await this.savePassport(pet.id, entries)
         await this.db.eventTypes.bulkAdd(types)
         if (initialWeight && initialWeight > 0) {
           const wt = types.find((t) => t.key === 'weight')!
@@ -220,10 +222,20 @@ export class LocalRepository {
     }))
   }
 
-  async updatePet(id: string, patch: Partial<NewEntity<Pet>>): Promise<Pet> {
-    return this.mutate(async () => {
+  private async savePassport(id:string, entries:Entry[]){
+    if(!entries.length)return
+    const existing=await this.db.healthItems.where('petId').equals(id).toArray()
+    for(const row of importEntries(id,existing,entries)){
+      this.checkHealthItem(row)
+      await this.db.healthItems.add(row)
+      await this.ensureHealthFollowup(row)
+    }
+  }
+
+  async updatePet(id: string, patch: Partial<NewEntity<Pet>>, entries:Entry[]=[]): Promise<Pet> {
+    return this.mutate(() => this.db.transaction("rw",this.db.pets,this.db.healthItems,this.db.eventTypes,async () => {
       const cur = await this.db.pets.get(id)
-      if (!cur) throw new Error(tl('Mascota no encontrada'))
+      if (!cur || !live(cur)) throw new Error(tl('Mascota no encontrada'))
       const next = { ...cur, ...patch, updatedAt: new Date().toISOString() }
       await this.db.pets.put(next)
       if (patch.species && patch.species !== cur.species) {
@@ -232,8 +244,9 @@ export class LocalRepository {
         const add = missingBuiltinTypes(id, existing, next.updatedAt, patch.species)
         if (add.length) await this.db.eventTypes.bulkAdd(add)
       }
+      await this.savePassport(id,entries)
       return next
-    })
+    }))
   }
 
   /** Borrado lógico en cascada: mascota y todo lo suyo. */

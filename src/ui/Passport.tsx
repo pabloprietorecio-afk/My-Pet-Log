@@ -1,0 +1,519 @@
+import type { VisionResult } from '../clinic/passportVision'
+import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Sheet } from './components'
+import { IconNext } from './icons'
+import { openPicker } from '../platform/photo'
+import { analyzePage, turnPage } from '../platform/passport'
+import { fileToAttachment } from '../platform/invoice'
+import { labels, parsePassport, isDate, today, type Key, type Values, type Scan, type Entry } from '../domain/passport'
+import type { Attachment, Pet, HealthItem } from '../domain/types'
+import { SPECIES_ORDER, speciesLabel } from '../domain/eventTypes'
+import { tl } from '../i18n'
+import './passport.css'
+
+export function PassportButton({ onClick, detail }: { onClick: () => void; detail?: string }) {
+  return (
+    <button type="button" className="passport" onClick={onClick}>
+      <svg
+        width="32"
+        height="32"
+        viewBox="0 0 32 32"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      >
+        <rect x="5" y="3" width="22" height="26" rx="4" />
+        <path d="M9 3v26M14 24h9" />
+        <g fill="currentColor" stroke="none">
+          <circle cx="14" cy="13" r="1.45" />
+          <circle cx="17" cy="10" r="1.5" />
+          <circle cx="21" cy="10" r="1.5" />
+          <circle cx="24" cy="13" r="1.45" />
+          <path d="M15 17Q19 10 23 17C25 22 20 19 19 19S13 22 15 17" />
+        </g>
+      </svg>
+      <span>
+        {tl('Escanear pasaporte')}
+        {detail && <small>{detail}</small>}
+      </span>
+      <IconNext />
+    </button>
+  )
+}
+type Props = {
+  onDismiss?: () => void
+  current: Partial<Pet>
+  initial?: boolean
+  history?: HealthItem[]
+  draft: Scan
+  onApply: (value: Scan) => void
+  professional?: boolean
+}
+export function PassportForm(props: Props) {
+  const [open, setOpen] = useState(!!props.initial)
+  const { current, draft } = props
+  const id = current.passport?.microchip || current.passport?.passportNumber
+  return (
+    <>
+      <PassportButton
+        onClick={() => setOpen(true)}
+        detail={draft.entries.length ? tl('Pendiente de guardar') : id || tl('Completar ficha con una foto')}
+      />
+      {open &&
+        createPortal(
+          <Reader
+            {...props}
+            close={() => {
+              setOpen(false)
+              props.onDismiss?.()
+            }}
+          />,
+          document.body,
+        )}
+    </>
+  )
+}
+type Page = { selected?: boolean; codes: string[]; file: Attachment; text: string; keep: boolean }
+const clinical: Key[] = ['product', 'manufacturer', 'lot', 'date', 'validUntil', 'nextDate']
+const identity = (Object.keys(labels) as Key[]).filter((k) => !clinical.includes(k))
+function Reader({ current, history = [], draft, onApply, close, professional }: Props & { close: () => void }) {
+  const [pages, setPages] = useState<Page[]>([])
+  const [ai, setAi] = useState<VisionResult>()
+  const [consent, setConsent] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const [queued, setQueued] = useState<Entry[]>([])
+  const chosen = pages.filter((p) => p.selected)
+  function resetVision() {
+    setConsent(false)
+    setAi(undefined)
+    setConfirm(false)
+    setAiError('')
+  }
+  async function analyze() {
+    if (!consent || busy || !chosen.length || chosen.length > 5) return
+    setBusy(true)
+    setSending(true)
+    resetVision()
+    try {
+      const { scanWithConsent } = await import('../clinic/passportVision')
+      const result = await scanWithConsent(
+        chosen.map((p) => p.file.data),
+        !!professional,
+      )
+      setAi(result)
+    } catch (err) {
+      const code = (err as { code?: string })?.code
+      setAiError(
+        code === 'functions/resource-exhausted'
+          ? tl('Límite de IA alcanzado. Puedes continuar en el dispositivo.')
+          : tl('IA no disponible. Puedes continuar en el dispositivo.'),
+      )
+    } finally {
+      setSending(false)
+      setBusy(false)
+    }
+  }
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [changes, setChanges] = useState<Values>({})
+  const [kind, setKind] = useState<'' | 'vaccine' | 'deworming'>('')
+  const [confirm, setConfirm] = useState(false)
+  const [zoom, setZoom] = useState('')
+  const [more, setMore] = useState(false)
+  const original: Values = {
+    ...current.passport,
+    name: current.name,
+    species: current.species,
+    breed: current.breed,
+    sex: current.sex,
+    birthDate: current.birthDate,
+    ownerName: current.ownerName,
+    ownerPhone: current.ownerPhone,
+  }
+  const archived = [...history, ...draft.entries].filter(
+    (h) => h.kind === 'document' && h.title.startsWith('Pasaporte ·') && h.attachment,
+  )
+  const detected = useMemo(() => {
+    const results = pages.map((p) => parsePassport([p.text, ...p.codes.map((code) => 'Microchip: ' + code)].join('\n')))
+    if (ai) results.push(Object.fromEntries(Object.entries(ai.pet).map(([k, v]) => [k, [v]])))
+    return results
+  }, [pages, ai])
+  const options = (k: Key) => [...new Set(detected.flatMap((d) => d[k] ?? []))]
+  function value(k: Key) {
+    const found = options(k)
+    return (
+      changes[k] ??
+      (original[k] && original[k] !== 'unknown' ? original[k] : found.length === 1 ? found[0] : original[k] || '')
+    )
+  }
+  function change(k: Key, v: string) {
+    setChanges({ ...changes, [k]: v })
+    setConfirm(false)
+    setError('')
+  }
+  async function read(camera: boolean) {
+    const file = await openPicker(camera)
+    if (!file) return
+    resetVision()
+    setBusy(true)
+    setError('')
+    setConfirm(false)
+    try {
+      const image = await fileToAttachment(file)
+      if (pages.some((p) => p.file.data === image.data)) return setError(tl('Ya has añadido esta página.'))
+      const result = await analyzePage(image, file)
+      setPages([...pages, { file: image, ...result, keep: false }])
+    } catch {
+      setError(tl('No se pudo leer la imagen. Prueba otra foto.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function rotate(page: Page) {
+    resetVision()
+    setBusy(true)
+    setConfirm(false)
+    setError('')
+    try {
+      const file = await turnPage(page.file)
+      const result = await analyzePage(file)
+      setPages((all) =>
+        all.map((p) =>
+          p === page ? { ...page, file, ...result, codes: [...new Set([...page.codes, ...result.codes])] } : p,
+        ),
+      )
+    } catch {
+      setError(tl('No se pudo leer la imagen. Prueba otra foto.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const primary = identity.filter(
+    (k) =>
+      ['name', 'species', 'microchip', 'passportNumber'].includes(k) ||
+      options(k).length ||
+      (original[k] && original[k] !== 'unknown'),
+  )
+  const secondary = identity.filter((k) => !primary.includes(k))
+  const show = (k: Key, v: string) =>
+    k === 'species'
+      ? speciesLabel(v as Pet['species'])
+      : k === 'sex'
+        ? tl(v === 'female' ? 'Hembra' : v === 'male' ? 'Macho' : 'Sin especificar')
+        : v
+  function field(k: Key) {
+    const list = options(k),
+      v = value(k)
+    const choices = k === 'species' ? SPECIES_ORDER : k === 'sex' ? ['unknown', 'female', 'male'] : null
+    return (
+      <div key={k} className="field">
+        <label className="lbl" htmlFor={'scan-' + k}>
+          {tl(labels[k])}
+        </label>
+        {choices ? (
+          <select className="input" id={'scan-' + k} value={v} onChange={(e) => change(k, e.target.value)}>
+            {!v && <option value="">—</option>}
+            {choices.map((x) => (
+              <option key={x} value={x}>
+                {show(k, x)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            className="input"
+            id={'scan-' + k}
+            type={isDate(k) ? 'date' : 'text'}
+            max={isDate(k) && k !== 'nextDate' && k !== 'validUntil' ? today() : undefined}
+            maxLength={120}
+            value={v}
+            onChange={(e) => change(k, e.target.value)}
+          />
+        )}
+        {list.some((x) => x !== v) && (
+          <div className="scan-warning">
+            {tl('Revisar alternativas')}
+            {list
+              .filter((x) => x !== v)
+              .map((x) => (
+                <button type="button" className="btn" key={x} onClick={() => change(k, x)}>
+                  {show(k, x)}
+                </button>
+              ))}
+          </div>
+        )}
+        {original[k] && original[k] !== v && (
+          <small>
+            {tl('Actual')} · {show(k, original[k]!)}
+          </small>
+        )}
+      </div>
+    )
+  }
+  function apply(queueOnly = false) {
+    const pet: Partial<Pet> = { passport: { ...current.passport } }
+    for (const k of identity) {
+      const v = value(k).trim()
+      if (v === original[k] || (!v && !original[k])) continue
+      if (isDate(k) && v > today()) return setError(tl('Revisa las fechas de identificación.'))
+      if (k === 'microchip' && v && !/^\d{15}$/.test(v))
+        return setError(tl('Revisa el microchip. Se esperan 15 cifras.'))
+      if (['name', 'species', 'breed', 'sex', 'birthDate', 'ownerName', 'ownerPhone'].includes(k))
+        Object.assign(pet, { [k]: v })
+      else Object.assign(pet.passport!, { [k]: v })
+    }
+    const entries: Entry[] = [...draft.entries, ...queued]
+    if (kind) {
+      const date = value('date'),
+        nextDate = value('nextDate') || undefined,
+        title = value('product').trim()
+      if (
+        !title ||
+        !date ||
+        date > today() ||
+        (value('validUntil') && value('validUntil') < date) ||
+        (nextDate && nextDate <= date)
+      )
+        return setError(tl('Comprueba el producto, la fecha de administración y la próxima dosis.'))
+      if (
+        [...history, ...entries].some(
+          (h) =>
+            h.kind === kind && h.completedAt && h.date === date && h.title.trim().toLowerCase() === title.toLowerCase(),
+        )
+      )
+        return setError(tl('Este registro ya existe. Elige «Solo ficha» para omitirlo.'))
+      entries.push({
+        kind,
+        date,
+        title,
+        nextDate,
+        note: value('validUntil') ? tl('Válida hasta') + ' · ' + value('validUntil') : undefined,
+        source: 'document',
+        completedAt: new Date(date + 'T12:00:00').toISOString(),
+        prevention: { product: title, lot: value('lot'), manufacturer: value('manufacturer') },
+      })
+    }
+    if (queueOnly && kind) {
+      setQueued([...queued, entries[entries.length - 1]])
+      setKind('')
+      setConfirm(false)
+      setError('')
+      setChanges(Object.fromEntries(Object.entries(changes).filter(([k]) => !clinical.includes(k as Key))))
+      return
+    }
+    for (const p of pages)
+      if (p.keep)
+        entries.push({
+          kind: 'document',
+          title: 'Pasaporte · ' + p.file.name,
+          date: today(),
+          completedAt: new Date().toISOString(),
+          attachment: p.file,
+          source: 'document',
+        })
+    onApply({ pet, entries })
+    close()
+  }
+  return (
+    <Sheet title={tl('Pasaporte')} onClose={() => !sending && (zoom ? setZoom('') : close())} full>
+      <div className="scan-content">
+        <p>{tl('Fotografía una página cada vez, sin reflejos. Empieza por los datos del animal y el microchip.')}</p>
+        <div className="two">
+          <button className="btn primary" disabled={busy} onClick={() => void read(true)}>
+            {tl('Hacer foto')}
+          </button>
+          <button className="btn" disabled={busy} onClick={() => void read(false)}>
+            {tl('Galería')}
+          </button>
+        </div>
+        {busy && !sending && <p role="status">{tl('Leyendo en el dispositivo…')}</p>}
+        {pages.length > 0 && <b>{tl('IA visual opcional · Elige hasta 5 páginas del mismo pasaporte')}</b>}
+        {archived.length > 0 && (
+          <details>
+            <summary>
+              {tl('Páginas guardadas')} ({archived.length})
+            </summary>
+            {archived.map((h, i) => (
+              <button key={i} className="btn block" onClick={() => setZoom(h.attachment!.data)}>
+                {h.title}
+              </button>
+            ))}
+          </details>
+        )}
+        {pages.map((p, i) => (
+          <section className="health-card" key={i}>
+            <label>
+              <input
+                disabled={busy || (!p.selected && chosen.length >= 5)}
+                type="checkbox"
+                checked={!!p.selected}
+                onChange={() => {
+                  resetVision()
+                  setPages(pages.map((page) => (page === p ? { ...page, selected: !page.selected } : page)))
+                }}
+              />{' '}
+              {tl('Incluir en IA visual')} · {i + 1}
+            </label>
+            <button className="scan-image" onClick={() => setZoom(p.file.data)}>
+              <img src={p.file.data} alt={tl('Ampliar página') + ' ' + (i + 1)} />
+            </button>
+            <button type="button" className="btn block" disabled={busy} onClick={() => void rotate(p)}>
+              ↶ {tl('Girar y volver a leer')}
+            </button>
+            {p.codes.map((code) => (
+              <p key={code}>
+                <b>{tl('Código de barras')}</b> · {code}
+              </p>
+            ))}
+            {!p.text && p.codes.length === 0 ? (
+              <p role="alert">
+                {tl('No se ha podido leer el texto. Prueba otra foto en Android o completa los datos a mano.')}
+              </p>
+            ) : (
+              p.text && (
+                <details>
+                  <summary>{tl('Texto detectado')}</summary>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>{p.text}</p>
+                </details>
+              )
+            )}
+            <label>
+              <input
+                type="checkbox"
+                checked={p.keep}
+                onChange={() => setPages(pages.map((x) => (x === p ? { ...x, keep: !p.keep } : x)))}
+              />{' '}
+              {tl('Guardar copia de la foto en el historial')}
+            </label>
+            {p.keep && <p>{tl('La copia puede incluir datos personales y compartirse con el historial.')}</p>}
+            <button
+              disabled={busy}
+              className="btn block"
+              onClick={() => {
+                resetVision()
+                setPages(pages.filter((x) => x !== p))
+                setConfirm(false)
+              }}
+            >
+              {tl('Quitar página')}
+            </button>
+          </section>
+        ))}
+        {chosen.length > 0 && (
+          <div className="health-card">
+            <p>
+              {tl(
+                'Las fotos seleccionadas pueden incluir datos personales. Evita las páginas con DNI, dirección o firma si no son necesarias.',
+              )}
+            </p>
+            <label>
+              <input type="checkbox" disabled={busy} checked={consent} onChange={(e) => setConsent(e.target.checked)} />{' '}
+              {tl('Tengo permiso y autorizo el envío de estas fotos a Anthropic (Claude) para completar la ficha.')}
+            </label>
+            {!professional && <p>{tl('Hasta 3 análisis al mes. Cada envío cuenta como uno.')}</p>}
+            <button className="btn primary block" disabled={busy || !consent} onClick={() => void analyze()}>
+              {sending ? tl('Analizando…') : tl('Analizar con IA')} · {chosen.length}
+            </button>
+            {aiError && <p role="alert">{aiError}</p>}
+            {ai && (
+              <p role="status">
+                {tl('IA visual')} · {tl('Campos detectados')} {Object.keys(ai.pet).length} · {tl('Historial sanitario')}{' '}
+                {ai.records.length}
+              </p>
+            )}
+          </div>
+        )}
+        {zoom &&
+          createPortal(
+            <div className="scan-zoom">
+              <button className="btn" onClick={() => setZoom('')}>
+                {tl('Cerrar')}
+              </button>
+              <img src={zoom} alt={tl('Pasaporte')} />
+            </div>,
+            document.body,
+          )}
+        {pages.length > 0 && (
+          <p role="status">
+            {tl('Campos detectados')} · {Object.keys(Object.assign({}, ...detected)).length}.{' '}
+            {tl('Comprueba cada dato con el original.')}
+          </p>
+        )}
+        {primary.map(field)}
+        {secondary.length > 0 && (
+          <>
+            <button className="btn block" aria-expanded={more} onClick={() => setMore(!more)}>
+              {more ? '−' : '+'} {tl('Datos')} ({secondary.length})
+            </button>
+            {more && secondary.map(field)}
+          </>
+        )}
+        <h3>{tl('Historial sanitario')}</h3>
+        {queued.map((r, i) => (
+          <div key={i}>
+            <b>
+              {r.title} · {r.date}
+            </b>
+            <button
+              className="btn"
+              onClick={() => {
+                setQueued(queued.filter((x) => x !== r))
+                setConfirm(false)
+              }}
+            >
+              {tl('Eliminar')}
+            </button>
+          </div>
+        ))}
+        {ai?.records.map((r, i) => (
+          <button
+            key={i}
+            className="btn block"
+            disabled={busy}
+            onClick={() => {
+              setKind(r.kind)
+              setConfirm(false)
+              setError('')
+              setChanges({ ...changes, ...Object.fromEntries(clinical.map((k) => [k, r[k] ?? ''])) })
+            }}
+          >
+            {tl('Revisar')} · {r.product || tl('Producto o vacuna')} · {r.date || '—'}
+          </button>
+        ))}
+        <p>{tl('Añade un registro cada vez. Utiliza solo fechas expresas de próxima dosis.')}</p>
+        <select
+          aria-label={tl('Historial sanitario')}
+          className="input"
+          value={kind}
+          onChange={(e) => {
+            setKind(e.target.value as typeof kind)
+            setConfirm(false)
+          }}
+        >
+          <option value="">{tl('Solo ficha')}</option>
+          <option value="vaccine">{tl('Vacuna')}</option>
+          <option value="deworming">{tl('Desparasitación')}</option>
+        </select>
+        {kind && clinical.map(field)}
+        {kind && (
+          <button className="btn block" disabled={busy} onClick={() => apply(true)}>
+            {tl('Añadir y revisar otro registro')}
+          </button>
+        )}
+        {kind && !professional && value('nextDate') && <p>{tl('Se añadirá la próxima dosis a la agenda.')}</p>}
+        <label>
+          <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{' '}
+          {tl('He comprobado los datos y que corresponden a esta mascota.')}
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button className="btn primary block" disabled={!confirm || busy} onClick={() => apply()}>
+          {tl('Aplicar a la ficha')}
+        </button>
+        <small>{tl('Para finalizar, guarda la ficha. La copia digital es informativa.')}</small>
+      </div>
+    </Sheet>
+  )
+}

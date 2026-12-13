@@ -29,6 +29,7 @@ export interface VetInfo {
 }
 
 export interface Pet extends Entity {
+  passport?: import("./passport").Passport
   ownerName?:string
   ownerPhone?:string
   name: string

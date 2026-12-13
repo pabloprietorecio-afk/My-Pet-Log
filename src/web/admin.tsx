@@ -1,3 +1,4 @@
+import {VisionUsage} from './VisionUsage'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
 import { initializeApp } from 'firebase/app'
@@ -362,6 +363,7 @@ function Admin() {
           contabiliza.
         </p>
       </section>
+      <VisionUsage backend={backend}/>
       {selected && <Detail k={selected} c={c} close={() => select(undefined)} />}
     </main>
   )

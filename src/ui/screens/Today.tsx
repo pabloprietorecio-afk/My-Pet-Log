@@ -1,3 +1,5 @@
+import {PassportButton} from '../Passport'
+import {useNavigate} from 'react-router-dom'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { repo } from '../../data/instance'
@@ -116,6 +118,7 @@ function focusSlot(slots: SlotItem[]) {
 }
 
 export function Today() {
+  const go=useNavigate()
   const { pet } = useOutletContext<{ pet: Pet }>()
   const now = useNow()
   const from = startOfLocalDay(now)
@@ -194,6 +197,7 @@ export function Today() {
 
   return (
     <>
+      <PassportButton onClick={()=>go('/pet/'+pet.id+'/ficha?pasaporte=1')}/>
       {nextCare && (
         <Link className={`strip${nextCare.date < toLocalDate(now) ? ' alert' : ''}`} to="../agenda" state={{ from: 'hoy' }} style={{ textDecoration: 'none', color: 'inherit' }}>
           <span className="lead" aria-hidden="true"><IconToday /></span>

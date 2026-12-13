@@ -1,3 +1,7 @@
+import {PassportForm} from '../Passport'
+import type {Scan} from '../../domain/passport'
+import {useHealthItems} from '../../data/hooks'
+import {useSearchParams} from 'react-router-dom'
 import { useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import { repo } from '../../data/instance'
@@ -46,6 +50,22 @@ export function PetForm({ pet }: { pet?: Pet }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+ const [scan,setScan]=useState<Scan>({pet:{},entries:[]})
+ function applyScan(result:Scan){
+   const next=result.pet
+   setScan({pet:{...scan.pet,...next},entries:result.entries})
+   if(next.name!==undefined)setName(next.name)
+   if(next.species&&next.species!==species){setSpecies(next.species);setAvatarStyle(undefined)}
+   if(next.sex)setSex(next.sex)
+   if(next.breed!==undefined)setBreed(next.breed)
+   if(next.birthDate!==undefined)setBirth(next.birthDate)
+   if(next.ownerName!==undefined)setOwnerName(next.ownerName)
+   if(next.ownerPhone!==undefined)setOwnerPhone(next.ownerPhone)
+   setPart('data')
+ }
+ const [params]=useSearchParams()
+ const [scanInitial,setScanInitial]=useState(params.has("pasaporte"))
+ const history=useHealthItems(pet?.id)
   const choosePhoto = async () => {
     setPhotoMenu(false)
     const f = await pickImage()
@@ -74,6 +94,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
     }
     setBusy(true)
     const data = {
+      passport:scan.pet.passport??pet?.passport,
       name: name.trim(),ownerName:ownerName.trim()||undefined,ownerPhone:ownerPhone.trim()||undefined,
       species,
       speciesName: species==='other'?animal.trim():undefined,
@@ -88,10 +109,10 @@ export function PetForm({ pet }: { pet?: Pet }) {
     }
     try {
       if (pet) {
-        await repo.updatePet(pet.id, data)
+        await repo.updatePet(pet.id, data,scan.entries)
         nav(`/pet/${pet.id}/hoy`, { replace: true })
       } else {
-        const created = await repo.createPet(data, w)
+        const created = await repo.createPet(data, w,scan.entries)
         rememberPet(created.id)
         nav(`/pet/${created.id}/hoy`, { replace: true })
       }
@@ -126,6 +147,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
       <div className={`form-area${species==='other'?' has-animal':''}${tight ? ' tight' : ''}`}>
         {part === 'data' && (
           <>
+            <PassportForm draft={scan} onApply={applyScan} current={{...pet,...scan.pet,name,species:pet||species!=='dog'?species:undefined,sex,breed,birthDate:birth,ownerName,ownerPhone}} history={history} initial={scanInitial} onDismiss={()=>setScanInitial(false)}/>
             <div className="row" style={{ gap: 'var(--s4)', alignItems: 'flex-end' }}>
               <button
                 type="button"

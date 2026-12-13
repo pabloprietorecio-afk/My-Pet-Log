@@ -12,7 +12,7 @@ export function clinicalSnapshot(data:BackupData,petId:string,documents=false,no
  const p=data.pets.find(p=>p.id===petId&&!p.deletedAt)
  if(!p)throw Error(tl('Mascota no encontrada'))
  // Nunca se envían gastos, seguros, notas generales del perfil ni claves de sincronización.
- const pet:Pet={id:p.id,createdAt:p.createdAt,updatedAt:p.updatedAt,name:p.name,species:p.species,...(p.species==="other"?{speciesName:p.speciesName}:{}),sex:p.sex,birthDate:p.birthDate,breed:p.breed,...(validStyle(p.species,p.avatarStyle)?{avatarStyle:p.avatarStyle}:{}),conditions:[...p.conditions],allergies:[...p.allergies],vet:{},...(documents?{photo:p.photo}:{})}
+ const pet:Pet={id:p.id,createdAt:p.createdAt,updatedAt:p.updatedAt,name:p.name,species:p.species,...(p.species==="other"?{speciesName:p.speciesName}:{}),sex:p.sex,birthDate:p.birthDate,breed:p.breed,...(validStyle(p.species,p.avatarStyle)?{avatarStyle:p.avatarStyle}:{}),conditions:[...p.conditions],allergies:[...p.allergies],vet:{},...(documents?{photo:p.photo,passport:p.passport}:{})}
  if(includeContact){
   if(typeof p.ownerName==='string')pet.ownerName=p.ownerName.trim().slice(0,120)
   if(typeof p.ownerPhone==='string')pet.ownerPhone=p.ownerPhone.trim().slice(0,32)

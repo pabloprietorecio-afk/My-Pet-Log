@@ -287,3 +287,9 @@ html:has(.account-detail[open]) {
   width: 100%;
   font-size: 16px;
 }
+.vision-admin { background:white;color:#193e42;border:1px solid #d5e6e5;border-radius:20px;padding:20px;box-sizing:border-box }
+.vision-admin :is(button,input){padding:10px 14px;border:1px solid #aaccca;border-radius:10px;font:inherit;margin:4px 0}
+.vision-admin button{background:#09695e;color:white;cursor:pointer}
+.vision-admin button:disabled{opacity:.55}
+.vision-admin :is(th,td){padding:10px;text-align:left;border-bottom:1px solid #e6edec;white-space:nowrap}
+.vision-admin table{width:100%;border-collapse:collapse}

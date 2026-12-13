@@ -1,3 +1,5 @@
+import {PassportButton,PassportForm} from '../Passport'
+import type {Scan} from '../../domain/passport'
 import {pairedDirectory} from '../../clinic/directory'
 import {PatientButton} from '../PatientButton'
 import {exportCases,importCases,isCaseBundle} from '../../data/professionalExport'
@@ -39,6 +41,7 @@ function caseHistory(c:ProfessionalCase,now:Date){
 }
 type AuthorDetails=Pick<ProfessionalNote,'author'|'clinic'>
 export function Professional(){
+ const [scanOpen,setScanOpen]=useState(false)
  const navigate=useNavigate()
  const [panel,setPanel]=useState<'Agenda'|'Consultas'|'Gestión'|null>(null)
  const [filter,setFilter]=useState('')
@@ -187,7 +190,8 @@ export function Professional(){
    </>}
  </Sheet>}
  <main className="screen"><div className="health-scroll">
- <section className={"health-card clinical-hero"+(c?" case-card case-local":"")}>{c&&<Avatar pet={c.snapshot.pet}/>}<h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2>{c&&<p>{[speciesLabel(c.snapshot.pet.species,c.snapshot.pet.speciesName),c.snapshot.pet.breed].filter(Boolean).join(' · ')}</p>}<p className="hint">{c?<><CaseBadge/> Solo en este dispositivo</>:'Busca por paciente, medicamento o cualquier palabra del historial.'}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
+ <PassportButton onClick={()=>{setScanOpen(true);setNewPatient(true)}} detail={c?c.snapshot.pet.name:tl('Dar de alta con una foto')}/>
+ <section className={"health-card clinical-hero" +(c?" case-card case-local":"")}>{c&&<Avatar pet={c.snapshot.pet}/>}<h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2>{c&&<p>{[speciesLabel(c.snapshot.pet.species,c.snapshot.pet.speciesName),c.snapshot.pet.breed].filter(Boolean).join(' · ')}</p>}<p className="hint">{c?<><CaseBadge/> Solo en este dispositivo</>:'Busca por paciente, medicamento o cualquier palabra del historial.'}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
  {c&&<OwnerContact caseId={c.id}/>}
  {c&&<ImportReport target={c.id} name={c.snapshot.pet.name} professional/>}
  {!c&&CLINIC_ENABLED&&<section className="pro-box"><b>Archivo de la clínica</b><small>Usa la misma cuenta en el móvil y en el ordenador. Las fichas locales se mantienen en este dispositivo.</small><button type="button" onClick={()=>location.assign('./clinica.html')}>Abrir clínica en la nube</button></section>}
@@ -213,7 +217,7 @@ export function Professional(){
  </div></main>
  {exporting&&<Sheet title="Exportar fichas seleccionadas" onClose={()=>{if(!busy){setExporting(false);setPassword('');setError('')}}}><label className="field">Contraseña para importar estas fichas<input className="input" type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><p>Mínimo 12 caracteres.</p>{error&&<p role="alert">{error}</p>}<button className="btn primary" disabled={busy||password.length<12} onClick={()=>void shareSelected()}><IconShare/> Exportar {marked.length} fichas</button></Sheet>}
  {file&&<Sheet title={tl('Importar copia clínica')} onClose={()=>{if(!busy){setFile(null);setPassword('');setError('')}}}><label className="field"><span className="lbl">{tl('Contraseña')}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p role="alert" className="error">{error}</p>}<button disabled={busy} className="btn primary block" onClick={()=>void load()}><Actions.IconDownload/> {tl('Importar')}</button></Sheet>}
- {newPatient&&<NewPatient patient={c} onClose={()=>setNewPatient(false)} onSave={id=>{setSelected(id);setNewPatient(false)}}/>}
+ {newPatient&&<NewPatient initial={scanOpen} patient={c} onClose={()=>{setScanOpen(false);setNewPatient(false)}} onSave={id=>{setSelected(id);setScanOpen(false);setNewPatient(false)}}/>}
  {edit&&c&&<ConsultEditor author={author} remember={setAuthor} caseId={c.id} initial={note} onClose={()=>{setEdit(false);setNote(null)}}/>}
  {note&&!edit&&c&&<Sheet title={tl('Informe de consulta')} onClose={()=>{if(!busy)setNote(null)}}><button className="btn" onClick={()=>setEdit(true)}><Actions.IconEdit/> {tl('Editar')}</button><p className="hint">{formatDateTime(note.at)} · {note.author}</p><Documents key={note.id} patient={c.snapshot.pet.name} note={note}/><p className="health-note">{[note.reason,note.findings,note.assessment,note.plan,note.followup].filter(Boolean).join('\n\n')}</p><button className="btn primary block" disabled={busy} onClick={()=>void exportNote('pdf')}><IconShare/> {tl('Compartir informe en PDF')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('html')}><Actions.IconShare/> {tl('Compartir archivo HTML')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('text')}><Actions.IconShare/> {tl('Compartir resumen de texto')}</button><p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p>{error&&<p role="alert" className="error">{error}</p>}</Sheet>}
  </div>
@@ -243,20 +247,33 @@ function ConsultEditor({caseId,initial,onClose,author,remember}:{author:AuthorDe
  return <Sheet title={initial?tl('Editar registro'):tl('Nueva consulta')} onClose={()=>{if(!busy)onClose()}}><p className="hint">{tl('Identidad del autor no verificada por Mimuko. Documento redactado por su autor, no generado como recomendación médica por la app.')}</p> {!initial?.booking&&<Assistant data={data} apply={v=>setData(d=>({...d,...v}))} reasonMax={180} />} {fields.map(([key,label])=><label className="field" key={key}><span className="lbl">{label}</span>{['findings','assessment','plan'].includes(key)?<DictateField multiline rows={3} maxLength={5000} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>:<DictateField maxLength={180} value={data[key]} onChange={text =>setData(d=>({...d,[key]:text}))}/>}</label>)}<label className="field"><span className="lbl">{tl('Fecha y hora')}</span><input type="datetime-local" className="input" value={when} onChange={e=>setWhen(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Próxima cita')}</span><input type="date" className="input" value={data.followup} onChange={e=>setData(d=>({...d,followup:e.target.value,followupTime:e.target.value?d.followupTime:''}))}/></label>{data.followup&&<label className="field">Hora de la cita<input className="input" type="time" value={data.followupTime} onChange={e=>setData(d=>({...d,followupTime:e.target.value}))}/></label>}{data.followup&&<ReminderChoice caseId={caseId} phone={data.reminderPhone} onChange={reminderPhone=>setData(d=>({...d,reminderPhone}))}/>} {error&&<p className="error">{error}</p>}<button className="btn primary block" disabled={busy||!data.author.trim()||!data.reason.trim()} onClick={()=>void save()}><Actions.IconCheck/> {tl('Guardar')}</button></Sheet>
 }
 
-function NewPatient({patient,onClose,onSave}:{patient?:ProfessionalCase;onClose:()=>void;onSave:(id:string)=>void}){
+function NewPatient({initial,patient,onClose,onSave}:{initial:boolean;patient?:ProfessionalCase;onClose:()=>void;onSave:(id:string)=>void}){
  const pet=patient?.snapshot.pet
  const [name,setName]=useState(pet?.name??''),[species,setSpecies]=useState<Species>(pet?.species??'dog'),[sex,setSex]=useState<Sex>(pet?.sex??'unknown'),[breed,setBreed]=useState(pet?.breed??''),[birth,setBirth]=useState(pet?.birthDate??''),[allergies,setAllergies]=useState(pet?.allergies.join(', ')??''),[conditions,setConditions]=useState(pet?.conditions.join(', ')??''),[busy,setBusy]=useState(false),[error,setError]=useState('')
  const [avatarStyle,setAvatarStyle]=useState(pet?.avatarStyle)
  const [animal,setAnimal]=useState(pet?.speciesName??'')
+ const [scan,setScan]=useState<Scan>({pet:{},entries:[]})
+ function applyScan(result:Scan){
+   const next=result.pet
+   setScan({pet:{...scan.pet,...next},entries:result.entries})
+   if(next.name!==undefined)setName(next.name)
+   if(next.species&&next.species!==species){setSpecies(next.species);setAvatarStyle(undefined)}
+   if(next.sex)setSex(next.sex)
+   if(next.breed!==undefined)setBreed(next.breed)
+   if(next.birthDate!==undefined)setBirth(next.birthDate)
+ }
+ const ownerName=scan.pet.ownerName??pet?.ownerName??patient?.contact?.name
+ const ownerPhone=scan.pet.ownerPhone??pet?.ownerPhone??patient?.contact?.phone
  const split=(s:string)=>s.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean)
  async function save(){
   if(!name.trim()||busy)return
   if(species==='other'&&!animal.trim())return setError(tl('Indica el tipo de animal.'))
   setBusy(true)
-  try{const fields={name:name.trim(),species,avatarStyle,speciesName:species==='other'?animal.trim():undefined,sex,breed:breed.trim()||undefined,birthDate:birth||undefined,allergies:split(allergies),conditions:split(conditions)};onSave(patient?await updateProfessionalPatient(patient.id,fields):await createProfessionalPatient(fields))}
+  try{const fields={...scan.pet,name:name.trim(),species,avatarStyle,speciesName:species==='other'?animal.trim():undefined,sex,breed:breed.trim()||undefined,birthDate:birth||undefined,allergies:split(allergies),conditions:split(conditions)};onSave(patient?await updateProfessionalPatient(patient.id,fields,scan.entries):await createProfessionalPatient(fields,scan.entries))}
   catch{setError(tl('No se pudo guardar.'));setBusy(false)}
  }
  return <Sheet title={patient?tl('Editar ficha'):tl('Nuevo paciente')} onClose={()=>{if(!busy)onClose()}}>
+ <PassportForm draft={scan} onApply={applyScan} current={{...pet,...scan.pet,name,species:pet||species!=='dog'?species:undefined,sex,breed,birthDate:birth,ownerName,ownerPhone}} professional history={patient?.snapshot.healthItems} initial={initial}/>
  <p className="hint">{tl('El propietario no necesita instalar Mimuko para recibir un informe de consulta.')}</p>
  <label className="field"><span className="lbl">{tl('Nombre')}</span><DictateField value={name} onChange={text =>setName(text)} maxLength={100}/></label>
  <div className="two"><label className="field"><span className="lbl">{tl('Especie')}</span><select className="input" value={species} onChange={e=>{setSpecies(e.target.value as Species);setBreed('');setAvatarStyle(undefined)}}>{SPECIES_ORDER.map(s=><option key={s} value={s}>{speciesLabel(s)}</option>)}</select></label><label className="field"><span className="lbl">{tl('Sexo')}</span><select className="input" value={sex} onChange={e=>setSex(e.target.value as Sex)}><option value="unknown">{tl('Sin especificar')}</option><option value="male">{tl('Macho')}</option><option value="female">{tl('Hembra')}</option></select></label></div>

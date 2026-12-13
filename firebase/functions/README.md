@@ -21,3 +21,25 @@ Desde firebase/functions ejecuta npm ci y node --test reminders.test.js. Desde f
 Los avisos se programan a las 10:00 en la zona del móvil que registra la cita, con cinco días y con un día de antelación. El proceso comprueba los avisos cada cinco minutos y descarta horarios ya pasados al programar. Cambiar la fecha reemplaza los trabajos. Quitar la fecha o el consentimiento los cancela. Para las fichas compartidas el servidor comprueba el permiso y la versión cifrada de la consulta antes de enviar. Tras desconectar o reconectar la clínica, los avisos del enlace anterior dejan de ser válidos.
 
 La app conserva las actualizaciones pendientes cuando falla la conexión y las reintenta al abrir la sección profesional. Los cambios locales pendientes llegan al servidor cuando se recupera la conexión. Un fallo de red tras intentar entregar un mensaje a Meta queda registrado como resultado desconocido y no provoca un segundo envío automático.
+
+## IA visual de pasaportes
+
+La aplicación usa el lector local hasta que el usuario marca las páginas y autoriza el envío. El servicio acepta de una a cinco páginas JPEG y utiliza Claude Haiku 5.5. Configurar una clave exclusiva de Mimuko en la organización de Anthropic que paga A Chess Way para compartir créditos y separar los consumos. No copiar la clave del juego ni incluir claves en la app.
+
+Desde la raíz del repositorio con Firebase CLI autenticada, configurar el secreto mediante la entrada interactiva y publicar únicamente estas funciones. La publicación del panel requiere la compilación de la clínica.
+
+```sh
+npm ci --prefix firebase/functions
+cd firebase
+firebase functions:secrets:set MIMUKO_ANTHROPIC_KEY --project petloj-72431
+firebase deploy --only functions:mimukoPassportVision,functions:mimukoPassportUsage --project petloj-72431
+cd ..
+npm run build:clinic
+firebase deploy --only hosting --config firebase/hosting.clinic.json --project petloj-72431
+```
+
+El panel privado muestra el mes UTC por cuenta. El límite inicial es de 20 USD por mes para todo Mimuko. Con 0 se bloquean nuevas solicitudes. Cada envío reserva 0,02 USD en Firestore antes de consultar al proveedor. Si se desconoce el resultado del envío, el coste estimado conserva la reserva completa. Si la función se interrumpe antes de liquidar, el importe queda reservado hasta fin del mes. Para cambiar el modelo, revisar también el precio y la reserva en vision.js. La facturación real se consulta en Claude Console. El límite no recarga créditos ni modifica el saldo, y no incluye costes de Firebase.
+
+Los dueños disponen de tres análisis completados por identificador Firebase al mes. El identificador anónimo puede cambiar al reinstalar. Los profesionales necesitan su sesión verificada y perfil profesional y comparten el límite económico global. El acceso profesional durante las pruebas sigue sin cobros. La función de análisis guarda contadores, identificador y hora, sin guardar fotos o transcripciones. El usuario puede elegir conservar una copia local en su historial.
+
+Las pruebas de integración usan Firestore emulado y una respuesta simulada del proveedor. Antes de publicar en tiendas, verificar el acceso con una página sintética y contrastar el consumo con Claude Console.

@@ -1,3 +1,4 @@
+import {importEntries,type Entry} from '../domain/passport'
 import {repo} from './instance'
 import type {ClinicalSnapshot} from '../domain/clinicalSnapshot'
 import {seedEventTypes} from '../domain/eventTypes'
@@ -17,22 +18,22 @@ export async function importClinicalCase(snapshot:ClinicalSnapshot):Promise<stri
   const id=newId();await repo.db.professionalCases.add({id,snapshot,notes:[],createdAt:now,updatedAt:now});return id
  }).then(id=>{repo.touch();return id})
 }
-type PatientFields = Pick<Pet,'name'|'species'|'speciesName'|'avatarStyle'|'sex'|'breed'|'birthDate'|'conditions'|'allergies'>
-export async function updateProfessionalPatient(id:string,fields:PatientFields){
+type PatientFields = Pick<Pet,'name'|'species'|'speciesName'|'avatarStyle'|'sex'|'breed'|'birthDate'|'conditions'|'allergies'|'passport'|'ownerName'|'ownerPhone'>
+export async function updateProfessionalPatient(id:string,fields:PatientFields,entries:Entry[]=[]){
  await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
   const c=await repo.db.professionalCases.get(id)
   if(!c||c.deletedAt||!fields.name.trim())throw Error('Missing patient')
   const updatedAt=new Date().toISOString()
-  await repo.db.professionalCases.put({...c,updatedAt,snapshot:{...c.snapshot,pet:{...c.snapshot.pet,...fields,updatedAt}}})
+  await repo.db.professionalCases.put({...c,updatedAt,snapshot:{...c.snapshot,healthItems:[...c.snapshot.healthItems,...importEntries(c.snapshot.pet.id,c.snapshot.healthItems,entries)],pet:{...c.snapshot.pet,...fields,updatedAt}}})
  })
  repo.touch()
  return id
 }
-export async function createProfessionalPatient(input:PatientFields){
+export async function createProfessionalPatient(input:PatientFields,entries:Entry[]=[]){
  const now=new Date().toISOString()
  const pet:Pet={...input,name:input.name.trim(),id:newId(),createdAt:now,updatedAt:now,vet:{}}
  if(!pet.name)throw Error('Missing patient')
- const snapshot:ClinicalSnapshot={format:'mimuko-clinical-v1',exportedAt:now,pet,types:seedEventTypes(pet.id,now,pet.species),events:[],treatments:[],doseLogs:[],healthItems:[]}
+ const snapshot:ClinicalSnapshot={format:'mimuko-clinical-v1',exportedAt:now,pet,types:seedEventTypes(pet.id,now,pet.species),events:[],treatments:[],doseLogs:[],healthItems:importEntries(pet.id,[],entries)}
  return importClinicalCase(snapshot)
 }
 export async function appendProfessionalNote(caseId:string,data:Omit<ProfessionalNote,'id'|'at'>,at=new Date().toISOString()):Promise<ProfessionalNote>{

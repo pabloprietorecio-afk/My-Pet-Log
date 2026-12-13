@@ -1,3 +1,4 @@
+import {PassportButton} from './Passport'
 import { IconLayer } from './art/AppIconArt'
 import {invitationCode} from '../clinic/invite'
 import { DictateField } from './DictateField'
@@ -95,6 +96,7 @@ function OwnerHome() {
         </Link>
       </header>
       <main className="screen">
+        <PassportButton onClick={()=>nav("/nueva?pasaporte=1")} detail={tl("Dar de alta con una foto")}/>
         {pets.length === 0 ? (
           <div className="empty welcome">
             <div className="hero-duo" aria-hidden="true">
