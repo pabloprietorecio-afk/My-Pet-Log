@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { useBanner } from '../../monetize/useBanner'
 import { useOutletContext } from 'react-router-dom'
 import { TIP_SCOPE, TIP_TOPICS, TIPS, type TipTopic } from '../../domain/tips'
 import type { Pet } from '../../domain/types'
@@ -10,7 +9,6 @@ import { tl } from '../../i18n'
 
 /** Consejos de cuidado de la especie: fichas ilustradas por tema, una a una (sin scroll). */
 export function Tips() {
-  useBanner()
   const { pet } = useOutletContext<{ pet: Pet }>()
   const tips = useMemo(() => {
     const all = TIPS[pet.species] ?? []
