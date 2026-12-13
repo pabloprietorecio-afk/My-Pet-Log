@@ -76,10 +76,16 @@ export function ClinicOwner(){
  <label className="health-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>{tl('Autorizo expresamente este acceso')}</label><button className="btn primary" disabled={busy||!recipient||!consent} onClick={()=>void create()}><Actions.IconCheck/> {tl('Conceder acceso')}</button></section>
  <section className="health-card"><h2>{tl('Permisos de la cuenta')}</h2><button className="btn" disabled={busy} onClick={()=>void run(()=>refresh(session.uid))}><Actions.IconRefresh/> {tl('Actualizar')}</button>{rows.filter(r=>!local.some(g=>g.id===r.id&&g.petId!==subject.id)).map(r=>{
   const g=local.find(g=>g.id===r.id),active=r.active&&r.expiresAt.toMillis()>Date.now()
-  return <article className="clinical-line" key={r.id}><b>{r.reader}</b><small>{active?tl('Caduca el {0}',formatDateTime(r.expiresAt.toDate().toISOString())):tl('Acceso finalizado')}</small>{!g&&<p className="hint">{tl('Permiso recuperado de la cuenta; no se dispone de su clave en este dispositivo.')}</p>}
+  const profile=r.professional,alias=r.alias||profile?.alias
+  const name=profile?.name.trim()||(alias?'@'+alias:tl('Veterinario sin nombre disponible'))
+  const details=[g&&subject.name,profile?.clinic,profile&&alias&&'@'+alias].filter(Boolean).join(' · ')
+  return <article className="clinical-line" key={r.id}>
+  <b>{active?tl('Compartido con {0}',name):tl('Compartido anteriormente con {0}',name)}</b>
+  {details&&<small>{details}</small>}
+  <small>{active?tl('Caduca el {0}',formatDateTime(r.expiresAt.toDate().toISOString())):tl('Acceso finalizado')}</small>{!g&&<p className="hint">{tl('Permiso recuperado de la cuenta; no se dispone de su clave en este dispositivo.')}</p>}
   {g&&active&&<div className="two"><button className="btn" disabled={busy||!r.version} onClick={()=>setCode(grantCode(g))}><Actions.IconShare/> {tl('Invitar')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{await refreshGrant(g);await refresh(session.uid)})}><Actions.IconRefresh/> {tl('Actualizar')}</button></div>}
   {g&&<button className="btn block" disabled={busy} onClick={()=>void run(async()=>setNotes(await ownerAccess().consultations(g)))}><Actions.IconDoc/> {tl('Consultas')}</button>}
-  {active&&<button className="btn danger block" disabled={busy} onClick={async()=>{if(await confirmDialog(tl('¿Revocar el acceso del veterinario?')))await run(async()=>{await revokeGrant(r.id);await refresh(session.uid)})}}><Actions.IconClose/> {tl('Revocar acceso')}</button>}</article>
+  {active&&<button className="btn danger block" disabled={busy} onClick={async()=>{if(await confirmDialog(tl('¿Revocar el acceso de {0}?',name)))await run(async()=>{await revokeGrant(r.id);await refresh(session.uid)})}}><Actions.IconClose/> {tl('Revocar acceso')}</button>}</article>
  })}</section></>}
  {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status">{message}</p>}
  </div></main>

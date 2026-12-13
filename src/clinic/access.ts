@@ -12,7 +12,7 @@ export type OwnerGrant=GrantRef&{owner:string;petId:string;reader:string;documen
 export type VetIdentity={uid:string;name:string;clinic:string;alias?:string}
 export interface ConsultationInput{booking?:boolean;reminderPhone?:string;reason:string;findings:string;assessment:string;plan:string;followup?:string;followupTime?:string;visitAt?:string}
 export interface ClinicalConsultation extends ConsultationInput {revision?:string;id:string;author:string;name:string;clinic:string;at:string}
-type Grant={owner:string;reader:string;active:boolean;expiresAt:Timestamp;version:string;count:number;updatedAt:Timestamp}
+type Grant={owner:string;reader:string;alias?:string;active:boolean;expiresAt:Timestamp;version:string;count:number;updatedAt:Timestamp}
 type Chunk={index:number;iv:string;ct:string}
 const deny=()=>Error(tl('Acceso clínico no disponible o revocado.'))
 export const grantCode=(r:GrantRef)=>'MC1.'+r.id+'.'+r.key
@@ -145,7 +145,31 @@ export class ClinicalAccess {
   if(this.role!=='owner')throw deny()
   const uid=await this.uid()
   const rows=await getDocs(query(collection(this.db,'clinicalGrants'),where('owner','==',uid)))
-  return rows.docs.map(d=>({id:d.id,...d.data() as Grant}))
+  const grants=rows.docs.map(d=>({id:d.id,...d.data() as Grant}))
+  // Resolve each recipient once, even when several pets or periods share a vet.
+  const profiles=new Map<string,VetIdentity>()
+  await Promise.all([...new Set(grants.map(g=>g.reader))].map(async reader=>{
+   const permissions=grants.filter(g=>g.reader===reader)
+   try{
+    const directory=collection(this.db,'professionalAliases')
+    const entry=(await getDocs(query(directory,where('uid','==',reader),limit(1)))).docs[0]
+    const profile=entry?.data() as VetIdentity|undefined
+    if(profile?.uid===reader && profile.name?.trim() && profile.alias===entry.id){
+     profiles.set(reader,profile)
+     return
+    }
+    // Older verified accounts may only have a name in authenticated consultation metadata.
+    for(const grant of permissions){
+     const notes=collection(this.grant(grant.id),'consultations')
+     const note=(await getDocs(query(notes,limit(1)))).docs[0]?.data()
+     if(note?.author===reader && typeof note.name==='string' && note.name.trim()){
+      profiles.set(reader,{uid:reader,name:note.name,clinic:note.clinic})
+      return
+     }
+    }
+   }catch{/* Directory failures must never prevent listing or revoking a grant. */}
+  }))
+  return grants.map(g=>({...g,professional:profiles.get(g.reader)}))
  }
  async login(email:string,password:string){
   if(this.role!=='vet')throw deny()

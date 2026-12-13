@@ -99,12 +99,26 @@ run('Acceso clínico real contra emuladores',()=>{
    await vet.addConsultation(ref,corrected,notes[0].id)
    expect(await owner.consultations(ref)).toEqual([expect.objectContaining({id:notes[0].id,author:identity.uid,reason:corrected.reason,at:corrected.visitAt})])
    await recovered.ownerLogin('owner@example.invalid',password)
-   expect((await recovered.listOwnerGrants()).some(g=>g.id===grant.id)).toBe(true)
+   expect((await recovered.listOwnerGrants()).find(g=>g.id===grant.id)?.professional).toMatchObject({uid:identity.uid,name:identity.name,clinic:identity.clinic})
    await recovered.revoke({id:grant.id})
    await expect(vet.addConsultation(ref,corrected,notes[0].id)).rejects.toThrow()
    await expect(vet.read(ref)).rejects.toThrow()
    await expect(vet.addConsultation(ref,{reason:'No autorizado',findings:'',assessment:'',plan:''})).rejects.toThrow()
    expect(await owner.consultations(ref)).toHaveLength(1)
   }finally{await Promise.all([owner,vet,other,recovered,unverified].map(a=>a.logout().catch(()=>{})))}
+ },60000)
+ it('identifica al profesional en permisos repetidos sin consultas y después de revocar',async()=>{
+  const owner=create('owner','device-permissions'),vet=create('vet','alias-permissions')
+  try{
+   await owner.deviceOwner()
+   const profile=await vet.claimAlias('other@example.invalid',password,'pablo-vet','Pablo Vet','Clínica Norte')
+   const a=await owner.create('oso',profile.uid,false,7,profile.alias)
+   const b=await owner.create('luna',profile.uid,false,30,profile.alias)
+   await owner.revoke(a)
+   const permissions=await owner.listOwnerGrants()
+   expect(permissions).toHaveLength(2)
+   expect(permissions.find(g=>g.id===a.id)).toMatchObject({professional:profile,active:false})
+   expect(permissions.find(g=>g.id===b.id)).toMatchObject({professional:profile,active:true})
+  }finally{await owner.logout();await vet.logout()}
  },60000)
 })
