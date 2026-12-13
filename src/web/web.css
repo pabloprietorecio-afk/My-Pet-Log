@@ -331,12 +331,17 @@ article {
   width: 100%;
 }
 .columns {
-  grid-template-columns: minmax(260px, 1fr) 2.4fr;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 .columns > article:first-child {
   padding: 12px;
+  display:grid;
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,290px),1fr));
+  gap:4px;
 }
+.columns button {text-align:left}
+.columns button > svg {margin-left:auto;color:#537b73}
 .columns > article:first-child button,
 .note {
   width: 100%;
@@ -349,14 +354,6 @@ article {
 }
 .stats h1 {
   margin-top: 18px;
-}
-.shade {
-  position: fixed;
-  inset: 0;
-  background: #092d307a;
-  display: grid;
-  place-items: center;
-  z-index: 2;
 }
 @media (max-width: 780px) {
   .entry,
@@ -835,7 +832,81 @@ form [role='status'] {
 .dictate .dictate-mic{position:absolute;right:4px;top:4px;padding:8px;min-height:36px;background:#d7efe5;color:#005254}
 .dictate .dictate-stop{width:14px;height:14px;border-radius:4px;background:#992d35}
 .dictate-wave{display:none}
-.shade{overflow:auto}
+html:has(.clinic-dialog[open]) {overflow:hidden}
+.clinic-dialog {
+  color:inherit;
+  background:transparent;
+  padding:0;
+  border:none;
+  margin:auto;
+  width:min(760px,calc(100% - 24px));
+  max-width:none;
+  max-height:94dvh;
+  border-radius:22px;
+  box-shadow:0 24px 80px #052d3140;
+  overscroll-behavior:contain;
+}
+.clinic-dialog::backdrop {
+  background:rgba(7,38,41,.52);
+  backdrop-filter:blur(4px);
+}
+.clinic-dialog:has(>form) {width:min(510px,96%);overflow:visible}
+.clinic-dialog > form {width:100%;overscroll-behavior:contain}
+.record {
+  --pad:clamp(16px,3vw,28px);
+  display:flex;
+  flex-direction:column;
+  max-height:94dvh;
+  padding:0;
+  border:none;
+  border-radius:inherit;
+  overflow:hidden;
+}
+.record-top {
+  background:linear-gradient(112deg,#e4f6ed,#f5fcf9);
+  padding:var(--pad);
+  border-bottom:1px solid #cde2d9;
+}
+.record-title,.record-actions {display:flex;align-items:center;gap:12px}
+.record-title > div {min-width:0}
+.record-title h2 {
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  font-size:clamp(25px,4vw,32px)
+}
+.record-title small {color:var(--green);font-weight:650}
+.record-title .edit-portrait {flex:none}
+.record-close {margin-left:auto;flex:none;border-radius:50%;padding:11px;color:var(--green)}
+.record-actions {margin-top:16px;gap:8px}
+.record-actions button {min-height:44px}
+.record-scroll {
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:var(--pad);
+  scroll-padding:16px;
+}
+.record-scroll:focus-visible {outline:2px solid #26796f;outline-offset:-3px}
+.record-facts {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+.record-facts > div {min-width:0;font-weight:600;line-height:1.4}
+.record-facts small {font-weight:500;margin-bottom:2px}
+.record-alert,.record-alert small {color:#963f28}
+.record .rx-link {color:var(--green);margin:14px 0;max-width:100%}
+.record .note {text-align:left;flex-wrap:wrap;border-top:1px solid var(--border);border-radius:0}
+@media (max-width:560px){
+  .clinic-dialog {width:calc(100% - 16px);border-radius:18px}
+  .record-actions button {flex:1 1 auto;padding:9px 5px;font-size:15px;gap:5px}
+  .record-facts {gap:14px 10px;font-size:15px}
+  .record .rx-link {width:100%}
+}
+@media (max-height:460px){
+  .record-top {padding:8px 14px}
+  .record-actions {margin-top:4px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .clinic-dialog[open]:has(>.record) {animation:record-in .17s ease-out}
+  @keyframes record-in {from {opacity:0;transform:translateY(8px)}}
+}
 @media (max-width:660px){main{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}}
 .management form{padding:0;margin:16px 0;max-width:none;width:100%;box-shadow:none;border:0;max-height:none;overflow:visible}
 .management fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));align-items:end;gap:12px;padding:0;min-width:0;border:0}

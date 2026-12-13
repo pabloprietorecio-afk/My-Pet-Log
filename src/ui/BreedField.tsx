@@ -141,7 +141,7 @@ export function BreedField({ species, animal, value, onChange, render }: Props) 
               </div>
             ))}
           </div>,
-          document.body,
+          input?.closest('dialog') ?? document.body,
         )}
     </>
   )

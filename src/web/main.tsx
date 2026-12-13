@@ -9,7 +9,7 @@ import { Documents } from '../pro/Documents'
 import { isNative } from '../platform/files'
 import { pending } from '../pro/consult'
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ClinicalAccess,
   parseGrantCode,
@@ -157,6 +157,39 @@ function Avatar({ patient }: { patient: Patient }) {
     </span>
   )
 }
+function ClinicDialog({
+  label,
+  children,
+  dismiss,
+}: {
+  label: string
+  children: ReactNode
+  dismiss?: () => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const node = ref.current!
+    node.showModal()
+    return () => node.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="clinic-dialog"
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault()
+        dismiss?.()
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) dismiss?.()
+      }}
+    >
+      {children}
+    </dialog>
+  )
+}
+
 function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; logout: () => void }) {
   const key = 'desk:' + user.uid
   const [brand, setBrand] = useState(localStorage.getItem(key) || user.clinic)
@@ -337,7 +370,10 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
   )
   const pairs = pairedPatients(patients)
   const visible = grouped(filtered, pairs)
-  const patient = filtered.find((p) => p.ref.id === selected) ?? visible[0]
+  const patient = patients.find((p) => p.ref.id === selected)
+  useEffect(() => {
+    if (selected && !patient && !busy && !syncing) setSelected('')
+  }, [selected, patient, busy, syncing])
   const counterpart = patient && pairs.get(patient.ref.id)
   async function pair(p: Patient, other?: Patient) {
     if (
@@ -360,7 +396,6 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
     try {
       await archive.pair(p, other)
       setSelected(other?.ref.id || p.ref.id)
-      setQuery('')
       await refresh()
     } catch {
       setWarning('No se pudo actualizar el vínculo. Actualiza las fichas y vuelve a intentarlo.')
@@ -384,7 +419,6 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
     setDialog(value)
   }
   const open = (p: Patient) => {
-    setView('patients')
     setSelected(p.ref.id)
   }
   async function submit(form: HTMLFormElement, cancel = false) {
@@ -495,8 +529,8 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           }
         }
         if (followup) setDate(followup)
-        setQuery('')
-        setSelected(ref.id)
+        if (patient) setSelected(ref.id)
+        else setQuery('')
         close()
         await refresh()
       }
@@ -608,7 +642,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                 <button
                   className="primary"
                   disabled={!patients.length}
-                  onClick={() => edit({ id: patient?.ref.id ?? patients[0].ref.id, booking: true })}
+                  onClick={() => edit({ id: visible[0]?.ref.id ?? patients[0].ref.id, booking: true })}
                 >
                   <IconPlus />
                   Nueva cita
@@ -799,103 +833,24 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                     </>
                   )}
                 </>
-              ) : patient ? (
+              ) : visible.length ? (
                 <div className="columns">
                   <article>
                     {visible.map((p) => (
-                      <button
-                        key={p.ref.id}
-                        aria-pressed={p === patient || p === counterpart}
-                        onClick={() => open(p)}
-                      >
+                      <button key={p.ref.id} aria-haspopup="dialog" onClick={() => open(p)}>
                         <Avatar patient={p} />
-                        {p.snapshot.pet.name}
-                        <small>
-                          {p.snapshot.pet.ownerName} · {p.privateCase ? 'Privada' : 'Compartida'}
-                        </small>
+                        <span>
+                          <b>{p.snapshot.pet.name}</b>
+                          <small>
+                            {[p.snapshot.pet.ownerName, p.privateCase ? 'Privada' : 'Compartida']
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </small>
+                        </span>
+                        <IconNext />
                       </button>
                     ))}
                   </article>
-                  <div style={{ minWidth: 0 }}>
-                    {counterpart ? (
-                      <details className="pro-box" open>
-                        <summary>Ficha vinculada · {patient.privateCase ? 'Privada' : 'Compartida'}</summary>
-                        <small>
-                          Solo las citas de la ficha compartida llegan al dueño. La agenda de la clínica
-                          muestra ambas.
-                        </small>
-                        <div className="pro-actions">
-                          <button
-                            onClick={() => {
-                              setQuery('')
-                              open(counterpart)
-                            }}
-                          >
-                            Ver ficha {counterpart.privateCase ? 'privada' : 'compartida'} ·{' '}
-                            {counterpart.notes.length} registros
-                          </button>
-                          <button
-                            disabled={busy}
-                            onClick={() => void pair(patient.privateCase ? patient : counterpart)}
-                          >
-                            Separar
-                          </button>
-                        </div>
-                      </details>
-                    ) : (
-                      patient.privateCase && (
-                        <details className="pro-box">
-                          <summary>Relacionar con una ficha compartida</summary>
-                          {patient.linkedId ? (
-                            <>
-                              <small>No hay acceso al vínculo anterior.</small>
-                              <button onClick={() => void pair(patient)}>Separar</button>
-                            </>
-                          ) : (
-                            <>
-                              <small>
-                                Selecciona la ficha que autorizó el dueño. Se agruparán sin copiar información
-                                privada.
-                              </small>
-                              {patients
-                                .filter((s) => !s.privateCase && !pairs.has(s.ref.id))
-                                .map((s) => (
-                                  <button
-                                    key={s.ref.id}
-                                    disabled={busy}
-                                    onClick={() => void pair(patient, s)}
-                                  >
-                                    {s.snapshot.pet.name} ·{' '}
-                                    {s.snapshot.pet.ownerName ||
-                                      s.snapshot.pet.breed ||
-                                      s.snapshot.pet.species}
-                                  </button>
-                                ))}
-                            </>
-                          )}
-                        </details>
-                      )
-                    )}
-                    <button
-                      onClick={() => {
-                        setRxPatient(patient.ref.id)
-                        setView('presvet')
-                      }}
-                    >
-                      <IconDoc />
-                      Comunicaciones PRESVET
-                    </button>
-                    <RecordView
-                      key={patient.ref.id}
-                      patient={patient}
-                      changeIcon={() => {
-                        setIconTarget(patient)
-                        setIconChoice(patient.snapshot.pet.avatarStyle)
-                        setDialog('portrait')
-                      }}
-                      edit={(note) => edit({ id: patient.ref.id, note, booking: !!note?.booking })}
-                    />
-                  </div>
                 </div>
               ) : (
                 <p>Sin resultados.</p>
@@ -904,12 +859,94 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           )}
         </div>
       </section>
+      {patient && (
+        <ClinicDialog
+          label={'Ficha de ' + patient.snapshot.pet.name}
+          dismiss={busy ? undefined : () => setSelected('')}
+        >
+          <RecordView
+            key={patient.ref.id}
+            patient={patient}
+            dismiss={() => setSelected('')}
+            busy={busy}
+            book={() => edit({ id: patient.ref.id, booking: true })}
+            changeIcon={() => {
+              setIconTarget(patient)
+              setIconChoice(patient.snapshot.pet.avatarStyle)
+              setDialog('portrait')
+            }}
+            edit={(note) => edit({ id: patient.ref.id, note, booking: !!note?.booking })}
+          >
+            {warning && <p role="alert">{warning}</p>}
+
+            {counterpart ? (
+              <details className="pro-box" open>
+                <summary>Ficha vinculada · {patient.privateCase ? 'Privada' : 'Compartida'}</summary>
+                <small>
+                  Solo las citas de la ficha compartida llegan al dueño. La agenda de la clínica muestra
+                  ambas.
+                </small>
+                <div className="pro-actions">
+                  <button
+                    onClick={() => {
+                      open(counterpart)
+                    }}
+                  >
+                    Ver ficha {counterpart.privateCase ? 'privada' : 'compartida'} ·{' '}
+                    {counterpart.notes.length} registros
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => void pair(patient.privateCase ? patient : counterpart)}
+                  >
+                    Separar
+                  </button>
+                </div>
+              </details>
+            ) : (
+              patient.privateCase && (
+                <details className="pro-box">
+                  <summary>Relacionar con una ficha compartida</summary>
+                  {patient.linkedId ? (
+                    <>
+                      <small>No hay acceso al vínculo anterior.</small>
+                      <button onClick={() => void pair(patient)}>Separar</button>
+                    </>
+                  ) : (
+                    <>
+                      <small>
+                        Selecciona la ficha que autorizó el dueño. Se agruparán sin copiar información
+                        privada.
+                      </small>
+                      {patients
+                        .filter((s) => !s.privateCase && !pairs.has(s.ref.id))
+                        .map((s) => (
+                          <button key={s.ref.id} disabled={busy} onClick={() => void pair(patient, s)}>
+                            {s.snapshot.pet.name} ·{' '}
+                            {s.snapshot.pet.ownerName || s.snapshot.pet.breed || s.snapshot.pet.species}
+                          </button>
+                        ))}
+                    </>
+                  )}
+                </details>
+              )
+            )}
+            <button
+              className="rx-link"
+              onClick={() => {
+                setRxPatient(patient.ref.id)
+                setSelected('')
+                setView('presvet')
+              }}
+            >
+              <IconDoc /> Comunicaciones PRESVET
+            </button>
+          </RecordView>
+        </ClinicDialog>
+      )}
       {dialog && (
-        <div className="shade">
+        <ClinicDialog label="Edición">
           <form
-            role="dialog"
-            aria-modal="true"
-            aria-label="Edición"
             key={initial?.id}
             onSubmit={(e) => {
               e.preventDefault()
@@ -1085,7 +1122,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
               {busy ? 'Procesando…' : dialog === 'link' ? 'Vincular' : 'Guardar'}
             </button>
           </form>
-        </div>
+        </ClinicDialog>
       )}
     </main>
   )
@@ -1094,7 +1131,15 @@ function RecordView({
   patient,
   edit,
   changeIcon,
+  dismiss,
+  busy,
+  book,
+  children,
 }: {
+  children: ReactNode
+  busy: boolean
+  dismiss: () => void
+  book: () => void
   changeIcon: () => void
   patient: Patient
   edit: (n?: ClinicalConsultation) => void
@@ -1111,54 +1156,82 @@ function RecordView({
     new Date(),
   )
   return (
-    <article>
-      <div className="line">
-        {patient.privateCase && !p.photo ? (
-          <button type="button" aria-label="Cambiar icono" onClick={changeIcon} className="edit-portrait">
+    <article className="record">
+      <div className="record-top">
+        <div className="record-title">
+          {patient.privateCase && !p.photo ? (
+            <button type="button" aria-label="Cambiar icono" onClick={changeIcon} className="edit-portrait">
+              <Avatar patient={patient} />
+            </button>
+          ) : (
             <Avatar patient={patient} />
+          )}
+          <div>
+            <small>{patient.privateCase ? 'Ficha privada' : 'Ficha compartida'}</small>
+            <h2>{p.name}</h2>
+          </div>
+          <button className="record-close" disabled={busy} aria-label="Cerrar ficha" onClick={dismiss}>
+            <IconClose />
           </button>
-        ) : (
-          <Avatar patient={patient} />
-        )}
-        <h2>{p.name}</h2>
-        <small>{patient.privateCase ? 'Ficha privada' : 'Ficha compartida'}</small>
-        <button className="primary" onClick={() => edit()}>
-          Nueva consulta
-        </button>
+        </div>
+        <div className="record-actions">
+          <button className="primary" onClick={() => edit()}>
+            <IconPlus /> Nueva consulta
+          </button>
+          <button onClick={book}>
+            <IconToday /> Nueva cita
+          </button>
+        </div>
       </div>
-      <p>
-        {[speciesLabel(p.species, p.speciesName), p.breed, p.birthDate, p.ownerName, p.ownerPhone]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      <p>
-        <b>Alergias </b>
-        {p.allergies.join(', ') || 'Sin datos'}
-        <br />
-        <b>Patologías </b>
-        {p.conditions.join(', ') || 'Sin datos'}
-      </p>
-      <TreatmentReview snapshot={s} />
-      <Documents key={patient.ref.id} patient={p.name} />
-      <h3>Consultas y citas</h3>
-      {notes.map((n) => (
-        <button className="note" key={n.id} onClick={() => edit(n)}>
-          {n.reason}
-          <small>
-            {n.booking ? '' : formatDateTime(n.at)}{' '}
-            {n.followup ? ' · ' + n.followup + ' ' + (n.followupTime ?? '') : n.booking ? 'Cancelada' : ''}
-          </small>
-          <IconNext />
-        </button>
-      ))}
-      {!patient.privateCase && <h3>Historial compartido</h3>}
-      {history.map((h) => (
-        <p key={h.id}>
-          <small>{formatDateTime(h.at)}</small>
-          <b>{h.title}</b> {h.detail}
-        </p>
-      ))}
-      {!patient.privateCase && !history.length && <p>Sin registros compartidos.</p>}
+      <div className="record-scroll" tabIndex={0} role="region" aria-label="Datos del paciente">
+        <div className="record-facts">
+          <div>
+            <small>Paciente</small>
+            {[
+              speciesLabel(p.species, p.speciesName),
+              p.breed,
+              p.birthDate && parseLocalDate(p.birthDate).toLocaleDateString('es'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+          <div>
+            <small>Responsable</small>
+            {[p.ownerName, p.ownerPhone].filter(Boolean).join(' · ') || 'Sin datos'}
+          </div>
+          <div className={p.allergies.length ? 'record-alert' : ''}>
+            <small>Alergias</small>
+            {p.allergies.join(', ') || 'Sin datos'}
+          </div>
+          <div>
+            <small>Patologías</small>
+            {p.conditions.join(', ') || 'Sin datos'}
+          </div>
+        </div>
+        {children}
+        <TreatmentReview snapshot={s} />
+        <Documents key={patient.ref.id} patient={p.name} />
+        <h3>Consultas y citas</h3>
+        {!notes.length && <p>Sin consultas ni citas registradas.</p>}
+        {notes.map((n) => (
+          <button className="note" key={n.id} onClick={() => edit(n)}>
+            {n.reason}
+            <small>
+              {n.booking ? '' : formatDateTime(n.at)}{' '}
+              {n.followup ? ' · ' + n.followup + ' ' + (n.followupTime ?? '') : n.booking ? 'Cancelada' : ''}
+            </small>
+            <IconNext />
+          </button>
+        ))}
+        {!patient.privateCase && <h3>Historial compartido</h3>}
+        {history.map((h) => (
+          <p key={h.id}>
+            <small>{formatDateTime(h.at)}</small>
+            <b>{h.title}</b> {h.detail}
+          </p>
+        ))}
+        {!patient.privateCase && !history.length && <p>Sin registros compartidos.</p>}
+      </div>
     </article>
   )
 }
