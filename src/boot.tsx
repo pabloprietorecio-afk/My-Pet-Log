@@ -9,7 +9,6 @@ import { closeQuickVoice, isQuickVoice } from './platform/quick'
 import { QuickVoice } from './ui/QuickVoice'
 import { App as CapApp } from '@capacitor/app'
 import { startPremium } from './monetize/premium'
-import { startAds } from './monetize/ads'
 import { startReminders } from './platform/reminders'
 import { startClinicalSync } from './clinic/grants'
 
@@ -35,8 +34,7 @@ void isQuickVoice().then((quick) => {
       }
       installBackButton()
       startClinicalSync()
-      // Premium (Google Play) y, sin Premium, consentimiento y anuncios. Nada de esto se carga en el navegador.
-      void startPremium().finally(() => void startAds())
+      void startPremium()
       void startSyncIfShared().catch((e) => console.error('No se pudo iniciar la sincronización', e))
       createRoot(document.getElementById('root')!).render(
         <StrictMode>
