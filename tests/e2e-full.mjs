@@ -69,6 +69,7 @@ const petId = () => page.url().match(/pet\/([^/]+)/)?.[1]
 // ─────────────────────────────────────────────────────────────────────────
 section('1. Alta de mascota')
 await page.goto(BASE); await page.waitForFunction(() => window.__petlog, null, { timeout: 15000 }).catch(() => {})
+await page.getByText('Soy dueño de una mascota').click()
 await wait(500)
 // Foto de prueba dibujada por el propio navegador (PNG válido de 320×240).
 const png = await page.evaluate(() => {

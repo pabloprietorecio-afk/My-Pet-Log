@@ -11,8 +11,6 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
-        <!-- AdMob: identificador de la app. Ahora es el de PRUEBA de Google; se cambia por el real al crear la app en AdMob
-             (y también ADMOB_TEST/ADMOB en src/monetize/config.ts). -->
         <!-- Lectura de facturas con ML Kit (modelo de Google Play Services, en el teléfono). -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
         <meta-data

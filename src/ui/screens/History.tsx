@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useBanner } from '../../monetize/useBanner'
 import { useOutletContext } from 'react-router-dom'
 import { useNow } from '../../data/hooks'
 import type { Pet } from '../../domain/types'
@@ -15,7 +14,6 @@ import { locale, tl } from '../../i18n'
 type Period = 'today' | '7' | '30' | 'all'
 
 export function History() {
-  useBanner()
   const { pet } = useOutletContext<{ pet: Pet }>()
   const [period, setPeriod] = useState<Period>('7')
   const [filter, setFilter] = useState<Set<string>>(new Set())

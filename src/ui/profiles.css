@@ -1,0 +1,146 @@
+.app.profiles {
+  overflow: auto;
+  background: radial-gradient(ellipse at 12% 0%, var(--primary-soft), transparent 64%), var(--bg);
+  padding: calc(env(safe-area-inset-top) + 24px) 18px calc(env(safe-area-inset-bottom) + 24px);
+}
+.profile-content {
+  margin: auto;
+  width: min(100%, 440px);
+  text-align: center;
+  color: var(--ink);
+}
+.profile-mark {
+  display: block;
+  width: 88px;
+  margin: auto;
+}
+.profile-mark svg,
+.profile-icon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.profile-content h1 {
+  font-size: 2.35rem;
+  letter-spacing: -0.05em;
+  margin: 10px 0 0;
+}
+.profile-content p {
+  margin: 6px 0 30px;
+  color: var(--muted);
+}
+.profile-choice {
+  display: grid;
+  grid-template-columns: clamp(44px, 14vw, 68px) minmax(0, 1fr) 18px;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  background: #fff7eb;
+  color: #493523;
+  padding: 24px 16px;
+  border: 1px solid #e6d9c6;
+  border-radius: 24px;
+  box-shadow: 0 6px 18px #1637500b;
+  margin: 14px 0;
+  text-decoration: none;
+}
+.profile-choice strong {
+  display: block;
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+.profile-choice small {
+  display: block;
+  margin-top: 7px;
+  line-height: 1.35;
+  font-size: 0.91rem;
+}
+.clinic-choice {
+  background: linear-gradient(125deg, #134f60, #093847);
+  color: white;
+  border-color: #164e60;
+}
+.clinic-choice .profile-icon {
+  padding: 17%;
+  background: #ffffff1a;
+  border-radius: 18px;
+  color: #a8f4e3;
+}
+.profile-note {
+  font-size: 0.87rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 26px;
+  color: var(--muted);
+}
+.profile-note svg {
+  width: 17px;
+}
+.app.clinical-app {
+  --primary: #09596b;
+  --primary-soft: #d9eef1;
+  --bg: #edf5f6;
+  --ink: #12313c;
+  --muted: #45626d;
+  --line: #cbdfe3;
+  --surface: white;
+  --surface-2: #f3f8fa;
+  --on-primary: white;
+  color: var(--ink);
+  background: var(--bg);
+}
+.clinical-app .topbar {
+  background: #0b4253;
+  color: white;
+}
+.clinical-app .topbar h1 {
+  color: white;
+  text-shadow: none;
+  font-size: 1.12rem;
+}
+.clinical-app .topbar .icon-btn {
+  color: white;
+  background: #ffffff1a;
+}
+.clinic-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 4px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.clinic-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: clamp(0.65rem, 3vw, 0.86rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.clinic-nav button[aria-pressed='true'] {
+  background: var(--primary-soft);
+}
+.clinic-nav svg {
+  width: 22px;
+  height: 22px;
+}
+.clinic-record {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}

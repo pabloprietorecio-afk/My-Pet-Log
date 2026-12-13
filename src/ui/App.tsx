@@ -43,8 +43,8 @@ import { Professional } from './screens/Professional'
 import { ClinicOwner } from './screens/ClinicOwner'
 import { ClinicVet } from './screens/ClinicVet'
 import { ShareIn } from './ShareIn'
-import { usePremium } from '../monetize/hooks'
-import { FREE_PETS } from '../monetize/config'
+import { Profiles, profile, ScreenPolicy } from './Profiles'
+
 
 /** Pruebas automáticas (Playwright): se salta la pantalla de idioma salvo que se pida expresamente. */
 function automated(): boolean {
@@ -56,6 +56,12 @@ function automated(): boolean {
 }
 
 function Home() {
+  const chosen = profile()
+  if (chosen === 'clinic') return <Navigate to="/profesional" replace />
+  return chosen === 'owner' ? <OwnerHome/> : <Profiles/>
+}
+
+function OwnerHome() {
   const [query,setQuery]=useState('')
   const pets = usePets()
   const nav = useNavigate()
@@ -108,9 +114,9 @@ function Home() {
             <Link to="/compartir?codigo=" className="link-btn invited">
               {tl('¿Te han invitado? Unirme con un código')}
             </Link>
-            <Link to="/profesional" className="btn block professional-entry">
+            <Link to="/perfiles" className="btn block professional-entry">
               <IconStethoscope />
-              <span>{tl('Mimuko Profesional')}</span>
+              <span>{tl('Cambiar de perfil')}</span>
               <IconNext />
             </Link>
           </div>
@@ -131,10 +137,6 @@ function Home() {
 }
 
 function NewPet() {
-  const pets = usePets()
-  const { premium } = usePremium()
-  // Versión gratis: hasta FREE_PETS mascotas.
-  if (pets && !premium && pets.length >= FREE_PETS) return <Navigate to="/premium?motivo=mascotas" replace />
   return (
     <div className="app">
       <Backdrop scene="form" />
@@ -193,9 +195,12 @@ export function App() {
         </div>
       )}
       <HashRouter>
+        <ScreenPolicy />
         <DeepLinks />
         <ShareIn />
         <Routes>
+          <Route path="/dueno" element={<Navigate to="/" replace />} />
+          <Route path="/perfiles" element={<Profiles />} />
           <Route path="/" element={<Home />} />
           <Route path="/nueva" element={<NewPet />} />
           <Route path="/ajustes" element={<Settings />} />

@@ -29,7 +29,7 @@ import {pickTextFile,shareFile,shareText,copyText} from '../../platform/files'
 import {safeFileName} from '../../report/export'
 import {toInputDateTime,fromInputDateTime,formatDateTime,toLocalDate} from '../../domain/time'
 import {HistoryView} from '../ClinicalTimeline'
-import {IconBack,IconPlus,IconShare,IconDoc,IconNext} from '../icons'
+import {IconGear,IconToday,IconPaw,IconBack,IconPlus,IconShare,IconDoc,IconNext} from '../icons'
 import {Avatar,Sheet,confirmDialog} from '../components'
 import {tl} from '../../i18n'
 function caseHistory(c:ProfessionalCase,now:Date){
@@ -40,6 +40,8 @@ function caseHistory(c:ProfessionalCase,now:Date){
 type AuthorDetails=Pick<ProfessionalNote,'author'|'clinic'>
 export function Professional(){
  const navigate=useNavigate()
+ const [panel,setPanel]=useState<'Agenda'|'Consultas'|'Gestión'|null>(null)
+ const [filter,setFilter]=useState('')
  useEffect(()=>{
   if(!CLINIC_ENABLED)return
   const retry=()=>void retryReminders().catch(()=>{})
@@ -156,7 +158,34 @@ export function Professional(){
   finally{setBusy(false)}
  }
  return <div className="app clinical-app">
- <header className="topbar">{c?<button className="icon-btn" onClick={()=>{setSelected('');setError('')}} aria-label={tl('Volver')}><IconBack/></button>:<Link to="/" className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link>}<h1>{tl('Mimuko Profesional')}</h1></header>
+ <header className="topbar">{c?<button className="icon-btn" onClick={()=>{setSelected('');setError('')}} aria-label={tl('Volver')}><IconBack/></button>:<Link to="/perfiles" className="icon-btn" aria-label={tl('Cambiar de perfil')}><IconGear/></Link>}<h1>{tl('Mimuko Profesional')}</h1></header>
+ {!c&&<nav className="clinic-nav" aria-label={tl('Mimuko Profesional')}>
+   <button aria-pressed={!panel} onClick={()=>{setPanel(null);setQuery('')}}><IconPaw/>{tl('Pacientes')}</button>
+   <button onClick={()=>{setPanel('Agenda');setFilter('')}}><IconToday/>{tl('Agenda')}</button>
+   <button onClick={()=>{setPanel('Consultas');setFilter('')}}><IconDoc/>{tl('Consultas')}</button>
+   <button onClick={()=>setPanel('Gestión')}><IconGear/>{tl('Gestión')}</button>
+ </nav>}
+ {panel&&<Sheet title={tl(panel)} onClose={()=>setPanel(null)}>
+   {panel==='Gestión'?<>
+     <button className="btn block" onClick={()=>navigate('/perfiles')}><IconGear/>{tl('Cambiar de perfil')}</button>
+     <button className="btn block" onClick={()=>navigate('/profesional/directo')}><IconPaw/>{tl('Cuenta profesional')}</button>
+     {CLINIC_ENABLED&&<button className="btn primary block" onClick={()=>location.assign('./clinica.html')}>{tl('Clínica en la nube')}</button>}
+   </>:<>
+     <p className="hint">{tl('Fichas locales')}</p>
+     <DictateField value={filter} onChange={setFilter} placeholder={tl('Buscar pacientes o consultas')}/>
+     {CLINIC_ENABLED&&<button className="btn block" onClick={()=>location.assign('./clinica.html')}>{tl('Clínica en la nube')}</button>}
+     {(()=>{
+       const records=cases.filter(x=>!x.shared).flatMap(x=>x.notes.map(n=>({
+         patient:x.snapshot.pet.name,id:x.id,n,date:panel==='Agenda'?n.followup:n.at
+       }))).filter(r=>r.date&&matchesText(searchTerms(filter),r.patient,r.n.reason,r.date))
+       records.sort((a,b)=>(panel==='Agenda'?1:-1)*String(a.date).localeCompare(String(b.date))||
+         (a.n.followupTime||'').localeCompare(b.n.followupTime||''))
+       return records.length?records.map(r=><button className="clinic-record" key={r.id+r.n.id} onClick={()=>{
+         setSelected(r.id);setNote(r.n);setPanel(null)
+       }}><b>{r.patient}</b><span>{panel==='Agenda'?r.date+' '+(r.n.followupTime||''):formatDateTime(r.n.at)}</span>{r.n.reason}</button>):<p>{tl('Sin resultados')}</p>
+     })()}
+   </>}
+ </Sheet>}
  <main className="screen"><div className="health-scroll">
  <section className={"health-card clinical-hero"+(c?" case-card case-local":"")}>{c&&<Avatar pet={c.snapshot.pet}/>}<h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2>{c&&<p>{[speciesLabel(c.snapshot.pet.species,c.snapshot.pet.speciesName),c.snapshot.pet.breed].filter(Boolean).join(' · ')}</p>}<p className="hint">{c?<><CaseBadge/> Solo en este dispositivo</>:'Busca por paciente, medicamento o cualquier palabra del historial.'}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
  {c&&<OwnerContact caseId={c.id}/>}

@@ -17,6 +17,7 @@ const tab = (n) => page.getByRole('navigation', { name: 'Secciones' }).getByRole
 const shot = (n) => page.screenshot({ path: OUT + n + '.png' })
 
 await page.goto(URL_); await page.waitForFunction(() => window.__petlog, null, { timeout: 15000 }).catch(() => {})
+await page.getByText('Soy dueño de una mascota').click()
 await page.getByRole('link', { name: 'Añadir mi mascota' }).click()
 await page.getByLabel('Nombre').fill('Luna')
 await page.getByRole('radio', { name: 'Gato' }).click()

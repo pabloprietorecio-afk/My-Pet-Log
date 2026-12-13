@@ -186,11 +186,11 @@ export function Settings() {
             )}
             {group.id === 'mimuko' && (
               <div className="list">
-                <Item ico={<SettingIcon name="card" />} title={tl('Mimuko Profesional')} sub={tl('Pacientes')} onClick={()=>nav('/profesional')}/>
+                <Item ico={<SettingIcon name="card" />} title={tl('Cambiar de perfil')} sub={tl('Mimuko Profesional')} onClick={()=>nav('/perfiles')}/>
                 <Item
                   ico={<SettingIcon name="premium" />}
                   title={tl('Mimuko Premium')}
-                  sub={premium.premium ? tl('Activado. ¡Gracias!') : tl('Sin anuncios y sin límite de mascotas')}
+                  sub={premium.premium ? tl('Activado. ¡Gracias!') : tl('Sin anuncios')}
                   onClick={() => nav('/premium')}
                 />
                 {adsPrivacyRequired() && (
@@ -203,7 +203,7 @@ export function Settings() {
                 <div className="list">
                   <Item ico={<SettingIcon name="share" />} title={tl('Compartir con otros dueños')} sub={tl('Llevar el diario entre varias personas')} onClick={() => nav('/compartir')} />
                   <Item ico={<SettingIcon name="backup" />} title={tl('Copia de seguridad')} sub={tl('Guardar o restaurar tus datos')} onClick={() => setPanel('backup')} />
-                  <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad')} sub={tl('Sin cuentas; lo que anotas no se usa para anuncios')} onClick={() => setPanel('privacy')} />
+                  <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad')} sub={tl('Privacidad de los anuncios')} onClick={() => setPanel('privacy')} />
                 </div>
                 <div className="list">
                   <Item
@@ -328,7 +328,7 @@ export function Settings() {
           <p>{tl('Mimuko no tiene cuentas ni analítica propia. Tus datos viven en este dispositivo, y los informes solo salen cuando tú los compartes.')}
           </p>
           <p>
-            {tl('En la versión gratis aparece un anuncio de Google (AdMob) en Historial, Gráficas y Consejos. Los anuncios no son personalizados y no reciben nada de lo que anotas; Google sí recibe datos técnicos del teléfono (como el identificador de publicidad) para mostrarlos y evitar fraudes. Con Premium no se carga ningún anuncio.')}</p>
+            {tl('Solo los dueños sin Premium ven banners de Google AdMob y anuncios ocasionales a pantalla completa. El perfil profesional no muestra anuncios. Los anuncios no son personalizados y no reciben nada de lo que anotas; Google sí recibe datos técnicos del teléfono (como el identificador de publicidad) para mostrarlos y evitar fraudes. Con Premium no se carga ningún anuncio.')}</p>
           <p>
             {tl('Solo si compartes una mascota con otros dueños, sus datos se envían a un servidor de Google (Firebase) para que los demás los reciban. Van')}{' '}<b>{tl('cifrados en tu móvil')}</b> {tl('con una clave que solo está en la invitación: el servidor no puede leerlos.')}
           </p>

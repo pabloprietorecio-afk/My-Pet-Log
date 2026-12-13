@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useBanner } from '../../monetize/useBanner'
 import { useOutletContext } from 'react-router-dom'
 import { reportCharts } from '../../charts/reportCharts'
 import { makePeriod } from '../../domain/report'
@@ -16,7 +15,6 @@ type Range = '7d' | '30d' | '90d'
 
 /** Una gráfica cada vez, ocupando todo el hueco: se lee mejor y no hay scroll. */
 export function Charts() {
-  useBanner()
   const { pet } = useOutletContext<{ pet: Pet }>()
   const [range, setRange] = useState<Range>('30d')
   const [idx, setIdx] = useState(0)
