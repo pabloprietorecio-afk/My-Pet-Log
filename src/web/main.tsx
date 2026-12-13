@@ -19,7 +19,7 @@ import {
   type ConsultationInput,
 } from '../clinic/access'
 import { ReminderHistory } from '../ui/ReminderHistory'
-import { whatsapp } from '../clinic/whatsapp'
+import { whatsapp, useWhatsAppAlerts, WHATSAPP_STATE_LABELS } from '../clinic/whatsapp'
 import { invitationCode } from '../clinic/invite'
 import { parseDirectory } from '../clinic/directory'
 import { clinicalHistory } from '../domain/clinicalHistory'
@@ -188,6 +188,38 @@ function ClinicDialog({
     >
       {children}
     </dialog>
+  )
+}
+
+// DEF-04: contador persistente de avisos de WhatsApp sin confirmar, visible
+// sin entrar en Gestión y hasta marcarlo como revisado; los avisos nuevos o
+// que cambien de estado vuelven a contar. No hay reintento directo (ver
+// clinic/whatsapp.ts): reprogramar es editar la cita en la Agenda.
+function WhatsAppAlerts({ uid, onReview }: { uid: string; onReview: () => void }) {
+  const { alerts, count, acknowledge } = useWhatsAppAlerts(uid)
+  if (!count) return null
+  return (
+    <section className="pro-box" role="alert">
+      <b>{count === 1 ? '1 aviso de WhatsApp sin confirmar' : count + ' avisos de WhatsApp sin confirmar'}</b>
+      <details>
+        <summary>Ver avisos</summary>
+        {alerts.map((r, i) => (
+          <p key={i}>
+            {r.date} {r.time} · {r.days} días antes · {WHATSAPP_STATE_LABELS[r.state] ?? r.state}
+          </p>
+        ))}
+      </details>
+      <p>
+        <small>
+          Para reprogramar un aviso, edita la cita en la Agenda: se volverá a programar con la autorización vigente
+          del dueño. Si el resultado es desconocido, comprueba antes en WhatsApp que no se envió.
+        </small>
+      </p>
+      <div className="line tools">
+        <button onClick={onReview}>Revisar citas</button>
+        <button onClick={acknowledge}>Marcar como revisados</button>
+      </div>
+    </section>
   )
 }
 
@@ -624,7 +656,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           </button>
         </nav>
         <div className="desk">
-          {!demo&&view!=='management'&&<ReminderHistory key={user.uid} alertsOnly/>}
+          {!demo&&view!=='management'&&<WhatsAppAlerts key={user.uid} uid={user.uid} onReview={()=>setView('agenda')}/>}
           {view === 'presvet' ? (
             ready ? (
               <Presvet archive={archive} patients={patients} start={rxPatient} />

@@ -127,3 +127,118 @@ it('recupera una fila numerada y una pegatina explícita sin mezclar el inicio y
  expect(parsePassport('V. Antirrábica\nFabricante: Laboratorios Ejemplo\nProducto: Ejemplo R\nLot: C123\n(1) 01/01/2025 | (2) 22/01/2025 | (3) 01/01/2026')).toEqual({manufacturer:['Laboratorios Ejemplo'],product:['Ejemplo R'],lot:['C123'],date:['2025-01-01'],validUntil:['2026-01-01']})
  expect(parsePassport('V. Antirrábica\n1 01/01/2025\n2 22/01/2025\n3 01/01/2024')).toEqual({})
 })
+it('extrae la pegatina antirrábica sin etiqueta y las fechas manuscritas de la página V', () => {
+  expect(
+    parsePassport(`V. VACUNACIÓN ANTIRRÁBICA
+1. Fecha de vacunación
+2. Válida desde
+3. Válida hasta
+4. Fabricante y nombre del producto
+5. Número de lote
+6. Veterinario autorizado
+VERSIGUARD Rabies/Rabia
+zoetis
+1 ml
+Lot: 925832A17
+07/2027
+12/05/25
+12/05/28
+Sello vacunación antirrábica 2025`),
+  ).toEqual({
+    product: ['VERSIGUARD Rabies/Rabia'],
+    manufacturer: ['Zoetis'],
+    lot: ['925832A17'],
+    date: ['2025-05-12'],
+    // La validez es la fecha manuscrita, no la caducidad 07/2027 de la pegatina.
+    validUntil: ['2028-05-12'],
+  })
+})
+it('no inventa el fabricante ni convierte la caducidad de la pegatina en validez', () => {
+  expect(
+    parsePassport(`V. Vacunación antirrábica
+NOBIVAC Rabies
+1 ml
+Lote: AB12345
+Exp 03/2027
+04/06/2025
+04/06/2026`),
+  ).toEqual({ product: ['NOBIVAC Rabies'], lot: ['AB12345'], date: ['2025-06-04'], validUntil: ['2026-06-04'] })
+  expect(parsePassport('V. Antirrábica\nVERSIGUARD Rabies/Rabia\nzoetis\nLot: 925832A17\n07/2027')).toEqual({
+    product: ['VERSIGUARD Rabies/Rabia'],
+    manufacturer: ['Zoetis'],
+    lot: ['925832A17'],
+  })
+})
+it('reconoce lote sin etiqueta junto a la caducidad y fabricante corto junto al producto', () => {
+  expect(
+    parsePassport(`V. Antirrábica
+EURICAN R
+Laboratorios Ejemplo
+1 ml
+925832A17
+07/2027
+10/01/25
+10/01/26`),
+  ).toEqual({
+    product: ['EURICAN R'],
+    manufacturer: ['Laboratorios Ejemplo'],
+    lot: ['925832A17'],
+    date: ['2025-01-10'],
+    validUntil: ['2026-01-10'],
+  })
+  // Sin caducidad al lado, un código suelto no se da por lote.
+  expect(parsePassport('V. Antirrábica\nVERSIGUARD Rabies/Rabia\n925832A17')).toEqual({
+    product: ['VERSIGUARD Rabies/Rabia'],
+  })
+  // La caducidad etiquetada con año corto también acredita la pegatina.
+  expect(parsePassport('V. Antirrábica\nEURICAN R\n925832A17\nExp 07/27')).toEqual({
+    product: ['EURICAN R'],
+    lot: ['925832A17'],
+  })
+})
+it('asigna administración y validez solo con fechas coherentes', () => {
+  // Casillas 1 y 3 con año corto, sin la casilla 2.
+  expect(parsePassport('V. Antirrábica\n1) 10/01/25\n3) 10/01/28')).toEqual({
+    date: ['2025-01-10'],
+    validUntil: ['2028-01-10'],
+  })
+  // Tres fechas sueltas: administración, válida desde y válida hasta.
+  expect(parsePassport('V. Antirrábica\n10/01/2025\n31/01/2025\n10/01/2028')).toEqual({
+    date: ['2025-01-10'],
+    validUntil: ['2028-01-10'],
+  })
+  // La casilla 2 es el inicio de validez, nunca el fin.
+  expect(parsePassport('V. Antirrábica\n1) 10/01/25\n2) 31/01/25')).toEqual({ date: ['2025-01-10'] })
+})
+it('deja vacías las fechas sueltas incoherentes o insuficientes', () => {
+  const page = (dates: string) => parsePassport(`V. Antirrábica\n${dates}`)
+  expect(page('12/05/28\n12/05/25')).toEqual({}) // validez anterior a la administración
+  expect(page('12/05/25\n02/06/25')).toEqual({}) // parece el inicio de validez, no el fin
+  expect(page('12/05/25\n12/05/35')).toEqual({}) // diez años: probable error de OCR
+  expect(page('12/05/25')).toEqual({}) // una sola fecha no se asigna a ciegas
+  expect(page('31/02/25\n12/05/28')).toEqual({}) // fecha imposible
+})
+it('en una página V sin pegatina no convierte encabezados ni el sello en producto', () => {
+  expect(
+    parsePassport(`V. VACUNACIÓN ANTIRRÁBICA
+Fecha de vacunación
+Válida desde
+Válida hasta
+Fabricante y nombre del producto
+Número de lote
+Veterinario autorizado
+Sello vacunación antirrábica 2026`),
+  ).toEqual({})
+  expect(parsePassport('V. Antirrábica\nFecha de vacunación\nVálida hasta\n12/05/25\n12/05/26')).toEqual({
+    date: ['2025-05-12'],
+    validUntil: ['2026-05-12'],
+  })
+  // Aunque el OCR pierda «antirrábica», válida desde/hasta identifica la página V.
+  expect(parsePassport('Válida desde\nVálida hasta\nEURICAN R\nzoetis\nLot: A12345\n07/2027\n12/05/25\n12/05/26')).toEqual({
+    product: ['EURICAN R'],
+    manufacturer: ['Zoetis'],
+    lot: ['A12345'],
+    date: ['2025-05-12'],
+    validUntil: ['2026-05-12'],
+  })
+})

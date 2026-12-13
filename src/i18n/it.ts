@@ -1244,6 +1244,19 @@ const d: Record<string, string> = {
  "Cambiar o añadir mascota": "Cambia o aggiungi un animale",
  "General": "Generale",
  "Datos y privacidad": "Dati e privacy",
- "{0}, {1}. Cambiar de mascota": "{0}, {1}. Cambia animale"
+ "{0}, {1}. Cambiar de mascota": "{0}, {1}. Cambia animale",
+ "Concentración (mg/ml, opcional)": "Concentrazione (mg/ml, facoltativa)",
+ "Solo si viene en el envase. Sirve para convertir entre mg y ml y comprobar la dosis por kg.": "Solo se è indicata sulla confezione. Serve per convertire tra mg e ml e controllare la dose per kg.",
+ "Equivale a {0} {1} por toma.": "Equivale a {0} {1} per dose.",
+ "{0} mg/kg por toma.": "{0} mg/kg per dose.",
+ "Revisa la concentración: escribe un número mayor que cero o déjala vacía.": "Controlla la concentrazione: inserisci un numero maggiore di zero o lascia il campo vuoto.",
+ "⚠ Atención: {0} mg/kg por toma queda por encima del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Attenzione: {0} mg/kg per dose è sopra l’intervallo indicativo abituale di «{1}» in {2} ({3}–{4} mg/kg per dose). Controlla la virgola decimale e la ricetta. Se il veterinario l’ha prescritto così, puoi salvare.",
+ "⚠ Atención: {0} mg/kg por toma queda por debajo del rango orientativo habitual de «{1}» en {2} ({3}–{4} mg/kg por toma). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Attenzione: {0} mg/kg per dose è sotto l’intervallo indicativo abituale di «{1}» in {2} ({3}–{4} mg/kg per dose). Controlla la virgola decimale e la ricetta. Se il veterinario l’ha prescritto così, puoi salvare.",
+ "⚠ Atención: la dosis difiere al menos unas diez veces de la pauta anterior ({0} {1}). Comprueba la coma decimal y la unidad.": "⚠ Attenzione: questa dose differisce di almeno circa dieci volte dalla precedente ({0} {1}). Controlla la virgola decimale e l’unità.",
+ "⚠ Atención: {0} {1} por toma es una cantidad extrema (aviso genérico: Mimuko no tiene rango clínico de este medicamento para esta especie). Comprueba la coma decimal y la receta. Si el veterinario lo ha indicado así, puedes guardar.": "⚠ Attenzione: {0} {1} per dose è una quantità estrema (avviso generico: Mimuko non ha un intervallo clinico per questo farmaco in questa specie). Controlla la virgola decimale e la ricetta. Se il veterinario l’ha prescritto così, puoi salvare.",
+ "En gatos, el enrofloxacino no debe superar 5 mg/kg al día por riesgo para la retina.": "Nei gatti, l’enrofloxacina non deve superare 5 mg/kg al giorno per il rischio per la retina.",
+ "El enrofloxacino se usa con cautela en animales en crecimiento; sigue la pauta veterinaria.": "L’enrofloxacina si usa con cautela negli animali in crescita; segui le indicazioni del veterinario.",
+ "Rango orientativo habitual de «{0}» en {1}: {2}–{3} mg/kg por toma. Es solo orientativo; manda la pauta veterinaria.": "Intervallo indicativo abituale di «{0}» in {1}: {2}–{3} mg/kg per dose. È solo indicativo; valgono le indicazioni del veterinario.",
+ "Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?": "Controlla quantità, virgola decimale e unità sulla ricetta. Gli intervalli di Mimuko sono solo indicativi. Corrispondono alle indicazioni del veterinario?"
 }
 export default d

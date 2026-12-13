@@ -1,11 +1,10 @@
-import {ReminderHistory} from '../ReminderHistory'
 import {Team} from '../../web/Team'
 import {PassportButton,PassportForm} from '../Passport'
 import type {Scan} from '../../domain/passport'
 import {pairedDirectory} from '../../clinic/directory'
 import {PatientButton} from '../PatientButton'
 import {exportCases,importCases,isCaseBundle} from '../../data/professionalExport'
-import {queueReminder,retryReminders} from '../../clinic/whatsapp'
+import {queueReminder,retryReminders,useWhatsAppAlerts,WHATSAPP_STATE_LABELS} from '../../clinic/whatsapp'
 import {OwnerContact} from '../OwnerContact'
 import * as Actions from '../icons'
 import {CaseBadge} from '../CaseBadge'
@@ -176,7 +175,7 @@ export function Professional(){
    <button onClick={()=>{setPanel('Consultas');setFilter('')}}><IconDoc/>{tl('Consultas')}</button>
    <button onClick={()=>setPanel('Gestión')}><IconGear/>{tl('Gestión')}</button>
  </nav>}
- {reader&&panel!=='Gestión'&&<ReminderHistory key={reader} alertsOnly/>}
+ {reader&&<WhatsAppAlerts key={reader} uid={reader} onReview={()=>{setPanel(null);setSelected('');setSection('shared')}}/>}
  {panel&&<Sheet title={tl(panel)} onClose={()=>setPanel(null)}>
    {panel==='Equipo'?<Team key={reader} uid={reader} name={author.author} clinic={author.clinic}/>:panel==='Gestión'?<>
      <button className="btn block" onClick={()=>navigate('/perfiles')}><IconGear/>{tl('Cambiar de perfil')}</button>
@@ -231,6 +230,26 @@ export function Professional(){
  {edit&&c&&<ConsultEditor author={author} remember={setAuthor} caseId={c.id} initial={note} onClose={()=>{setEdit(false);setNote(null)}}/>}
  {note&&!edit&&c&&<Sheet title={tl('Informe de consulta')} onClose={()=>{if(!busy)setNote(null)}}><button className="btn" onClick={()=>setEdit(true)}><Actions.IconEdit/> {tl('Editar')}</button><p className="hint">{formatDateTime(note.at)} · {note.author}</p><Documents key={note.id} patient={c.snapshot.pet.name} note={note}/><p className="health-note">{[note.reason,note.findings,note.assessment,note.plan,note.followup].filter(Boolean).join('\n\n')}</p><button className="btn primary block" disabled={busy} onClick={()=>void exportNote('pdf')}><IconShare/> {tl('Compartir informe en PDF')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('html')}><Actions.IconShare/> {tl('Compartir archivo HTML')}</button><button className="btn block" disabled={busy} onClick={()=>void exportNote('text')}><Actions.IconShare/> {tl('Compartir resumen de texto')}</button><p className="hint">{tl('El destinatario puede abrir el informe sin instalar Mimuko ni crear una cuenta.')}</p>{error&&<p role="alert" className="error">{error}</p>}</Sheet>}
  </div>
+}
+// DEF-04: contador persistente de avisos de WhatsApp sin confirmar. Se ve sin
+// entrar en ninguna sección y se mantiene hasta marcarlo como revisado; los
+// avisos nuevos o que cambien de estado vuelven a contar. No hay reintento
+// directo (ver clinic/whatsapp.ts): reprogramar es editar la cita en la ficha
+// compartida, a donde lleva «Revisar citas».
+function WhatsAppAlerts({uid,onReview}:{uid:string;onReview:()=>void}){
+ const {alerts,count,acknowledge}=useWhatsAppAlerts(uid)
+ if(!count)return null
+ return <section className="pro-box" role="alert">
+  <b>{count===1?'1 aviso de WhatsApp sin confirmar':count+' avisos de WhatsApp sin confirmar'}</b>
+  <details><summary>Ver avisos</summary>
+   {alerts.map((r,i)=><p key={i}>{r.date} {r.time} · {r.days} días antes · {WHATSAPP_STATE_LABELS[r.state]??r.state}</p>)}
+  </details>
+  <p><small>Para reprogramar un aviso, abre la ficha compartida y edita la cita: se volverá a programar con la autorización vigente del dueño. Si el resultado es desconocido, comprueba antes en WhatsApp que no se envió.</small></p>
+  <div className="patient-tools">
+   <button className="btn" onClick={onReview}>Revisar citas</button>
+   <button className="btn" onClick={acknowledge}>Marcar como revisados</button>
+  </div>
+ </section>
 }
 function ConsultEditor({caseId,initial,onClose,author,remember}:{author:AuthorDetails;remember:(value:AuthorDetails)=>void;caseId:string;initial:ProfessionalNote|null;onClose:()=>void}){
  const [data,setData]=useState({reminderPhone:initial?.reminderPhone??'',author:initial?.author??author.author,clinic:initial?.clinic??author.clinic,reason:initial?.reason??'',findings:initial?.findings??'',assessment:initial?.assessment??'',plan:initial?.plan??'',followup:initial?.followup??'',followupTime:initial?.followupTime??''}),[busy,setBusy]=useState(false),[error,setError]=useState('')
