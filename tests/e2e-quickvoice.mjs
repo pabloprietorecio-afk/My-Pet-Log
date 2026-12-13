@@ -15,6 +15,7 @@ const errs = []
 page.on('pageerror', (e) => errs.push(e.message))
 
 await page.goto('http://localhost:5199/'); await page.waitForFunction(() => window.__petlog, null, { timeout: 15000 }).catch(() => {})
+await page.getByText('Soy dueño de una mascota').click()
 await page.getByRole('link', { name: 'Añadir mi mascota' }).click()
 await page.getByLabel('Nombre').fill('Oso')
 await page.getByRole('radio', { name: 'Perro' }).click()
