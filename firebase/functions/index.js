@@ -98,7 +98,7 @@ export const clinicWhatsApp=onCall({region},async req=>{
    const ref=refs[index],prev=previous[index].data(),trigger=dates.find(d=>d.days===days)
    if(!trigger){if(prev?.due)tx.delete(ref);continue}
    if(prev?.date===input.date&&prev?.time===time&&prev?.phone===phone&&['claimed','sent','unknown'].includes(prev?.state))continue
-   tx.set(ref,{uid,group,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation')})
+   tx.set(ref,{uid,group,note:input.id,iv,phone,date:input.date,time,days,due:trigger.due,scheduled:trigger.due,state:'pending',sender:connection.get('generation'),phoneId:connection.get('phoneId')})
   }
  })
  return {}
@@ -143,8 +143,9 @@ export const sendClinicWhatsApp=onSchedule({region,schedule:'every 5 minutes',ti
    if(j.group==='local'||Date.now()-j.scheduled>=12*3600000){fail();return}
    // Keep the original deadline. A reconnected, approved channel for this professional resumes pending jobs.
    if(c?.template!=='APPROVED'){tx.update(doc.ref,{due:Date.now()+300000});return}
-   let valid=true
-   if(valid&&j.group!=='local'){
+   if(j.phoneId ? j.phoneId!==c.phoneId : j.sender!==c.generation){fail();return}
+   let valid
+   {
     const grant=db.doc('clinicalGrants/'+j.group)
     const [g,n]=await tx.getAll(grant,grant.collection('consultations').doc(j.note))
     valid=g.get('active')&&g.get('reader')===j.uid&&g.get('expiresAt').toMillis()>Date.now()&&n.get('iv')===j.iv

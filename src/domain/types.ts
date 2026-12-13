@@ -101,6 +101,7 @@ export interface Treatment extends Entity {
   name: string
   dose: number
   unit: string
+  prescribedRange?: { min: number; max: number; species: Species; speciesName?: string; unit: string }
   mode: ScheduleMode
   /** Horas locales "HH:mm". */
   times: string[]

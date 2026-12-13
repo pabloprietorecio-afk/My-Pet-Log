@@ -16,6 +16,11 @@ test('el servidor comprueba el rol actual antes de contar', async () => {
     const counts = await mimukoAccountCounts.run(request)
     assert.ok(counts.registered >= 5)
     assert.ok(counts.professionals >= 2)
+    const details={...request,data:{category:'registered',identity:true}}
+    request.auth.token.auth_time=Math.floor(Date.now()/1000)-901
+    await assert.rejects(mimukoAccountCounts.run(details),{code:'unauthenticated'})
+    request.auth.token.auth_time=Math.floor(Date.now()/1000)
+    assert.ok((await mimukoAccountCounts.run(details)).rows.length>0)
     await auth.setCustomUserClaims(admin.uid, {})
     await assert.rejects(mimukoAccountCounts.run(request), { code: 'permission-denied' })
   } finally {
