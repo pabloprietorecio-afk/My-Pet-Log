@@ -1,7 +1,7 @@
 import { type ClinicalAccess, type ClinicalConsultation, type GrantRef } from '../clinic/access'
 import { toInputDateTime } from '../domain/time'
 
-export type Patient = Awaited<ReturnType<ClinicalAccess['read']>> & { ref: GrantRef }
+export type Patient = Awaited<ReturnType<ClinicalAccess['read']>> & { ref: GrantRef; privateCase?: boolean }
 export type Slot = {
   patient: Patient
   note: ClinicalConsultation

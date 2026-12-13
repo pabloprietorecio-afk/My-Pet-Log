@@ -3,7 +3,6 @@ import '@fontsource-variable/bricolage-grotesque'
 import './web.css'
 import { useState } from 'react'
 import { PetIllustration } from '../ui/art/pets'
-import { IconDevice } from '../ui/icons'
 
 const store = 'https://play.google.com/store/apps/details?id=app.petlog.diario'
 export const appLink = /Android/i.test(navigator.userAgent)
@@ -21,26 +20,16 @@ export function Brand({ label }: { label: string }) {
   )
 }
 
-export function Login({
-  admin = false,
-  login,
-}: {
-  admin?: boolean
-  login: (email: string, password: string) => Promise<void>
-}) {
+export function Login({ login }: { login: (email: string, password: string) => Promise<void> }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   return (
     <main className="entry">
       <section className="cover">
-        <Brand label={admin ? 'Administración' : 'Profesional'} />
+        <Brand label="Administración" />
         <div>
-          <h1>{admin ? 'Resumen de cuentas' : 'Tu clínica, al día.'}</h1>
-          <p>
-            {admin
-              ? 'Acceso exclusivo para administradores de Mimuko.'
-              : 'Consulta historiales y organiza las citas que aparecerán en la agenda de cada familia.'}
-          </p>
+          <h1>Resumen de cuentas</h1>
+          <p>Acceso exclusivo para administradores de Mimuko.</p>
         </div>
         <div className="pets">
           <PetIllustration species="dog" />
@@ -55,23 +44,15 @@ export function Login({
           setError('')
           try {
             await login(String(data.get('email')), String(data.get('password')))
-          } catch (e) {
-            if (!admin && (e as { code?: string }).code === 'clinic/not-professional') {
-              location.assign(appLink)
-              return
-            }
-            setError(
-              admin
-                ? 'Acceso denegado o servicio no disponible.'
-                : 'Comprueba el correo, la contraseña y la verificación de tu cuenta.',
-            )
+          } catch {
+            setError('Acceso denegado o servicio no disponible.')
           } finally {
             setBusy(false)
           }
         }}
       >
-        <h2>{admin ? 'Acceso privado' : 'Acceso profesional'}</h2>
-        <p>{admin ? 'Usa tu cuenta de administración.' : 'Entra con la misma cuenta que usas en la app.'}</p>
+        <h2>Acceso privado</h2>
+        <p>Usa tu cuenta de administración.</p>
         <label>
           Correo electrónico
           <input name="email" type="email" autoComplete="username" required />
@@ -84,11 +65,6 @@ export function Login({
         <button disabled={busy} className="primary">
           {busy ? 'Comprobando…' : 'Iniciar sesión'}
         </button>
-        {!admin && (
-          <a href={appLink}>
-            <IconDevice /> Soy dueño · Abrir Mimuko
-          </a>
-        )}
       </form>
     </main>
   )

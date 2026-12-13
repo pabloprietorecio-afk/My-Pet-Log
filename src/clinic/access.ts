@@ -49,7 +49,7 @@ export class ClinicalAccess {
   const name=opts.name??'mimuko-clinic-'+role
   const existing=getApps().find(a=>a.name===name)
   const app:FirebaseApp=existing??initializeApp(config,name)
-  this.auth=existing?getAuth(app):initializeAuth(app,{persistence:opts.emulator?inMemoryPersistence:opts.session?browserSessionPersistence:[indexedDBLocalPersistence,browserLocalPersistence]})
+  this.auth=existing?getAuth(app):initializeAuth(app,{persistence:opts.session?browserSessionPersistence:opts.emulator?inMemoryPersistence:[indexedDBLocalPersistence,browserLocalPersistence]})
   this.db=getFirestore(app)
   if(opts.emulator&&!existing){const [host,port]=opts.emulator.firestore.split(':');connectFirestoreEmulator(this.db,host,Number(port));connectAuthEmulator(this.auth,'http://'+opts.emulator.auth,{disableWarnings:true})}
  }
@@ -105,6 +105,11 @@ export class ClinicalAccess {
   if(this.role!=='vet')throw deny()
   const c=await createUserWithEmailAndPassword(this.auth,email.trim(),password)
   try{await sendEmailVerification(c.user)}finally{await signOut(this.auth)}
+ }
+ async resendProfessionalVerification(email:string,password:string){
+  if(this.role!=='vet')throw deny()
+  const {user}=await signInWithEmailAndPassword(this.auth,email.trim(),password)
+  try{if(!user.emailVerified)await sendEmailVerification(user)}finally{await signOut(this.auth)}
  }
  async claimAlias(email:string,password:string,alias:string,name:string,clinic:string){
   if(this.role!=='vet'||!name.trim()||!clinic.trim())throw deny()

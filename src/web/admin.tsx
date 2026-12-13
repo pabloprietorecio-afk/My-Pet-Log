@@ -36,7 +36,6 @@ function Admin() {
   if (!counts)
     return (
       <Login
-        admin
         login={async (email, password) => {
           await signInWithEmailAndPassword(auth, email, password)
           await refresh()

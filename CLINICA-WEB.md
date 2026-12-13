@@ -2,11 +2,13 @@
 
 La web se compila por separado de Android. Usa Node 24, ejecuta `npm ci` y luego `npm run build:clinic`. Sirve `dist/clinica` por HTTPS en un origen dedicado. Si se generan las dos aplicaciones en el mismo directorio, compila primero Android porque su build limpia dist. Para desarrollo usa `npm run dev:clinic` y abre /clinica.html o /administrador.html.
 
-## Vinculación
+## Alta desde el ordenador
 
-En la app actualizada abre Acceso profesional y pulsa Vincular PC. Inicia sesión en la web con la misma cuenta y pega el código en Vincular. El código MP1 es una clave privada reutilizable. No lo registres en logs ni lo incluyas en una URL. La sesión web se cierra tras 15 minutos de inactividad. Al salir se borra la vinculación de la pestaña. El nombre personalizado queda guardado por navegador y cuenta, sin modificar la firma clínica.
+El profesional puede crear la cuenta en https://mimukoapp.github.io/, verificar su correo y completar el perfil con nombre, clínica y alias. No necesita instalar la app. Si ya tiene un perfil profesional, basta con iniciar sesión. La entrada de administración es https://mimukoapp.github.io/admin.html.
 
-Solo se publican referencias cifradas a fichas compartidas. El directorio utiliza un espacio exclusivo del profesional en households sin invitaciones. Cada lectura clínica vuelve a validar el permiso de su dueño. La invitación individual MC1 funciona también sin directorio. Vincula primero el directorio si quieres que las nuevas invitaciones abiertas en el PC también lleguen al móvil. Las copias locales independientes no se publican.
+Nuevo paciente crea una ficha privada con agenda propia. Una invitación MC1 abre una ficha compartida con sincronización de citas para el dueño. Las fichas privadas y las compartidas son independientes. No se transfieren citas entre ellas. La opción de importar un directorio MP1 desde Android es adicional.
+
+El archivo de cada cuenta usa un espacio cifrado sin invitaciones de grupo. La clave aleatoria de 256 bits se protege con una clave derivada de la contraseña mediante PBKDF2-SHA256. Guarda la clave de recuperación desde los ajustes en un gestor de contraseñas. Si restableces la contraseña, necesitarás esa clave para volver a abrir tus datos. La sesión se cierra tras 15 minutos de inactividad. Al salir se borra la clave de la pestaña. Las invitaciones y los directorios permanecen cifrados en el archivo. El acceso a cada ficha compartida se vuelve a comprobar al consultarla.
 
 La agenda de la web y la del dueño consultan los cambios cada 30 segundos mientras están abiertas. Las reservas se guardan como seguimientos sin visita mediante booking. Actualiza la app antes de activar la web para evitar que las versiones antiguas registren además una visita en el momento de la reserva. Se requiere conexión. Antes de ampliar el piloto, mide las lecturas de Firestore en función del número de pacientes y consultas.
 

@@ -433,3 +433,44 @@ article {
   width: 100%;
   height: 100%;
 }
+.access-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.access-links button {
+  font-size: 14px;
+  color: var(--green);
+  background: transparent;
+  padding: 6px 0;
+  border: none;
+  text-decoration: underline;
+}
+.entry .cover {
+  align-content: space-between;
+}
+.entry form [role='status'] {
+  background: var(--mint);
+  padding: 12px;
+  border-radius: 12px;
+}
+.panel details {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+.panel summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.panel .empty p {
+  max-width: 530px;
+  margin: 12px auto;
+}
+.panel .empty .line {
+  justify-content: center;
+}
+.panel .empty .line button {
+  margin: 10px 0;
+}

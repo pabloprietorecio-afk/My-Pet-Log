@@ -29,6 +29,129 @@ try {
   await button('Iniciar sesión').waitFor()
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: out + 'login.png' })
+  // El profesional empieza en un navegador sin datos ni aplicación instalada.
+  const standalone = await browser.newPage()
+  standalone.setDefaultTimeout(15000)
+  const press = async (name) => standalone.getByRole('button', { name, exact: true }).click()
+  const field = async (name, value) => standalone.locator('[name=' + name + ']').fill(value)
+  const email = 'web-clinic@example.invalid',
+    password = 'synthetic-clinic-only'
+  await standalone.goto(root + 'clinica.html')
+  await press('Crear cuenta profesional')
+  await field('email', email)
+  await field('password', password)
+  await field('confirm', password)
+  await press('Enviar verificación')
+  await standalone.getByText('Guardar y entrar').waitFor()
+  await field('password', password)
+  await field('name', 'Eva Prado')
+  await field('clinic', 'Clínica del Prado')
+  await field('alias', 'evaprado')
+  await press('Guardar y entrar')
+  await standalone
+    .getByRole('alert')
+    .getByText(/Abre el enlace/)
+    .or(standalone.getByText(/Abre el enlace de verificación enviado/))
+    .waitFor()
+  const { createRequire } = await import('node:module')
+  const require = createRequire(process.env.MIMUKO_TEST_ADMIN_DIR + '/package.json')
+  const { initializeApp, deleteApp } = require('firebase-admin/app')
+  const app = initializeApp({ projectId: 'demo-petlog' })
+  const auth = require('firebase-admin/auth').getAuth(app)
+  const account = await auth.getUserByEmail(email)
+  await auth.updateUser(account.uid, { emailVerified: true })
+  await press('Guardar y entrar')
+  await press('Crear ficha')
+  await field('name', 'Chispa')
+  await field('ownerName', 'Luis')
+  await press('Guardar')
+  await standalone.getByRole('heading', { name: 'Chispa' }).waitFor()
+  await press('Nueva cita')
+  await field('reason', 'Control de Chispa')
+  await field('time', '11:30')
+  await press('Guardar')
+  await standalone.getByRole('dialog').waitFor({ state: 'hidden' })
+  await press('Agenda')
+  await standalone.getByText('Control de Chispa', { exact: true }).waitFor()
+  await standalone.screenshot({ path: out + 'solo-web.png' })
+  await press('Personalizar clínica')
+  await standalone.locator('summary').click()
+  const recovery = await standalone.locator('code').innerText()
+  await press('Cerrar')
+  await press('Cerrar sesión')
+  await standalone.close()
+  const pc = await browser.newPage()
+  pc.setDefaultTimeout(15000)
+  const login = async (pass) => {
+    await pc.goto(root + 'clinica.html')
+    await pc.locator('[name=email]').fill(email)
+    await pc.locator('[name=password]').fill(pass)
+    await pc.getByRole('button', { name: 'Iniciar sesión' }).click()
+  }
+  await login(password)
+  await pc.getByText('Control de Chispa', { exact: true }).waitFor()
+  await pc.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await pc.getByText('Iniciar sesión').waitFor()
+  await auth.updateUser(account.uid, { password: password + '2' })
+  await login(password + '2')
+  await pc.locator('[name=recovery]').waitFor()
+  await pc.locator('[name=password]').fill(password + '2')
+  await pc.locator('[name=recovery]').fill(recovery)
+  await pc.getByRole('button', { name: 'Recuperar archivo' }).click()
+  await pc.getByText('Control de Chispa', { exact: true }).waitFor()
+  // Una invitación individual basta. El veterinario nunca ha abierto la app.
+  const link = await page.evaluate(async (uid) => {
+    const { ClinicalAccess, grantCode } = await import('/src/clinic/access.ts')
+    const config = { apiKey: 'demo-key', projectId: 'demo-petlog', appId: 'demo' }
+    const owner = new ClinicalAccess('owner', config, {
+      name: 'test-direct',
+      emulator: { auth: '127.0.0.1:9099', firestore: '127.0.0.1:8080' },
+    })
+    await owner.deviceOwner()
+    const grant = await owner.create('cat-only-web', uid, false, 7, 'evaprado')
+    const at = new Date().toISOString()
+    await owner.publish(grant, {
+      format: 'mimuko-clinical-v1',
+      exportedAt: at,
+      pet: {
+        id: 'cat-only-web',
+        name: 'Nube',
+        species: 'cat',
+        sex: 'female',
+        allergies: [],
+        conditions: [],
+        vet: {},
+        createdAt: at,
+        updatedAt: at,
+      },
+      types: [],
+      events: [],
+      treatments: [],
+      doseLogs: [],
+      healthItems: [],
+    })
+    window.checkOwnerAgenda = async () => {
+      const notes = await owner.consultations(grant)
+      return notes.map((n) => [n.reason, n.followupTime])
+    }
+    return grantCode(grant)
+  }, account.uid)
+  await pc.goto(root + 'clinica.html#' + link)
+  await pc.getByRole('dialog').getByText('Vincular', { exact: true }).click()
+  await pc.getByText('Pacientes · 2').click()
+  await pc.getByRole('heading', { name: 'Nube' }).waitFor()
+  await pc.getByRole('button', { name: 'Nueva cita' }).click()
+  await pc.locator('[name=reason]').fill('Cita compartida')
+  await pc.locator('[name=time]').fill('16:30')
+  await pc.getByRole('button', { name: 'Guardar' }).click()
+  await pc.getByRole('dialog').waitFor({ state: 'hidden' })
+  assert.deepEqual(await page.evaluate(() => window.checkOwnerAgenda()), [['Cita compartida', '16:30']])
+  await pc.reload()
+  await pc.getByText('Cita compartida', { exact: true }).waitFor()
+  console.log('OK: invitación del dueño y cita compartida sin vincular móvil')
+  await pc.close()
+  await deleteApp(app)
+  console.log('OK: registro, correo verificado, ficha, cita, segundo navegador y recuperación sin móvil')
   const code = await page.evaluate(async () => {
     const { ClinicalAccess, grantCode } = await import('/src/clinic/access.ts')
     const config = { apiKey: 'demo-key', projectId: 'demo-petlog', appId: 'demo' }
