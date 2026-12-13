@@ -3,8 +3,12 @@ import { SPECIES_ORDER } from '../src/domain/eventTypes'
 import { TIP_TOPICS, TIPS } from '../src/domain/tips'
 
 describe('Consejos', () => {
-  it('cada especie tiene consejos en todos los temas', () => {
+  it('no atribuye pautas de una especie a animales de tipo libre', () => {
+    expect(TIPS.other).toEqual([])
+  })
+  it('cada especie predefinida tiene consejos en todos los temas', () => {
     for (const sp of SPECIES_ORDER) {
+      if (sp === 'other') continue
       for (const { key } of TIP_TOPICS) expect(TIPS[sp].some((t) => t.topic === key), `${sp}/${key}`).toBe(true)
     }
   })

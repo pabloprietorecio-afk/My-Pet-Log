@@ -9,9 +9,10 @@ import { PetIllustration } from '../art/pets'
 import { SPECIES, SPECIES_ORDER } from '../../domain/eventTypes'
 
 /** Nombre corto en el selector (el completo va en la etiqueta accesible). */
-const SHORT: Record<Species, string> = { dog: tl('Perro'), cat: tl('Gato'), rabbit: tl('Conejo'), rodent: tl('Hámster'), bird: tl('Pájaro'), reptile: tl('Serpiente') }
+const SHORT: Record<Species, string> = { other: tl('Otro'), dog: tl('Perro'), cat: tl('Gato'), rabbit: tl('Conejo'), rodent: tl('Hámster'), bird: tl('Pájaro'), reptile: tl('Serpiente') }
 import { rememberPet } from '../nav'
 import { useUsableHeight } from '../layout'
+import { DictatedBreed } from '../DictatedBreed'
 import { DictateField } from '../DictateField'
 import { tl } from '../../i18n'
 
@@ -25,6 +26,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
   const [name, setName] = useState(pet?.name ?? '')
   const [species, setSpecies] = useState<Species>(pet?.species ?? 'dog')
   const [sex, setSex] = useState<Sex>(pet?.sex ?? 'unknown')
+  const [animal, setAnimal] = useState(pet?.speciesName ?? '')
   const [breed, setBreed] = useState(pet?.breed ?? '')
   const [birth, setBirth] = useState(pet?.birthDate ?? '')
   const [weight, setWeight] = useState('')
@@ -58,6 +60,10 @@ export function PetForm({ pet }: { pet?: Pet }) {
       setPart('data')
       return setError(tl('Escribe el nombre de tu mascota.'))
     }
+    if(species==='other'&&!animal.trim()){
+      setPart('data')
+      return setError(tl('Indica el tipo de animal.'))
+    }
     const w = weight.trim() ? Number(weight.replace(',', '.')) : undefined
     if (w !== undefined && (!Number.isFinite(w) || w <= 0)) {
       setPart('data')
@@ -67,6 +73,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
     const data = {
       name: name.trim(),ownerName:ownerName.trim()||undefined,ownerPhone:ownerPhone.trim()||undefined,
       species,
+      speciesName: species==='other'?animal.trim():undefined,
       sex,
       breed: breed.trim() || undefined,
       birthDate: birth || undefined,
@@ -113,7 +120,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
         ]}
       />
 
-      <div className={`form-area${tight ? ' tight' : ''}`}>
+      <div className={`form-area${species==='other'?' has-animal':''}${tight ? ' tight' : ''}`}>
         {part === 'data' && (
           <>
             <div className="row" style={{ gap: 'var(--s4)', alignItems: 'flex-end' }}>
@@ -154,9 +161,9 @@ export function PetForm({ pet }: { pet?: Pet }) {
                     aria-checked={species === sp}
                     aria-label={SPECIES[sp].pick}
                     className="species-opt"
-                    onClick={() => setSpecies(sp)}
+                    onClick={() => {if(sp!==species){setSpecies(sp);setBreed('')}}}
                   >
-                    <PetIllustration species={sp} size={34} />
+                    {sp==='other'?<span style={{fontSize:'0.75rem'}}>{tl('Otro')}</span>:<PetIllustration species={sp} size={34} />}
                   </button>
                 ))}
               </div>
@@ -164,6 +171,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                 <span className="hint">{tl('Tus botones se mantienen. Los propios de esta especie aparecerán ocultos en «Personalizar botones».')}</span>
               )}
             </Field>
+            {species==='other' && <Field label={tl('Tipo de animal')}><DictateField id="p-animal" aria-label={tl('Tipo de animal')} maxLength={80} value={animal} onChange={setAnimal}/></Field>}
             <Field label={tl('Sexo')}>
               <Seg<Sex> label={tl('Sexo')} value={sex} onChange={setSex} options={[{ value: 'female', label: tl('Hembra') }, { value: 'male', label: tl('Macho') }, { value: 'unknown', label: tl('No sé') }]} />
             </Field>
@@ -179,7 +187,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                   <label htmlFor="p-breed" className="lbl">
                     {tl('Raza')}
                   </label>
-                  <DictateField id="p-breed" value={breed} onChange={text => setBreed(text)} />
+                  <DictatedBreed id="p-breed" species={species} animal={animal} value={breed} onChange={setBreed} />
                 </div>
               ) : (
                 <div className="field">
@@ -204,7 +212,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                 <label htmlFor="p-breed" className="lbl">
                   {tl('Raza (opcional)')}
                 </label>
-                <DictateField id="p-breed" value={breed} onChange={text => setBreed(text)} />
+                <DictatedBreed id="p-breed" species={species} animal={animal} value={breed} onChange={setBreed} />
               </div>
             )}
           </>
@@ -217,7 +225,7 @@ export function PetForm({ pet }: { pet?: Pet }) {
                 <label htmlFor="p-breed" className="lbl">
                   {tl('Raza (opcional)')}
                 </label>
-                <DictateField id="p-breed" value={breed} onChange={text => setBreed(text)} />
+                <DictatedBreed id="p-breed" species={species} animal={animal} value={breed} onChange={setBreed} />
               </div>
             )}
             <TagInput label={tl('Patologías')} values={conditions} onChange={setConditions} placeholder={tl('p. ej. Insuficiencia renal')} />

@@ -157,10 +157,12 @@ export function SnakeFace({ fur = '#a7da86', dark = '#6fae4f', blink }: FaceProp
   )
 }
 
-export type PetKind = 'cat' | 'dog' | 'rodent' | 'reptile' | 'rabbit' | 'bird'
+export type PetKind = 'cat' | 'dog' | 'rodent' | 'reptile' | 'rabbit' | 'bird' | 'other'
 
 export function Face({ kind, ...p }: FaceProps & { kind: PetKind }): ReactNode {
   switch (kind) {
+    case 'other':
+      return <g fill="#147a74"><circle cx="32" cy="32" r="31" fill="#d6efe7"/><path d="M14 39Q32 15 50 39C57 54 42 51 32 49C22 51 7 54 14 39"/>{[14,26,38,50].map((x,i)=><ellipse key={x} cx={x} cy={i===0||i===3?25:17} rx="5" ry="7"/>)}</g>
     case 'cat':
       return <CatFace {...p} />
     case 'rodent':

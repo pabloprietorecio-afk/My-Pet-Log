@@ -516,7 +516,7 @@ export function buildReport(input: ReportInput): ReportModel {
     },
     pet: {
       name: pet.name,
-      species: SPECIES[pet.species]?.pick ?? pet.species,
+      species: pet.species === 'other' && pet.speciesName ? pet.speciesName : SPECIES[pet.species]?.pick ?? pet.species,
       speciesKey: pet.species,
       photo: pet.photo || undefined,
       breed: pet.breed || undefined,

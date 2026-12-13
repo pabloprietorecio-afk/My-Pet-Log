@@ -13,7 +13,8 @@ import { invitationCode } from '../clinic/invite'
 import { parseDirectory } from '../clinic/directory'
 import { clinicalHistory } from '../domain/clinicalHistory'
 import { matchesText, searchTerms } from '../domain/clinicalSearch'
-import { speciesLabel } from '../domain/eventTypes'
+import { BreedField } from '../ui/BreedField'
+import { SPECIES_ORDER, speciesLabel } from '../domain/eventTypes'
 import {
   addDays,
   parseLocalDate,
@@ -81,6 +82,50 @@ function App() {
         void access.logout()
       }}
     />
+  )
+}
+function PatientSpecies() {
+  const [species, setSpecies] = useState<Species>('dog')
+  const [animal, setAnimal] = useState('')
+  const [breed, setBreed] = useState('')
+  return (
+    <>
+      <label>
+        Especie
+        <select
+          name="species"
+          value={species}
+          onChange={(e) => {
+            setSpecies(e.target.value as Species)
+            setBreed('')
+          }}
+        >
+          {SPECIES_ORDER.map((s) => (
+            <option key={s} value={s}>
+              {speciesLabel(s)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {species === 'other' && (
+        <label>
+          Tipo de animal
+          <input
+            name="speciesName"
+            value={animal}
+            required
+            pattern=".*\S.*"
+            maxLength={80}
+            placeholder="Ej. Caballo"
+            onChange={(e) => setAnimal(e.target.value)}
+          />
+        </label>
+      )}
+      <label>
+        Raza
+        <BreedField species={species} animal={animal} value={breed} onChange={setBreed} />
+      </label>
+    </>
   )
 }
 function Avatar({ patient }: { patient: Patient }) {
@@ -258,6 +303,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
       pet.name,
       pet.ownerName,
       pet.ownerPhone,
+      pet.speciesName,
       pet.breed,
       ...pet.conditions,
       ...pet.allergies,
@@ -291,6 +337,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
         const id = await archive.addPatient({
           name: value('name'),
           species: value('species') as Species,
+          speciesName: value('species') === 'other' ? value('speciesName') : undefined,
           breed: value('breed'),
           ownerName: value('ownerName'),
           ownerPhone: value('ownerPhone'),
@@ -589,7 +636,8 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                           <b>{note.reason}</b>
                           <small>
                             {kind === 'visit' ? 'Consulta' : note.booking ? 'Cita' : 'Revisión'} ·{' '}
-                            {p.snapshot.pet.ownerName || speciesLabel(p.snapshot.pet.species)}
+                            {p.snapshot.pet.ownerName ||
+                              speciesLabel(p.snapshot.pet.species, p.snapshot.pet.speciesName)}
                             {p.privateCase ? ' · Privada' : ''}
                           </small>
                         </div>
@@ -664,20 +712,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                   Nombre del paciente
                   <input name="name" required maxLength={100} />
                 </label>
-                <label>
-                  Especie
-                  <select name="species">
-                    {(['dog', 'cat', 'rabbit', 'bird', 'rodent', 'reptile'] as Species[]).map((s) => (
-                      <option key={s} value={s}>
-                        {speciesLabel(s)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Raza
-                  <input name="breed" maxLength={100} />
-                </label>
+                <PatientSpecies />
                 <label>
                   Nombre del dueño
                   <input name="ownerName" maxLength={120} />
@@ -733,7 +768,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                         {p.snapshot.pet.name} · {p.privateCase ? 'Privada' : 'Compartida'} ·{' '}
                         {p.snapshot.pet.ownerName ||
                           p.snapshot.pet.breed ||
-                          speciesLabel(p.snapshot.pet.species)}
+                          speciesLabel(p.snapshot.pet.species, p.snapshot.pet.speciesName)}
                       </option>
                     ))}
                   </select>
@@ -832,7 +867,7 @@ function RecordView({ patient, edit }: { patient: Patient; edit: (n?: ClinicalCo
         </button>
       </div>
       <p>
-        {[speciesLabel(p.species), p.breed, p.birthDate, p.ownerName, p.ownerPhone]
+        {[speciesLabel(p.species, p.speciesName), p.breed, p.birthDate, p.ownerName, p.ownerPhone]
           .filter(Boolean)
           .join(' · ')}
       </p>

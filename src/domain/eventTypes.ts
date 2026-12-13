@@ -126,6 +126,10 @@ interface SpeciesDef {
  * (Conejos y roedores no vomitan, por eso no llevan «Vómito»; en reptiles y aves se habla de regurgitación.)
  */
 export const SPECIES: Record<Species, SpeciesDef> = {
+  other: {
+    label: tl('Otro'), pick: tl('Otro'), weightUnit: 'kg',
+    buttons: ['medication', 'food', 'water', 'weight', 'activity', 'symptom', 'vet', 'other'],
+  },
   dog: {
     label: tl('Perro'),
     pick: tl('Perro'),
@@ -166,9 +170,10 @@ export const SPECIES: Record<Species, SpeciesDef> = {
   },
 }
 
-export const SPECIES_ORDER: Species[] = ['dog', 'cat', 'rabbit', 'rodent', 'bird', 'reptile']
+export const SPECIES_ORDER: Species[] = ['dog', 'cat', 'rabbit', 'rodent', 'bird', 'reptile', 'other']
 
-export function speciesLabel(s: Species): string {
+export function speciesLabel(s: Species, name?: string): string {
+  if (s === 'other' && name?.trim()) return name.trim()
   return SPECIES[s]?.label ?? s
 }
 

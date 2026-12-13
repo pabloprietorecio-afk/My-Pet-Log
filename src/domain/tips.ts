@@ -98,6 +98,7 @@ const chip = (species: 'perros' | 'gatos'): Tip => ({
 })
 
 export const TIPS: Record<Species, Tip[]> = {
+  other: [],
   dog: [
     {
       id: 'dog-toxic',

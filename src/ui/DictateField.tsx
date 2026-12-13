@@ -8,6 +8,7 @@ let canDictate: Promise<boolean> | null = null
 const dictationAvailable = () => (canDictate ??= voiceAvailable().then((a) => a.recognition))
 
 interface Props {
+  inputProps?: React.InputHTMLAttributes<HTMLInputElement>
   id?: string
   autoComplete?: string
   inputMode?: "tel" | "decimal"
@@ -30,7 +31,7 @@ interface Props {
  * Campo de nota con dictado: el micro de la derecha escribe lo que dices (en el idioma de la app) detrás de lo que ya
  * hubiera. Mientras escucha, la onda sigue tu voz dentro del campo; con texto, se encoge junto al botón.
  */
-export function DictateField({ id, value, onChange, multiline, rows, style, placeholder, autoFocus, maxLength, grow, autoComplete, inputMode, className = "input", onKeyDown, "aria-label": ariaLabel }: Props) {
+export function DictateField({ inputProps, id, value, onChange, multiline, rows, style, placeholder, autoFocus, maxLength, grow, autoComplete, inputMode, className = "input", onKeyDown, "aria-label": ariaLabel }: Props) {
   const [ok, setOk] = useState(false)
   const [on, setOn] = useState(false)
   const [error, setError] = useState('')
@@ -103,7 +104,7 @@ export function DictateField({ id, value, onChange, multiline, rows, style, plac
   return (
     <>
       <div className={`dictate${on ? ' on' : ''}${multiline ? ' multi' : ''}${grow ? ' grow' : ''}`}>
-        {multiline ? <textarea {...common} rows={rows} /> : <input {...common} onKeyDown={onKeyDown} />}
+        {multiline ? <textarea {...common} rows={rows} /> : <input {...common} onKeyDown={onKeyDown} {...inputProps} />}
         {on && <VoiceWave ref={wave} compact={!!value} className="dictate-wave" />}
         {ok && (
           <button

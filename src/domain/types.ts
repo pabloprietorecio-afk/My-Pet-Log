@@ -19,7 +19,7 @@ export interface Entity {
   deletedAt?: ISODateTime | null
 }
 
-export type Species = 'dog' | 'cat' | 'rodent' | 'reptile' | 'rabbit' | 'bird'
+export type Species = 'dog' | 'cat' | 'rodent' | 'reptile' | 'rabbit' | 'bird' | 'other'
 export type Sex = 'male' | 'female' | 'unknown'
 
 export interface VetInfo {
@@ -33,6 +33,7 @@ export interface Pet extends Entity {
   ownerPhone?:string
   name: string
   species: Species
+  speciesName?: string
   breed?: string
   sex: Sex
   birthDate?: LocalDate

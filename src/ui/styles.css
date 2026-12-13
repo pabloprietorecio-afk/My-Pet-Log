@@ -1783,6 +1783,9 @@ select.input {
 }
 
 /* ── Formularios por secciones (Ficha) ────────────────────────────────── */
+.form-area.has-animal { overflow-y:auto; }
+.form-area.has-animal > * { flex-shrink:0; }
+.species-opt svg {max-width:100%}
 .form-area {
   flex: 1;
   min-height: 0;
@@ -2396,7 +2399,7 @@ button.strip {
 /* Una sola fila de dibujos: el nombre de la elegida va en la etiqueta del campo */
 .species-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, minmax(0,1fr));
   gap: 0.35rem;
 }
 .species-opt {

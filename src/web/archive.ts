@@ -131,7 +131,7 @@ export class Archive {
     } else await setDoc(target, write(this.user.uid, box))
     return box.iv
   }
-  async addPatient(fields: Pick<Pet, 'name' | 'species' | 'ownerName' | 'ownerPhone' | 'breed'>) {
+  async addPatient(fields: Pick<Pet, 'name' | 'species' | 'speciesName' | 'ownerName' | 'ownerPhone' | 'breed'>) {
     if (!fields.name) throw Error('name')
     const at = new Date().toISOString(),
       id = 'private-' + randomToken()

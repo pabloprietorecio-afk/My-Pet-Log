@@ -1,5 +1,7 @@
 // Traducción generada desde las claves tl() (i18ntool/build.py). La clave es el texto en español.
 const d: Record<string, string> = {
+ "Tipo de animal": "Tipo de animal",
+ "Indica el tipo de animal.": "Indica o tipo de animal.",
  "Cuenta profesional": "Conta profissional",
  "Registrado con una cuenta profesional de Mimuko.": "Registado com uma conta profissional Mimuko.",
  "Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.": "Envie o código ao profissional autorizado. Terá de iniciar sessão com a sua própria conta.",

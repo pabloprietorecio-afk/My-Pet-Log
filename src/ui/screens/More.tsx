@@ -74,7 +74,7 @@ export function More() {
                 <Avatar pet={p} />
                 <span className="txt">
                   <b>{p.name}</b>
-                  <small>{speciesLabel(p.species)}</small>
+                  <small>{speciesLabel(p.species, p.speciesName)}</small>
                 </span>
                 {p.id === pet.id ? <span className="badge due">{tl('Actual')}</span> : <IconNext />}
               </button>

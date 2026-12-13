@@ -76,7 +76,7 @@ export function PetShell() {
   const last = weightType
     ? [...(events ?? [])].filter((e) => e.typeId === weightType.id && e.value !== undefined).sort((a, b) => b.at.localeCompare(a.at))[0]
     : undefined
-  const meta = [speciesLabel(pet.species), ageShort(pet.birthDate, new Date()), last ? `${formatNumber(last.value!)} ${last.unit ?? weightType?.unit ?? 'kg'}` : undefined]
+  const meta = [speciesLabel(pet.species, pet.speciesName), ageShort(pet.birthDate, new Date()), last ? `${formatNumber(last.value!)} ${last.unit ?? weightType?.unit ?? 'kg'}` : undefined]
     .filter(Boolean)
     .join(' · ')
   const seg = loc.pathname.split('/').pop() ?? ''
@@ -144,7 +144,7 @@ export function PetShell() {
                 <Avatar pet={p} />
                 <span className="txt">
                   <b>{p.name}</b>
-                  <small>{speciesLabel(p.species)}</small>
+                  <small>{speciesLabel(p.species, p.speciesName)}</small>
                 </span>
                 {p.id === pet.id ? <span className="badge due">{tl('Actual')}</span> : <IconNext />}
               </button>

@@ -63,7 +63,7 @@ function Home() {
   const last = lastPet()
   if (pets.length > 0 && last && pets.some((p) => p.id === last)) return <Navigate to={`/pet/${last}/hoy`} replace />
   if (pets.length === 1) return <Navigate to={`/pet/${pets[0].id}/hoy`} replace />
-  const items: PagedItem[] = pets.filter(p=>matchesText(searchTerms(query),p.name,p.breed,speciesLabel(p.species))).map((p) => ({
+  const items: PagedItem[] = pets.filter(p=>matchesText(searchTerms(query),p.name,p.breed,speciesLabel(p.species, p.speciesName))).map((p) => ({
     key: p.id,
     onClick: () => nav(`/pet/${p.id}/hoy`),
     label: tl('Abrir {0}', p.name),
@@ -72,7 +72,7 @@ function Home() {
         <Avatar pet={p} />
         <span className="txt">
           <span className="lab" style={{ fontSize: 'var(--fs-lg)' }}>{p.name}</span>
-          <span className="det">{[speciesLabel(p.species), ageShort(p.birthDate, new Date())].filter(Boolean).join(' · ')}</span>
+          <span className="det">{[speciesLabel(p.species, p.speciesName), ageShort(p.birthDate, new Date())].filter(Boolean).join(' · ')}</span>
         </span>
         <IconNext />
       </>
