@@ -75,7 +75,7 @@ export function PassportForm(props: Props) {
     </>
   )
 }
-type Page = { selected?: boolean; codes: string[]; file: Attachment; text: string; keep: boolean }
+type Page = { serial?: string; selected?: boolean; codes: string[]; file: Attachment; text: string; keep: boolean }
 const clinical: Key[] = ['product', 'manufacturer', 'lot', 'date', 'validUntil', 'nextDate']
 const identity = (Object.keys(labels) as Key[]).filter((k) => !clinical.includes(k))
 function Reader({ current, history = [], draft, onApply, close, professional }: Props & { close: () => void }) {
@@ -182,7 +182,7 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
       const result = await analyzePage(file)
       setPages((all) =>
         all.map((p) =>
-          p === page ? { ...page, file, ...result, codes: [...new Set([...page.codes, ...result.codes])] } : p,
+          p === page ? { ...page, file, ...result, serial: page.serial && !page.serial.includes('?') ? page.serial : result.serial ?? page.serial, codes: [...new Set([...page.codes, ...result.codes])] } : p,
         ),
       )
     } catch {
@@ -233,6 +233,24 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
             onChange={(e) => change(k, e.target.value)}
           />
         )}
+        {k === 'passportNumber' && [...new Set(pages.map(page => page.serial))].map(serial =>
+          serial && v.replace(/[^0-9]/g, '') !== serial && (
+            <div className="scan-warning" key={serial}>
+              <b>{tl('Cifras perforadas')} · {serial}</b>
+              <p>{tl('Comprueba las cifras y añade el prefijo de la portada. El signo ? indica una cifra dudosa.')}</p>
+              {!serial.includes('?') && <button type="button" className="btn" onClick={() => {
+                const prefix = v.match(/^[a-zA-Z]{2,3}[ -]*/)?.[0] ?? ''
+                change(k, prefix + serial)
+                const input = document.getElementById('scan-passportNumber') as HTMLInputElement | null
+                input?.focus()
+                requestAnimationFrame(() => input?.setSelectionRange(prefix.length, prefix.length))
+              }}>{tl('Usar estas cifras')}</button>}
+            </div>
+          )
+        )}
+        {k === 'passportNumber' && pages.length > 0 && !v && !pages.some(p => p.serial) && (
+          <small>{tl('Si no se lee el número, fotografía la franja perforada completa sobre un fondo oscuro.')}</small>
+        )}
         {list.some((x) => x !== v) && (
           <div className="scan-warning">
             {tl('Revisar alternativas')}
@@ -259,6 +277,7 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
       const v = value(k).trim()
       if (v === original[k] || (!v && !original[k])) continue
       if (isDate(k) && v > today()) return setError(tl('Revisa las fechas de identificación.'))
+      if (k === 'passportNumber' && v.includes('?')) return setError(tl('Comprueba las cifras y añade el prefijo de la portada. El signo ? indica una cifra dudosa.'))
       if (k === 'microchip' && v && !/^\d{15}$/.test(v))
         return setError(tl('Revisa el microchip. Se esperan 15 cifras.'))
       if (['name', 'species', 'breed', 'sex', 'birthDate', 'ownerName', 'ownerPhone'].includes(k))
@@ -365,12 +384,13 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
             <button type="button" className="btn block" disabled={busy} onClick={() => void rotate(p)}>
               ↶ {tl('Girar y volver a leer')}
             </button>
+            {p.serial && <p><b>{tl('Cifras perforadas')}</b> · {p.serial}</p>}
             {p.codes.map((code) => (
               <p key={code}>
                 <b>{tl('Código de barras')}</b> · {code}
               </p>
             ))}
-            {!p.text && p.codes.length === 0 ? (
+            {!p.text && !p.serial && p.codes.length === 0 ? (
               <p role="alert">
                 {tl('No se ha podido leer el texto. Prueba otra foto en Android o completa los datos a mano.')}
               </p>
