@@ -3,11 +3,13 @@
  * (flujo «Firebase (proyecto real)» en GitHub Actions). Deja en el servidor solo datos cifrados de prueba
  * y saca a los dispositivos de prueba del grupo al terminar.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FIREBASE_CONFIG } from '../src/sync/config'
 import { FirebaseBackend } from '../src/sync/firebaseBackend'
 import { SyncEngine, makeCode } from '../src/sync/engine'
 import { freshRepo } from './helpers'
+
+vi.mock('../src/data/instance', async () => ({repo:(await import('./helpers')).freshRepo()}))
 
 const run = process.env.PETLOG_REAL === '1' && FIREBASE_CONFIG ? describe : describe.skip
 let n = 0
@@ -67,10 +69,13 @@ describe.runIf(process.env.MIMUKO_CLINIC_REAL === '1')('Consulta veterinaria en 
     expect(ownerEmail.trim().toLowerCase()).not.toBe(vetEmail.trim().toLowerCase())
     const owner = new ClinicalAccess('owner')
     const vet = new ClinicalAccess('vet')
+    const desktop = new ClinicalAccess('vet', undefined, {name:'mimuko-clinic-desktop-ci'})
     try {
       await owner.ownerLogin(ownerEmail, credential('OWNER_PASSWORD'))
       const identity = await vet.login(vetEmail, credential('VET_PASSWORD'))
-      const repo = freshRepo()
+      await desktop.login(vetEmail, credential('VET_PASSWORD'))
+      const {repo} = await import('../src/data/instance')
+      const {receiveAppointments} = await import('../src/data/clinicalAppointments')
       const pet = await repo.createPet({ name: 'Paciente ficticio de validación', species: 'dog', sex: 'unknown', vet: {}, conditions: [], allergies: [] })
       const grant = await owner.create(pet.id, identity.uid, false, 1)
       try {
@@ -78,13 +83,29 @@ describe.runIf(process.env.MIMUKO_CLINIC_REAL === '1')('Consulta veterinaria en 
         expect((await vet.read(grant)).snapshot.pet.name).toBe(pet.name)
         await vet.addConsultation(grant, { reason: 'Prueba de acceso', findings: 'Dato ficticio', assessment: 'Prueba', plan: 'Cerrar prueba' })
         expect(await owner.consultations(grant)).toEqual([expect.objectContaining({ author: identity.uid, findings: 'Dato ficticio' })])
+        const directory = await vet.createDirectory()
+        await vet.addDirectoryEntry(directory, {id:grant.id,key:grant.key})
+        const [ref] = await desktop.directoryEntries(directory)
+        const booking = {booking:true,reason:'Cita ficticia',findings:'',assessment:'',plan:'',followup:'2031-02-01',followupTime:'13:00'}
+        const {id,iv} = await desktop.saveConsultation(ref, booking)
+        const sync = async () => receiveAppointments(grant,await owner.consultations(grant))
+        const appointments = async () => (await repo.db.healthItems.toArray()).filter(i=>!i.deletedAt&&i.title===booking.reason)
+        await sync()
+        await sync()
+        expect(await appointments()).toMatchObject([{time:'13:00'}])
+        const changed = await vet.saveConsultation(ref,{...booking,followupTime:'14:30'},id,iv)
+        await sync()
+        expect(await appointments()).toMatchObject([{time:'14:30'}])
+        await desktop.saveConsultation(ref,{...booking,followup:'',followupTime:''},id,changed.iv)
+        await sync()
+        expect(await appointments()).toHaveLength(0)
       } finally {
         await owner.revoke(grant)
       }
       await expect(vet.read(grant)).rejects.toThrow()
       await expect(vet.addConsultation(grant, { reason: 'Después de revocar', findings: '', assessment: '', plan: '' })).rejects.toThrow()
     } finally {
-      await Promise.all([owner.logout(), vet.logout()])
+      await Promise.all([owner.logout(), vet.logout(), desktop.logout()])
     }
   }, 120_000)
 })
