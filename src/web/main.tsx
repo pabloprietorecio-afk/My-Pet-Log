@@ -1,3 +1,11 @@
+import { Team } from './Team'
+import { TreatmentReview } from '../pro/TreatmentReview'
+import { Management } from './Management'
+import { grouped, pairedPatients } from './pairs'
+import { NoteFields, Reminder } from './Fields'
+import { Documents } from '../pro/Documents'
+import { isNative } from '../platform/files'
+import { pending } from '../pro/consult'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -74,7 +82,13 @@ function App() {
     })()
   }, [])
   if (session === undefined) return <p>Abriendo Mimuko…</p>
-  if (!session) return <AccessForm access={access} enter={(user, archive) => setSession({ user, archive })} />
+  if (!session)
+    return (
+      <>
+        {isNative() && <a href="./index.html#/profesional">Volver a Mimuko</a>}
+        <AccessForm access={access} enter={(user, archive) => setSession({ user, archive })} />
+      </>
+    )
   return (
     <Desk
       {...session}
@@ -147,7 +161,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
   const [patients, setPatients] = useState<Patient[]>([]),
     [query, setQuery] = useState(''),
     [date, setDate] = useState(today)
-  const [view, setView] = useState<'agenda' | 'patients'>('agenda'),
+  const [view, setView] = useState<'agenda' | 'patients' | 'management' | 'team'>('agenda'),
     [selected, setSelected] = useState('')
   const [weekly, setWeekly] = useState(false)
   const [iconTarget, setIconTarget] = useState<Patient>()
@@ -155,6 +169,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
   const [dialog, setDialog] = useState<Dialog>(),
     [error, setError] = useState(''),
     [status, setStatus] = useState('')
+  const [ready, setReady] = useState(false)
   const [warning, setWarning] = useState('')
   const [busy, setBusy] = useState(false),
     [syncing, setSyncing] = useState(false)
@@ -224,6 +239,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
       }
       await Promise.all(Array.from({ length: 4 }, worker))
       if (n !== generation.current) return
+      setReady(true)
       cache.current = next
       setPatients(
         [...next.values()].sort((a, b) => a.snapshot.pet.name.localeCompare(b.snapshot.pet.name, 'es')),
@@ -240,6 +256,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
       )
     } catch {
       if (n === generation.current) {
+        setReady(false)
         cache.current.clear()
         setPatients([])
         setStatus('No se pudo verificar el acceso. Vuelve a conectar.')
@@ -265,6 +282,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
         generation.current++
         setSyncing(false)
         inFlight.current = false
+        setReady(false)
         setStatus('Sin conexión')
         setPatients([])
         cache.current.clear()
@@ -314,9 +332,45 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
       ...notes.flatMap((n) => [n.reason, n.findings, n.plan, n.assessment]),
     ),
   )
-  const patient = filtered.find((p) => p.ref.id === selected) ?? filtered[0]
+  const pairs = pairedPatients(patients)
+  const visible = grouped(filtered, pairs)
+  const patient = filtered.find((p) => p.ref.id === selected) ?? visible[0]
+  const counterpart = patient && pairs.get(patient.ref.id)
+  async function pair(p: Patient, other?: Patient) {
+    if (
+      busy ||
+      !p.privateCase ||
+      !confirm(
+        other
+          ? '¿Vincular ' +
+              p.snapshot.pet.name +
+              ' con ' +
+              other.snapshot.pet.name +
+              ' de ' +
+              (other.snapshot.pet.ownerName || 'dueño sin identificar') +
+              '? Verifica que sean el mismo animal. Las notas y citas privadas seguirán siendo privadas.'
+          : '¿Separar las dos fichas sin borrar nada?',
+      )
+    )
+      return
+    setBusy(true)
+    try {
+      await archive.pair(p, other)
+      setSelected(other?.ref.id || p.ref.id)
+      setQuery('')
+      await refresh()
+    } catch {
+      setWarning('No se pudo actualizar el vínculo. Actualiza las fichas y vuelve a intentarlo.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const all = slots(filtered),
     day = all.filter((s) => s.date === date)
+  const due = pending(
+    all.filter((s) => s.kind === 'followup').map((s) => ({ ...s, followup: s.date, followupTime: s.time })),
+    today(),
+  )
   const week = startOfWeek(parseLocalDate(date))
   const editor = typeof dialog === 'object' ? dialog : undefined
   const initial = editor?.note
@@ -382,7 +436,14 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
         await refresh()
       } else if (editor) {
         const target = cache.current.get(value('patient'))
-        if (!target || (initial && target.ref.id !== editor.id)) throw Error()
+        if (!cancel && !value('reason')) {
+          setError('Escribe el motivo de la consulta.')
+          return
+        }
+        if (!target || target.ref.id !== currentPatient?.ref.id || (initial && target.ref.id !== editor.id)) {
+          setError('El paciente ya no está disponible. Cierra y vuelve a abrir la ficha.')
+          return
+        }
         const ref = target.ref
         const followup = cancel ? '' : value('date')
         if (
@@ -403,24 +464,24 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           plan: cancel ? initial!.plan : value('plan'),
           followup,
           followupTime: followup ? value('time') : '',
-          reminderPhone: followup ? initial?.reminderPhone : undefined,
+          reminderPhone: followup ? value('remind') || undefined : undefined,
         }
         if (!editor.booking && !cancel && initial?.followup && !followup && !confirm('¿Cancelar esta cita?'))
           return
         const { id, iv } = target.privateCase
           ? await archive.save(target, fields, initial)
           : await access.saveConsultation(ref, fields, initial?.id, initial?.revision)
-        if (initial?.reminderPhone) {
+        if (initial?.reminderPhone || fields.reminderPhone) {
           try {
             await whatsapp('schedule', {
-              grant: ref.id,
+              ...(target.privateCase ? {} : { grant: ref.id }),
               id,
               iv,
-              enabled: !!followup,
-              consent: !!followup,
-              phone: initial.reminderPhone,
+              enabled: !!fields.reminderPhone,
+              consent: !!fields.reminderPhone,
+              phone: fields.reminderPhone || '',
               date: followup,
-              time: fields.followupTime,
+              time: fields.followupTime || '',
               revision: Date.now(),
               zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             })
@@ -454,6 +515,16 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
     <main className="panel workspace">
       <header>
         <Brand label={brand} />
+        {isNative() && (
+          <button
+            onClick={() => {
+              exit()
+              location.replace('./index.html#/profesional')
+            }}
+          >
+            Volver a Mimuko
+          </button>
+        )}
         <div className="line">
           <span>
             {user.name}
@@ -473,7 +544,15 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           </button>
           <button aria-pressed={view === 'patients'} onClick={() => setView('patients')}>
             <IconPaw />
-            Pacientes · {patients.length}
+            Pacientes · {grouped(patients, pairs).length}
+          </button>
+          <button aria-pressed={view === 'team'} onClick={() => setView('team')}>
+            <IconToday />
+            Equipo
+          </button>
+          <button aria-pressed={view === 'management'} onClick={() => setView('management')}>
+            <IconGear />
+            Gestión
           </button>
           <button onClick={() => setDialog('link')}>
             <IconLink />
@@ -489,203 +568,311 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           </button>
         </nav>
         <div className="desk">
-          <div className="line tools">
-            <h1>{view === 'agenda' ? 'Agenda' : 'Pacientes'}</h1>
-            <input
-              type="search"
-              placeholder="Paciente, dueño o consulta"
-              aria-label="Buscar"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <button
-              className="primary"
-              disabled={!patients.length}
-              onClick={() => edit({ id: patient?.ref.id ?? patients[0].ref.id, booking: true })}
-            >
-              <IconPlus />
-              Nueva cita
-            </button>
-          </div>
-          <small role="status">{status}</small>
-          {warning && <p role="alert">{warning}</p>}
-          {!patients.length ? (
-            <article className="empty">
-              <PetIllustration species="dog" size={94} />
-              <h2>Añade tu primer paciente</h2>
-              <p>
-                Crea una ficha privada o abre el enlace que te envíe el dueño para compartir el historial y
-                sincronizar las citas.
-              </p>
-              <p>
-                Tu identificador para las familias es <b>{user.alias ?? user.uid}</b>
-              </p>
-              <p>Guarda la clave de recuperación en Ajustes antes de restablecer tu contraseña.</p>
-              <div className="line">
-                <button className="primary" onClick={() => setDialog('new')}>
-                  Crear ficha
-                </button>
-                <button onClick={() => setDialog('link')}>Introducir código</button>
-              </div>
-            </article>
-          ) : view === 'agenda' ? (
+          {view === 'team' ? (
+            <Team uid={user.uid} />
+          ) : view === 'management' ? (
             <>
-              <div className="line toolbar">
-                <h2>
-                  {weekly
-                    ? new Intl.DateTimeFormat('es-ES', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      }).formatRange(week, addDays(week, 6))
-                    : pretty(date)}
-                </h2>
-                <div className="mode">
-                  <button aria-pressed={!weekly} onClick={() => setWeekly(false)}>
-                    Día
-                  </button>
-                  <button aria-pressed={weekly} onClick={() => setWeekly(true)}>
-                    Semana
-                  </button>
-                </div>
-                <button onClick={() => setDate(today())}>Hoy</button>
-                <button onClick={() => window.print()}>Imprimir</button>
-                <div className="line date-controls">
-                  <button
-                    aria-label="Semana anterior"
-                    onClick={() => setDate(toLocalDate(addDays(parseLocalDate(date), -7)))}
-                  >
-                    <IconBack />
-                  </button>
-                  <input
-                    aria-label="Ir a fecha"
-                    type="date"
-                    value={date}
-                    onChange={(e) => e.target.value && setDate(e.target.value)}
-                  />
-                  <button
-                    aria-label="Semana siguiente"
-                    onClick={() => setDate(toLocalDate(addDays(parseLocalDate(date), 7)))}
-                  >
-                    <IconNext />
-                  </button>
-                </div>
+              <h1>Gestión</h1>
+              {ready ? <Management archive={archive} patients={patients} clinic={brand} /> : <p>{status}</p>}
+            </>
+          ) : (
+            <>
+              <div className="line tools">
+                <h1>{view === 'agenda' ? 'Agenda' : 'Pacientes'}</h1>
+                <input
+                  type="search"
+                  placeholder="Paciente, dueño o consulta"
+                  aria-label="Buscar"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <button
+                  className="primary"
+                  disabled={!patients.length}
+                  onClick={() => edit({ id: patient?.ref.id ?? patients[0].ref.id, booking: true })}
+                >
+                  <IconPlus />
+                  Nueva cita
+                </button>
               </div>
-              {weekly ? (
-                <div className="planner">
-                  {Array.from({ length: 7 }, (_, i) => {
-                    const d = addDays(week, i),
-                      k = toLocalDate(d)
-                    const items = all.filter((slot) => slot.date === k)
-                    return (
-                      <section key={k}>
-                        <button
-                          className="weekday"
-                          aria-pressed={k === today()}
-                          onClick={() => {
-                            setDate(k)
-                            setWeekly(false)
-                          }}
-                        >
-                          {d.toLocaleDateString('es', { weekday: 'short', day: 'numeric' })}
-                        </button>
-                        {!items.length && <small>Sin citas</small>}
-                        {items.map(({ patient: p, note, time, kind }) => (
-                          <button
-                            className={'slot ' + kind}
-                            key={p.ref.id + note.id + kind}
-                            onClick={() => {
-                              setDate(k)
-                              edit({ id: p.ref.id, note, booking: !!note.booking })
-                            }}
-                          >
-                            <Avatar patient={p} />
-                            <strong>
-                              {time || 'Sin hora'} · {p.snapshot.pet.name}
-                            </strong>
-                            <span>{note.reason}</span>
-                            <small>
-                              {kind === 'visit' ? 'Consulta' : note.booking ? 'Cita' : 'Revisión'}
-                            </small>
-                          </button>
-                        ))}
-                      </section>
-                    )
-                  })}
-                </div>
-              ) : (
-                <>
-                  <div className="week">
-                    {Array.from({ length: 7 }, (_, i) => {
-                      const d = addDays(week, i),
-                        k = toLocalDate(d),
-                        count = all.filter((s) => s.date === k).length
-                      return (
-                        <button key={k} aria-pressed={k === date} onClick={() => setDate(k)}>
-                          {d.toLocaleDateString('es', { weekday: 'short' })}
-                          <b>{d.getDate()}</b>
-                          <small>{count || '–'}</small>
-                        </button>
-                      )
-                    })}
+              <small role="status">{status}</small>
+              {warning && <p role="alert">{warning}</p>}
+              {!patients.length ? (
+                <article className="empty">
+                  <PetIllustration species="dog" size={94} />
+                  <h2>Añade tu primer paciente</h2>
+                  <p>
+                    Crea una ficha privada o abre el enlace que te envíe el dueño para compartir el historial
+                    y sincronizar las citas.
+                  </p>
+                  <p>
+                    Tu identificador para las familias es <b>{user.alias ?? user.uid}</b>
+                  </p>
+                  <p>Guarda la clave de recuperación en Ajustes antes de restablecer tu contraseña.</p>
+                  <div className="line">
+                    <button className="primary" onClick={() => setDialog('new')}>
+                      Crear ficha
+                    </button>
+                    <button onClick={() => setDialog('link')}>Introducir código</button>
                   </div>
-                  <article>
-                    {!day.length && (
-                      <p className="empty">
-                        {query ? 'Sin coincidencias para este día.' : 'No hay citas para este día.'}
-                      </p>
-                    )}
-                    {day.map(({ patient: p, note, time, kind }) => (
-                      <div className="row" key={p.ref.id + note.id + kind}>
-                        <strong>{time || 'Sin hora'}</strong>
-                        <button onClick={() => open(p)}>
-                          <Avatar patient={p} />
-                          {p.snapshot.pet.name}
-                        </button>
-                        <div>
-                          <b>{note.reason}</b>
-                          <small>
-                            {kind === 'visit' ? 'Consulta' : note.booking ? 'Cita' : 'Revisión'} ·{' '}
-                            {p.snapshot.pet.ownerName ||
-                              speciesLabel(p.snapshot.pet.species, p.snapshot.pet.speciesName)}
-                            {p.privateCase ? ' · Privada' : ''}
-                          </small>
-                        </div>
-                        <button onClick={() => edit({ id: p.ref.id, note, booking: !!note.booking })}>
-                          Editar
-                          <IconNext />
+                </article>
+              ) : view === 'agenda' ? (
+                <>
+                  <div className="pro-actions">
+                    <button onClick={() => setView('management')}>Tareas del día</button>
+                    <small>
+                      {all.filter((s) => s.date === today() && s.kind === 'visit').length} consultas
+                      registradas hoy
+                    </small>
+                  </div>
+                  <details className="pro-box">
+                    <summary>
+                      Seguimiento · {due.filter((s) => s.date === today()).length} hoy ·{' '}
+                      {due.filter((s) => s.date < today()).length} anteriores
+                    </summary>
+                    <small>
+                      Citas y revisiones con fecha hasta hoy. Comprueba si ya se atendieron antes de
+                      contactar.
+                    </small>
+                    {due.map((s) => (
+                      <div className="pro-row" key={s.patient.ref.id + s.note.id}>
+                        <span>
+                          {pretty(s.date)} · {s.time} · {s.patient.snapshot.pet.name} · {s.note.reason}
+                        </span>
+                        <button
+                          onClick={() =>
+                            edit({ id: s.patient.ref.id, note: s.note, booking: !!s.note.booking })
+                          }
+                        >
+                          Revisar
                         </button>
                       </div>
                     ))}
-                  </article>
+                  </details>
+                  <div className="line toolbar">
+                    <h2>
+                      {weekly
+                        ? new Intl.DateTimeFormat('es-ES', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          }).formatRange(week, addDays(week, 6))
+                        : pretty(date)}
+                    </h2>
+                    <div className="mode">
+                      <button aria-pressed={!weekly} onClick={() => setWeekly(false)}>
+                        Día
+                      </button>
+                      <button aria-pressed={weekly} onClick={() => setWeekly(true)}>
+                        Semana
+                      </button>
+                    </div>
+                    <button onClick={() => setDate(today())}>Hoy</button>
+                    <button onClick={() => window.print()}>Imprimir</button>
+                    <div className="line date-controls">
+                      <button
+                        aria-label="Semana anterior"
+                        onClick={() => setDate(toLocalDate(addDays(parseLocalDate(date), -7)))}
+                      >
+                        <IconBack />
+                      </button>
+                      <input
+                        aria-label="Ir a fecha"
+                        type="date"
+                        value={date}
+                        onChange={(e) => e.target.value && setDate(e.target.value)}
+                      />
+                      <button
+                        aria-label="Semana siguiente"
+                        onClick={() => setDate(toLocalDate(addDays(parseLocalDate(date), 7)))}
+                      >
+                        <IconNext />
+                      </button>
+                    </div>
+                  </div>
+                  {weekly ? (
+                    <div className="planner">
+                      {Array.from({ length: 7 }, (_, i) => {
+                        const d = addDays(week, i),
+                          k = toLocalDate(d)
+                        const items = all.filter((slot) => slot.date === k)
+                        return (
+                          <section key={k}>
+                            <button
+                              className="weekday"
+                              aria-pressed={k === today()}
+                              onClick={() => {
+                                setDate(k)
+                                setWeekly(false)
+                              }}
+                            >
+                              {d.toLocaleDateString('es', { weekday: 'short', day: 'numeric' })}
+                            </button>
+                            {!items.length && <small>Sin citas</small>}
+                            {items.map(({ patient: p, note, time, kind }) => (
+                              <button
+                                className={'slot ' + kind}
+                                key={p.ref.id + note.id + kind}
+                                onClick={() => {
+                                  setDate(k)
+                                  edit({ id: p.ref.id, note, booking: !!note.booking })
+                                }}
+                              >
+                                <Avatar patient={p} />
+                                <strong>
+                                  {time || 'Sin hora'} · {p.snapshot.pet.name}
+                                </strong>
+                                <span>{note.reason}</span>
+                                <small>
+                                  {kind === 'visit' ? 'Consulta' : note.booking ? 'Cita' : 'Revisión'}
+                                </small>
+                              </button>
+                            ))}
+                          </section>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="week">
+                        {Array.from({ length: 7 }, (_, i) => {
+                          const d = addDays(week, i),
+                            k = toLocalDate(d),
+                            count = all.filter((s) => s.date === k).length
+                          return (
+                            <button key={k} aria-pressed={k === date} onClick={() => setDate(k)}>
+                              {d.toLocaleDateString('es', { weekday: 'short' })}
+                              <b>{d.getDate()}</b>
+                              <small>{count || '–'}</small>
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <article>
+                        {!day.length && (
+                          <p className="empty">
+                            {query ? 'Sin coincidencias para este día.' : 'No hay citas para este día.'}
+                          </p>
+                        )}
+                        {day.map(({ patient: p, note, time, kind }) => (
+                          <div className="row" key={p.ref.id + note.id + kind}>
+                            <strong>{time || 'Sin hora'}</strong>
+                            <button onClick={() => open(p)}>
+                              <Avatar patient={p} />
+                              {p.snapshot.pet.name}
+                            </button>
+                            <div>
+                              <b>{note.reason}</b>
+                              <small>
+                                {kind === 'visit' ? 'Consulta' : note.booking ? 'Cita' : 'Revisión'} ·{' '}
+                                {p.snapshot.pet.ownerName ||
+                                  speciesLabel(p.snapshot.pet.species, p.snapshot.pet.speciesName)}
+                                {p.privateCase ? ' · Privada' : ''}
+                              </small>
+                            </div>
+                            <button onClick={() => edit({ id: p.ref.id, note, booking: !!note.booking })}>
+                              Editar
+                              <IconNext />
+                            </button>
+                          </div>
+                        ))}
+                      </article>
+                    </>
+                  )}
                 </>
+              ) : patient ? (
+                <div className="columns">
+                  <article>
+                    {visible.map((p) => (
+                      <button
+                        key={p.ref.id}
+                        aria-pressed={p === patient || p === counterpart}
+                        onClick={() => open(p)}
+                      >
+                        <Avatar patient={p} />
+                        {p.snapshot.pet.name}
+                        <small>
+                          {p.snapshot.pet.ownerName} · {p.privateCase ? 'Privada' : 'Compartida'}
+                        </small>
+                      </button>
+                    ))}
+                  </article>
+                  <div style={{ minWidth: 0 }}>
+                    {counterpart ? (
+                      <details className="pro-box" open>
+                        <summary>Ficha vinculada · {patient.privateCase ? 'Privada' : 'Compartida'}</summary>
+                        <small>
+                          Solo las citas de la ficha compartida llegan al dueño. La agenda de la clínica
+                          muestra ambas.
+                        </small>
+                        <div className="pro-actions">
+                          <button
+                            onClick={() => {
+                              setQuery('')
+                              open(counterpart)
+                            }}
+                          >
+                            Ver ficha {counterpart.privateCase ? 'privada' : 'compartida'} ·{' '}
+                            {counterpart.notes.length} registros
+                          </button>
+                          <button
+                            disabled={busy}
+                            onClick={() => void pair(patient.privateCase ? patient : counterpart)}
+                          >
+                            Separar
+                          </button>
+                        </div>
+                      </details>
+                    ) : (
+                      patient.privateCase && (
+                        <details className="pro-box">
+                          <summary>Relacionar con una ficha compartida</summary>
+                          {patient.linkedId ? (
+                            <>
+                              <small>No hay acceso al vínculo anterior.</small>
+                              <button onClick={() => void pair(patient)}>Separar</button>
+                            </>
+                          ) : (
+                            <>
+                              <small>
+                                Selecciona la ficha que autorizó el dueño. Se agruparán sin copiar información
+                                privada.
+                              </small>
+                              {patients
+                                .filter((s) => !s.privateCase && !pairs.has(s.ref.id))
+                                .map((s) => (
+                                  <button
+                                    key={s.ref.id}
+                                    disabled={busy}
+                                    onClick={() => void pair(patient, s)}
+                                  >
+                                    {s.snapshot.pet.name} ·{' '}
+                                    {s.snapshot.pet.ownerName ||
+                                      s.snapshot.pet.breed ||
+                                      s.snapshot.pet.species}
+                                  </button>
+                                ))}
+                            </>
+                          )}
+                        </details>
+                      )
+                    )}
+                    <RecordView
+                      key={patient.ref.id}
+                      patient={patient}
+                      changeIcon={() => {
+                        setIconTarget(patient)
+                        setIconChoice(patient.snapshot.pet.avatarStyle)
+                        setDialog('portrait')
+                      }}
+                      edit={(note) => edit({ id: patient.ref.id, note, booking: !!note?.booking })}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p>Sin resultados.</p>
               )}
             </>
-          ) : patient ? (
-            <div className="columns">
-              <article>
-                {filtered.map((p) => (
-                  <button key={p.ref.id} aria-pressed={p === patient} onClick={() => open(p)}>
-                    <Avatar patient={p} />
-                    {p.snapshot.pet.name}
-                    <small>
-                      {p.snapshot.pet.ownerName} · {p.privateCase ? 'Privada' : 'Compartida'}
-                    </small>
-                  </button>
-                ))}
-              </article>
-              <RecordView
-                patient={patient}
-                changeIcon={() => {
-                  setIconTarget(patient)
-                  setIconChoice(patient.snapshot.pet.avatarStyle)
-                  setDialog('portrait')
-                }}
-                edit={(note) => edit({ id: patient.ref.id, note, booking: !!note?.booking })}
-              />
-            </div>
-          ) : (
-            <p>Sin resultados.</p>
           )}
         </div>
       </section>
@@ -782,8 +969,12 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                   Paciente
                   <select
                     name="patient"
-                    defaultValue={editor?.id}
-                    onChange={(e) => setPatientId(e.target.value)}
+                    value={patientId || editor?.id}
+                    onChange={(e) => {
+                      if (confirm('¿Asignar el contenido de este formulario al paciente seleccionado?'))
+                        setPatientId(e.target.value)
+                      else e.target.value = currentPatient?.ref.id || ''
+                    }}
                   >
                     {(initial ? [active] : patients).map((p) => (
                       <option key={p.ref.id} value={p.ref.id}>
@@ -795,10 +986,15 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                     ))}
                   </select>
                 </label>
-                <label>
-                  Motivo
-                  <input name="reason" required maxLength={5000} defaultValue={initial?.reason} />
-                </label>
+                <NoteFields initial={initial} booking={!!editor?.booking} />
+                {initial && !initial.booking && (
+                  <Documents
+                    key={initial.id}
+                    patient={active.snapshot.pet.name}
+                    note={{ ...initial, author: initial.name }}
+                    uid={initial.author}
+                  />
+                )}
                 {!editor?.booking && (
                   <label>
                     Fecha de consulta
@@ -810,13 +1006,13 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                     />
                   </label>
                 )}
-                {(!editor?.booking || initial) &&
-                  (['findings', 'assessment', 'plan'] as const).map((field, i) => (
-                    <label key={field}>
-                      {['Exploración', 'Valoración', 'Plan'][i]}
-                      <textarea name={field} maxLength={5000} defaultValue={initial?.[field]} />
-                    </label>
-                  ))}
+                {!demo && (
+                  <Reminder
+                    key={currentPatient?.ref.id}
+                    phone={currentPatient?.snapshot.pet.ownerPhone}
+                    previous={initial?.reminderPhone}
+                  />
+                )}
                 <div className="line">
                   <label>
                     {editor?.booking ? 'Fecha' : 'Próxima cita'}
@@ -857,7 +1053,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
               </>
             )}
             {error && <p role="alert">{error}</p>}
-            <button className="primary" disabled={busy || (!!editor && !active)}>
+            <button className="primary" disabled={busy || (!!editor && (!active || !currentPatient))}>
               {busy ? 'Procesando…' : dialog === 'link' ? 'Vincular' : 'Guardar'}
             </button>
           </form>
@@ -914,6 +1110,8 @@ function RecordView({
         <b>Patologías </b>
         {p.conditions.join(', ') || 'Sin datos'}
       </p>
+      <TreatmentReview snapshot={s} />
+      <Documents key={patient.ref.id} patient={p.name} />
       <h3>Consultas y citas</h3>
       {notes.map((n) => (
         <button className="note" key={n.id} onClick={() => edit(n)}>

@@ -25,7 +25,7 @@ import type { Pet } from '../domain/types'
 import type { Patient } from './agenda'
 
 type Entry =
-  | { type: 'patient'; pet: Pet }
+  | { type: 'patient'; pet: Pet; linkedId?: string }
   | { type: 'note'; petId: string; note: ClinicalConsultation }
   | { type: 'invite' | 'directory'; ref: GrantRef }
 const enc = new TextEncoder()
@@ -41,14 +41,64 @@ async function wrappingKeys(password: string, uid: string) {
   )
   return importKeys(b64url(new Uint8Array(bits)))
 }
-async function space(user: VetIdentity) {
-  const id = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(keyId(user.uid)))))
+async function space(user: VetIdentity, prefix = '') {
+  const id = b64url(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(prefix + keyId(user.uid)))),
+  )
   return doc(getFirestore(getApp('mimuko-clinic-vet')), 'households', id)
 }
 function write(uid: string, box: Box) {
   return { ...box, by: uid, u: serverTimestamp() }
 }
+async function ensureOwner(root: DocumentReference, uid: string) {
+  // Only the creator is made a member. No household invitations are issued.
+  let existing
+  try {
+    existing = await getDoc(root)
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'permission-denied') throw e
+    try {
+      await setDoc(root, { owner: uid, createdAt: serverTimestamp() })
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'permission-denied') throw err
+    }
+    try {
+      await setDoc(doc(root, 'members', uid), { invite: '', joinedAt: serverTimestamp() })
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'permission-denied') throw err
+    }
+    existing = await getDoc(root)
+  }
+  if (existing.data()?.owner !== uid) throw Error('access')
+}
+import { type Board, emptyBoard } from './operations'
 export class Archive {
+  private async boardRef() {
+    const uid = this.user.uid
+    const root = await space(this.user, 'operations:')
+    await ensureOwner(root, uid)
+    return doc(root, 'records', 'operations-v1')
+  }
+  async board() {
+    const snap = await getDoc(await this.boardRef())
+    if (!snap.exists()) return { data: emptyBoard, revision: undefined }
+    const box = snap.data() as Box
+    const payload = await open<{ scope: string; data: Board }>(this.keys, box)
+    if (payload.scope !== 'operations:' + this.user.uid) throw Error('invalid')
+    return { data: payload.data, revision: box.iv }
+  }
+  async saveBoard(data: Board, revision?: string) {
+    const target = await this.boardRef()
+    const uid = this.user.uid
+    const box = await seal(this.keys, { scope: 'operations:' + uid, data })
+    if (box.ct.length >= 1000000) throw Error('capacity')
+    await runTransaction(target.firestore, async (tx) => {
+      const snap = await tx.get(target)
+      if (snap.data()?.iv !== revision) throw Error('conflict')
+      tx.set(target, write(uid, box))
+    })
+    return box.iv
+  }
   private constructor(
     private user: VetIdentity,
     private root: DocumentReference,
@@ -67,25 +117,7 @@ export class Archive {
     const { uid } = user,
       root = await space(user),
       db = root.firestore
-    // Only the creator is made a member. No household invitations are issued.
-    let existing
-    try {
-      existing = await getDoc(root)
-    } catch (e) {
-      if ((e as { code?: string }).code !== 'permission-denied') throw e
-      try {
-        await setDoc(root, { owner: uid, createdAt: serverTimestamp() })
-      } catch (err) {
-        if ((err as { code?: string }).code !== 'permission-denied') throw err
-      }
-      try {
-        await setDoc(doc(root, 'members', uid), { invite: '', joinedAt: serverTimestamp() })
-      } catch (err) {
-        if ((err as { code?: string }).code !== 'permission-denied') throw err
-      }
-      existing = await getDoc(root)
-    }
-    if (existing.data()?.owner !== uid) throw Error('access')
+    await ensureOwner(root, uid)
     const header = doc(root, 'records', 'archive-v1'),
       wrap = await wrappingKeys(password, uid)
     const raw = await runTransaction(db, async (tx) => {
@@ -131,10 +163,14 @@ export class Archive {
     } else await setDoc(target, write(this.user.uid, box))
     return box.iv
   }
+  async pair(patient: Patient, other?: Patient) {
+    if (!patient.privateCase || other?.privateCase) throw Error('private')
+    await this.put({ type: 'patient', pet: patient.snapshot.pet, linkedId: other?.ref.id }, patient.version)
+  }
   async updatePortrait(patient: Patient, avatarStyle?: string) {
     if (!patient.privateCase) throw Error('private')
     const pet = { ...patient.snapshot.pet, avatarStyle, updatedAt: new Date().toISOString() }
-    await this.put({ type: 'patient', pet }, patient.version)
+    await this.put({ type: 'patient', pet, linkedId: patient.linkedId }, patient.version)
   }
   async addPatient(
     fields: Pick<
@@ -194,6 +230,7 @@ export class Archive {
         const { pet } = entry
         patients.set(pet.id, {
           privateCase: true,
+          linkedId: entry.linkedId,
           ref: { id: pet.id, key: '' },
           version: data.iv,
           expiresAt: Infinity,

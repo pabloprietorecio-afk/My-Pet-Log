@@ -12,6 +12,32 @@ const config={apiKey:'demo-key',projectId:'demo-petlog',appId:'demo'}
 const create=(role:'owner'|'vet',name:string)=>new ClinicalAccess(role,config,{name,emulator:{auth:auth!,firestore:firestore!}})
 const password='demo-test-password-only'
 run('Acceso clínico real contra emuladores',()=>{
+ it('limita el equipo a salas y horarios, respeta lectura y revocación',async()=>{
+   const admin=create('vet','admin-team'),user=create('vet','user-team')
+   const {getApp}=await import('firebase/app')
+   const {getFirestore,doc,setDoc,getDoc,deleteDoc}=await import('firebase/firestore/lite')
+   try{
+    const a=await admin.login('vet@example.invalid',password),b=await user.login('other@example.invalid',password)
+    const root='clinicTeams/'+a.uid
+    const db=getFirestore(getApp('user-team')),boss=getFirestore(getApp('admin-team'))
+    const member=doc(boss,root+'/members/'+b.uid)
+    const slot=doc(db,root+'/days/2031-02-01/slots/1-10:30')
+    const data={room:'1',time:'10:30',staff:b.uid}
+    await expect(getDoc(slot)).rejects.toThrow()
+    await setDoc(member,{role:'read'})
+    expect((await getDoc(slot)).exists()).toBe(false)
+    await expect(setDoc(slot,data)).rejects.toThrow()
+    await expect(setDoc(doc(db,member.path),{role:'schedule'})).rejects.toThrow()
+    await setDoc(member,{role:'schedule'})
+    await expect(setDoc(slot,{...data,notes:'confidencial'})).rejects.toThrow()
+    await setDoc(slot,data)
+    await expect(setDoc(slot,data)).rejects.toThrow()
+    await deleteDoc(member)
+    await expect(getDoc(slot)).rejects.toThrow()
+    await expect(deleteDoc(slot)).rejects.toThrow()
+    await deleteDoc(doc(boss,slot.path))
+   }finally{await admin.logout();await user.logout()}
+ },60000)
  it('vincula el PC, sincroniza la agenda y rechaza conflictos y accesos revocados',async()=>{
   const owner=create('owner','family'),mobile=create('vet','mobile'),pc=create('vet','desktop'),other=create('vet','outside')
   try{

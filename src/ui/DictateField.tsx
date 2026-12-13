@@ -8,6 +8,8 @@ let canDictate: Promise<boolean> | null = null
 const dictationAvailable = () => (canDictate ??= voiceAvailable().then((a) => a.recognition))
 
 interface Props {
+  name?:string
+  required?:boolean
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>
   id?: string
   autoComplete?: string
@@ -31,7 +33,7 @@ interface Props {
  * Campo de nota con dictado: el micro de la derecha escribe lo que dices (en el idioma de la app) detrás de lo que ya
  * hubiera. Mientras escucha, la onda sigue tu voz dentro del campo; con texto, se encoge junto al botón.
  */
-export function DictateField({ inputProps, id, value, onChange, multiline, rows, style, placeholder, autoFocus, maxLength, grow, autoComplete, inputMode, className = "input", onKeyDown, "aria-label": ariaLabel }: Props) {
+export function DictateField({ name,required,inputProps, id, value, onChange, multiline, rows, style, placeholder, autoFocus, maxLength, grow, autoComplete, inputMode, className = "input", onKeyDown, "aria-label": ariaLabel }: Props) {
   const [ok, setOk] = useState(false)
   const [on, setOn] = useState(false)
   const [error, setError] = useState('')
@@ -91,6 +93,7 @@ export function DictateField({ inputProps, id, value, onChange, multiline, rows,
   }
 
   const common = {
+    name,required,
     id,
     autoComplete, inputMode, "aria-label": ariaLabel,
     className: `${className}${grow ? ' grow' : ''}${ok ? ' with-mic' : ''}`,

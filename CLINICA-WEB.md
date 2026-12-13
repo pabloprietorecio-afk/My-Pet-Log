@@ -23,3 +23,17 @@ Ejecuta `npm test` y `node --test firebase/functions/*.test.js`. Para la integra
 ```sh
 firebase/test/node_modules/.bin/firebase emulators:exec --project demo-petlog --config firebase/firebase.json --only firestore,auth "node firebase/test/clinic-fixtures.mjs && GCLOUD_PROJECT=demo-petlog node --test firebase/functions/metrics.integration.mjs && MIMUKO_CLINIC_FIXTURES=1 npx vitest run tests/clinical-emulator.test.ts && node tests/web-clinic.mjs"
 ```
+
+## Piloto profesional
+
+En Android, abre Mimuko Profesional y elige «Abrir clínica en la nube». Inicia sesión con la misma cuenta que en el ordenador. Esta vista usa el archivo cifrado y necesita conexión. Conserva la clave de recuperación. Las fichas locales de Android siguen en el dispositivo y no se suben al iniciar sesión.
+
+Desde una ficha privada se puede relacionar una ficha autorizada por su dueño. Verifica los datos de ambos pacientes. La relación agrupa la lista y permite cambiar entre los dos expedientes. Para que el propietario vea la cita hay que guardarla en la parte compartida. Separar las fichas conserva ambas. Revocar el permiso retira el acceso al contenido compartido.
+
+En una consulta puedes dictar si hay reconocimiento de voz en el dispositivo. Las plantillas y la separación por encabezados funcionan sin IA. Si el navegador ya tiene un modelo local disponible, permite clasificar frases y revisar el resultado. No hay envío a un modelo externo. El motor de dictado del dispositivo puede requerir conexión. Comprueba el borrador antes de guardar. Para firmar un informe, guarda primero la consulta y vuelve a abrirla. Los documentos firmados se exportan como PDF y no se archivan automáticamente. La firma manuscrita es una imagen.
+
+En Gestión, las tareas, esperas, ingresos, existencias por lote, presupuestos y movimientos de caja se guardan en un documento separado cifrado por cuenta, con control de versión. Actualiza antes de trabajar en otro dispositivo. Para el piloto el límite es de 1 000 000 caracteres de texto cifrado por cuenta para este módulo. Antes de ampliar el piloto divide el archivo por periodos y añade cierres y rectificaciones de caja. El registro económico es interno y no emite facturas.
+
+Equipo requiere desplegar las reglas de Firestore de esta versión. Usa el identificador de cuenta mostrado dentro de Equipo. Lectura permite consultar horarios. Gestión de agenda permite reservar y liberar salas. Solo el responsable concede y retira permisos. El equipo comparte identificadores, horas y números de sala. Las reservas son de 30 minutos y se gestionan por separado de las citas clínicas. El personal no obtiene acceso a fichas, tareas privadas ni datos financieros. Validar permisos primero en un proyecto de prueba.
+
+La configuración de WhatsApp Business sigue requiriendo un número autorizado y una plantilla aprobada. Verifica con una clínica de prueba la recepción, reprogramación y cancelación de avisos antes de habilitarlos para clientes.

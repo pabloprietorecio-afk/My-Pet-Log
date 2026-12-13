@@ -6,5 +6,9 @@ export default defineConfig({
   plugins: [react()],
   // Versión visible en Ajustes: en GitHub Actions coincide con la del APK (0.3.<n.º de ejecución>).
   define: { __APP_VERSION__: JSON.stringify(`0.3.${process.env.GITHUB_RUN_NUMBER ?? 'dev'}`) },
-  build: { target: 'es2020', chunkSizeWarningLimit: 900 },
+  build: {
+    rollupOptions: { input: ['index.html', 'clinica.html'] },
+    target: 'es2020',
+    chunkSizeWarningLimit: 900,
+  },
 })

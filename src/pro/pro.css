@@ -1,0 +1,97 @@
+.pro-box {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #c6dfd9;
+  background: #f2faf7;
+  color: #164442;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.pro-box summary {
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.pro-box[open] > summary {
+  margin-bottom: 12px;
+}
+.pro-box small {
+  display: block;
+  color: #42645e;
+  line-height: 1.45;
+  margin: 8px 0;
+}
+.pro-box button,
+.pro-actions button {
+  background: white;
+  color: #095653;
+  border: 1px solid #b5d7cf;
+  border-radius: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pro-box button:disabled,
+.pro-actions button:disabled {
+  opacity: 0.55;
+}
+.pro-box button:hover,
+.pro-actions button:hover {
+  background: #e2f4ee;
+}
+.pro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+  align-items: center;
+}
+.pro-box input:not([type='checkbox']),
+.pro-box select,
+.pro-box textarea {
+  width: 100%;
+  min-width: 0;
+  background: white;
+  color: #163f3d;
+  font: inherit;
+  border: 1px solid #aecdc6;
+  border-radius: 10px;
+  padding: 10px;
+}
+.pro-box label {
+  display: block;
+  margin: 10px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pro-box canvas {
+  width: 100%;
+  height: 104px;
+  touch-action: none;
+  border: 1px dashed #60938b;
+  background: white;
+  border-radius: 12px;
+}
+.pro-box p {
+  color: #234e49;
+  margin: 9px 0;
+}
+.pro-box .pro-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-top: 1px solid #c6dfd9;
+  padding: 10px 0;
+}
+@media print {
+  .pro-box,
+  .pro-actions {
+    display: none !important;
+  }
+}

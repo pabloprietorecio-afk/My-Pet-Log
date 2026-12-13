@@ -311,7 +311,7 @@ article {
   color: var(--green);
 }
 .row button,
-.columns article:first-child button,
+.columns > article:first-child button,
 .note {
   border: 0;
   justify-content: flex-start;
@@ -334,10 +334,10 @@ article {
   grid-template-columns: minmax(260px, 1fr) 2.4fr;
   align-items: start;
 }
-.columns article:first-child {
+.columns > article:first-child {
   padding: 12px;
 }
-.columns article:first-child button,
+.columns > article:first-child button,
 .note {
   width: 100%;
 }
@@ -829,3 +829,17 @@ form [role='status'] {
   border-radius: 50%;
   padding: 2px;
 }
+
+.dictate{position:relative;min-width:0}
+.dictate .with-mic{padding-right:52px}
+.dictate .dictate-mic{position:absolute;right:4px;top:4px;padding:8px;min-height:36px;background:#d7efe5;color:#005254}
+.dictate .dictate-stop{width:14px;height:14px;border-radius:4px;background:#992d35}
+.dictate-wave{display:none}
+.shade{overflow:auto}
+@media (max-width:660px){main{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}}
+.management form{padding:0;margin:16px 0;max-width:none;width:100%;box-shadow:none;border:0;max-height:none;overflow:visible}
+.management fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));align-items:end;gap:12px;padding:0;min-width:0;border:0}
+.management fieldset label{margin:0}
+.management fieldset button{overflow-wrap:anywhere;white-space:normal}
+.management .pro-actions button[aria-pressed=true]{background:#005254;color:white}
+.management h3{margin-top:0}
