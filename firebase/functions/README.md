@@ -35,7 +35,7 @@ firebase functions:secrets:set MIMUKO_ANTHROPIC_KEY --project petloj-72431
 firebase deploy --only functions:mimukoPassportVision,functions:mimukoPassportUsage --project petloj-72431
 cd ..
 npm run build:clinic
-firebase deploy --only hosting --config firebase/hosting.clinic.json --project petloj-72431
+firebase deploy --only hosting --config hosting.clinic.json --project petloj-72431
 ```
 
 El panel privado muestra el mes UTC por cuenta. El límite inicial es de 20 USD por mes para todo Mimuko. Con 0 se bloquean nuevas solicitudes. Cada envío reserva 0,02 USD en Firestore antes de consultar al proveedor. Si se desconoce el resultado del envío, el coste estimado conserva la reserva completa. Si la función se interrumpe antes de liquidar, el importe queda reservado hasta fin del mes. Para cambiar el modelo, revisar también el precio y la reserva en vision.js. La facturación real se consulta en Claude Console. El límite no recarga créditos ni modifica el saldo, y no incluye costes de Firebase.

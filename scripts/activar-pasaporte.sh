@@ -42,6 +42,6 @@ else
 fi
 (cd .. && npm run build:clinic)
 cli deploy --only functions:mimukoPassportVision,functions:mimukoPassportUsage
-cli deploy --only hosting --config hosting.clinic.json
+(cd .. && cli deploy --only hosting --config hosting.clinic.json)
 cli functions:list | grep -Ei 'mimukoPassport(Vision|Usage)'
 echo 'Panel de Firebase Hosting: https://petloj-72431.web.app/admin'

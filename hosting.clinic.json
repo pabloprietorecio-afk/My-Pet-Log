@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "public": "../dist/clinica",
+    "public": "dist/clinica",
     "ignore": ["**/.*", "**/node_modules/**"],
     "rewrites": [
       { "source": "/", "destination": "/clinica.html" },
