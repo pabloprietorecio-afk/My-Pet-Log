@@ -1,10 +1,9 @@
 /**
- * Mimuko Premium: compra única que quita los anuncios y el límite de mascotas.
+ * Mimuko Premium: compra única que quita los anuncios.
  * El precio lo da Google Play en la moneda de cada usuario; sin Google Play se explica y no se ofrece comprar.
  */
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { tl } from '../../i18n'
-import { FREE_PETS } from '../../monetize/config'
 import { usePremium } from '../../monetize/hooks'
 import { buyPremium, restorePremium } from '../../monetize/premium'
 import { Backdrop } from '../art/Backdrop'
@@ -13,12 +12,9 @@ import { IconBack } from '../icons'
 
 export function Premium() {
   const nav = useNavigate()
-  const loc = useLocation()
   const s = usePremium()
-  const forPets = new URLSearchParams(loc.search).get('motivo') === 'mascotas'
   const perks = [
     { ico: '🚫', t: tl('Sin anuncios'), d: tl('Ni un banner en ninguna pantalla.') },
-    { ico: '🐾', t: tl('Mascotas sin límite'), d: tl('La versión gratis permite {0} mascotas.', FREE_PETS) },
     { ico: '💛', t: tl('Un solo pago'), d: tl('Sin suscripción. Es tuyo para siempre en tu cuenta de Google Play.') },
   ]
   return (
@@ -37,10 +33,8 @@ export function Premium() {
           </span>
           {s.premium ? (
             <p className="prem-lead">{tl('Tienes Mimuko Premium. ¡Gracias por apoyar la app!')}</p>
-          ) : forPets ? (
-            <p className="prem-lead">{tl('La versión gratis permite {0} mascotas. Con Premium puedes añadir todas las que quieras.', FREE_PETS)}</p>
           ) : (
-            <p className="prem-lead">{tl('Todo lo esencial es gratis. Premium es para quien quiera la app sin anuncios y sin límites.')}</p>
+            <p className="prem-lead">{tl('Sin anuncios')}</p>
           )}
         </div>
         <ul className="prem-perks">
