@@ -1,17 +1,17 @@
 import {professionalAlias} from './alias'
 import {initializeApp,getApps,type FirebaseApp,type FirebaseOptions} from 'firebase/app'
-import {initializeAuth,getAuth,signInAnonymously,EmailAuthProvider,linkWithCredential,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
-import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,query,where,orderBy,startAt,endAt,limit,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
+import {initializeAuth,browserSessionPersistence,getAuth,signInAnonymously,EmailAuthProvider,linkWithCredential,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
+import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,query,where,orderBy,startAt,endAt,limit,runTransaction,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
 import {FIREBASE_CONFIG} from '../sync/config'
-import {importKeys,newRawKey,randomToken,seal,open} from '../sync/crypto'
+import {importKeys,recordId,newRawKey,randomToken,seal,open} from '../sync/crypto'
 import {parseClinicalSnapshot,type ClinicalSnapshot} from '../domain/clinicalSnapshot'
 import {tl} from '../i18n'
 export const CLINIC_ENABLED=import.meta.env.VITE_MIMUKO_CLINIC_ENABLED==='true'&&!!FIREBASE_CONFIG
 export type GrantRef={id:string;key:string}
 export type OwnerGrant=GrantRef&{owner:string;petId:string;reader:string;documents:boolean;expiresAt:number;digest?:string}
 export type VetIdentity={uid:string;name:string;clinic:string;alias?:string}
-export interface ConsultationInput{reminderPhone?:string;reason:string;findings:string;assessment:string;plan:string;followup?:string;followupTime?:string;visitAt?:string}
-export interface ClinicalConsultation extends ConsultationInput {id:string;author:string;name:string;clinic:string;at:string}
+export interface ConsultationInput{booking?:boolean;reminderPhone?:string;reason:string;findings:string;assessment:string;plan:string;followup?:string;followupTime?:string;visitAt?:string}
+export interface ClinicalConsultation extends ConsultationInput {revision?:string;id:string;author:string;name:string;clinic:string;at:string}
 type Grant={owner:string;reader:string;active:boolean;expiresAt:Timestamp;version:string;count:number;updatedAt:Timestamp}
 type Chunk={index:number;iv:string;ct:string}
 const deny=()=>Error(tl('Acceso clínico no disponible o revocado.'))
@@ -44,12 +44,12 @@ export async function decodeSnapshot(ref:GrantRef,version:string,count:number,ch
 export class ClinicalAccess {
  private auth:Auth
  private db:Firestore
- constructor(private role:'owner'|'vet',config:FirebaseOptions=FIREBASE_CONFIG!,opts:{name?:string;emulator?:{firestore:string;auth:string}}={}){
+ constructor(private role:'owner'|'vet',config:FirebaseOptions=FIREBASE_CONFIG!,opts:{session?:boolean;name?:string;emulator?:{firestore:string;auth:string}}={}){
   if(!config)throw deny()
   const name=opts.name??'mimuko-clinic-'+role
   const existing=getApps().find(a=>a.name===name)
   const app:FirebaseApp=existing??initializeApp(config,name)
-  this.auth=existing?getAuth(app):initializeAuth(app,{persistence:opts.emulator?inMemoryPersistence:[indexedDBLocalPersistence,browserLocalPersistence]})
+  this.auth=existing?getAuth(app):initializeAuth(app,{persistence:opts.emulator?inMemoryPersistence:opts.session?browserSessionPersistence:[indexedDBLocalPersistence,browserLocalPersistence]})
   this.db=getFirestore(app)
   if(opts.emulator&&!existing){const [host,port]=opts.emulator.firestore.split(':');connectFirestoreEmulator(this.db,host,Number(port));connectAuthEmulator(this.auth,'http://'+opts.emulator.auth,{disableWarnings:true})}
  }
@@ -158,7 +158,7 @@ export class ClinicalAccess {
   if(token.claims.email_verified!==true)throw deny()
   if(token.claims.veterinarian!==true){
     const profile=await getDoc(doc(this.db,'professionalProfiles',u.uid))
-    if(!profile.exists())throw deny()
+    if(!profile.exists())throw Object.assign(deny(),{code:'clinic/not-professional'})
     return profile.data() as VetIdentity
   }
   const s=await getDoc(doc(this.db,'verifiedVeterinarians',u.uid)),v=s.data()
@@ -207,11 +207,43 @@ export class ClinicalAccess {
   const g=await this.status(ref)
   if(g.active)await updateDoc(this.grant(ref.id),{active:false,updatedAt:serverTimestamp()})
  }
- async read(ref:GrantRef){
+ // Espacio cifrado exclusivo del profesional. No se crean invitaciones de grupo.
+ async createDirectory(){
+  const {uid}=await this.identity(),id=randomToken(),key=newRawKey()
+  const root=doc(this.db,'households',id)
+  await setDoc(root,{owner:uid,createdAt:serverTimestamp()})
+  await setDoc(doc(root,'members',uid),{invite:'',joinedAt:serverTimestamp()})
+  await this.addDirectoryEntry({id,key},null)
+  return {id,key}
+ }
+ async addDirectoryEntry(directory:GrantRef,ref:GrantRef|null){
+  if(this.role!=='vet')throw deny()
+  const uid=await this.uid(),keys=await importKeys(directory.key)
+  const rid=await recordId(keys,uid,ref?.id??'header')
+  const box=await seal(keys,{uid,directory:directory.id,ref})
+  await setDoc(doc(this.db,'households',directory.id,'records',rid),{by:uid,u:serverTimestamp(),...box})
+ }
+ async directoryEntries(directory:GrantRef){
+  if(this.role!=='vet')throw deny()
+  const uid=await this.uid(),keys=await importKeys(directory.key)
+  const rows=await getDocs(collection(this.db,'households',directory.id,'records'))
+  const entries=await Promise.all(rows.docs.map(async row=>{
+   const value=await open<{uid:string;directory:string;ref:GrantRef|null}>(keys,row.data() as Chunk)
+   if(value.uid!==uid||value.directory!==directory.id||row.id!==await recordId(keys,uid,value.ref?.id??'header'))throw deny()
+   return value.ref===null?null:parseGrantCode(grantCode(value.ref))
+  }))
+  if(!entries.includes(null))throw deny()
+  return entries.filter((r):r is GrantRef=>!!r)
+ }
+ async read(ref:GrantRef,previous?:{version:string;snapshot:ClinicalSnapshot}){
   const g=await this.status(ref)
   if(!g.version||!g.count)throw deny()
-  const rows=await getDocs(collection(this.grant(ref.id),'snapshots',g.version,'chunks'))
-  const snapshot=await decodeSnapshot(ref,g.version,g.count,rows.docs.map(d=>d.data() as Chunk))
+  let snapshot:ClinicalSnapshot
+  if(previous?.version===g.version)snapshot=previous.snapshot
+  else{
+   const rows=await getDocs(collection(this.grant(ref.id),'snapshots',g.version,'chunks'))
+   snapshot=await decodeSnapshot(ref,g.version,g.count,rows.docs.map(d=>d.data() as Chunk))
+  }
   const notes=await this.consultations(ref)
   const latest=await this.status(ref)
   if(!latest.active||latest.expiresAt.toMillis()<=Date.now()||latest.version!==g.version)throw deny()
@@ -225,18 +257,26 @@ export class ClinicalAccess {
    const row=d.data() as {author:string;name:string;clinic:string;at:Timestamp;iv:string;ct:string}
    const value=await open<ConsultationInput&{grant:string;id:string}>(k,row)
    if(value.grant!==ref.id||value.id!==d.id)throw deny()
-   out.push({...(value.reminderPhone?{reminderPhone:value.reminderPhone}:{}),id:d.id,author:row.author,name:row.name,clinic:row.clinic,at:value.visitAt??row.at.toDate().toISOString(),reason:value.reason,findings:value.findings,assessment:value.assessment,plan:value.plan,followup:value.followup,followupTime:value.followupTime})
+   out.push({revision:row.iv,...(value.booking?{booking:true}:{}),...(value.reminderPhone?{reminderPhone:value.reminderPhone}:{}),id:d.id,author:row.author,name:row.name,clinic:row.clinic,at:value.visitAt??row.at.toDate().toISOString(),reason:value.reason,findings:value.findings,assessment:value.assessment,plan:value.plan,followup:value.followup,followupTime:value.followupTime})
   }
   return out.sort((a,b)=>b.at.localeCompare(a.at))
  }
  async addConsultation(ref:GrantRef,n:ConsultationInput,existingId?:string){
   return (await this.saveConsultation(ref,n,existingId)).id
  }
- async saveConsultation(ref:GrantRef,n:ConsultationInput,existingId?:string){
+ async saveConsultation(ref:GrantRef,n:ConsultationInput,existingId?:string,revision?:string){
   const vet=await this.identity()
   if(!n.reason.trim()||[n.reason,n.findings,n.assessment,n.plan].some(s=>s.length>5000))throw deny()
   const id=existingId??randomToken(16),box=await seal(await importKeys(ref.key),{...n,grant:ref.id,id})
   const target=doc(this.grant(ref.id),'consultations',id)
+  if(existingId&&revision){
+   await runTransaction(this.db,async tx=>{
+    const current=await tx.get(target)
+    if(current.data()?.iv!==revision)throw Error('conflict')
+    tx.update(target,{...box})
+   })
+   return {id,iv:box.iv}
+  }
   if(existingId){await updateDoc(target,{...box});return {id,iv:box.iv}}
   await setDoc(target,{author:vet.uid,name:vet.name,clinic:vet.clinic,at:serverTimestamp(),...box})
   return {id,iv:box.iv}

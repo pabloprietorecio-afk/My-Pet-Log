@@ -1,3 +1,4 @@
+import {pairedDirectory} from '../../clinic/directory'
 import {PatientButton} from '../PatientButton'
 import {exportCases,importCases,isCaseBundle} from '../../data/professionalExport'
 import {ReminderChoice} from '../WhatsAppClinic'
@@ -12,7 +13,7 @@ import { DictateField } from '../DictateField'
 import {useEffect,useMemo,useState} from 'react'
 import {Link,useNavigate} from 'react-router-dom'
 import {repo} from '../../data/instance'
-import {refreshArchivedSnapshot,professionalCases,importClinicalCase,createProfessionalPatient,updateProfessionalPatient,updateProfessionalNote,appendProfessionalNote,removeProfessionalCase,type ProfessionalCase,type ProfessionalNote} from '../../data/professional'
+import {archiveSharedCase,professionalCases,importClinicalCase,createProfessionalPatient,updateProfessionalPatient,updateProfessionalNote,appendProfessionalNote,removeProfessionalCase,type ProfessionalCase,type ProfessionalNote} from '../../data/professional'
 import {CLINICAL_FORMAT,decryptPortable} from '../../data/encryptedBackup'
 import {parseClinicalSnapshot} from '../../domain/clinicalSnapshot'
 import {clinicalHistory,type ClinicalEntry} from '../../domain/clinicalHistory'
@@ -58,19 +59,28 @@ export function Professional(){
    if(!active||running||document.hidden||!navigator.onLine)return
    running=true
    try{
-    for(const row of await professionalCases()){
-     if(!active||document.hidden)return
-     const shared=row.shared
+    const access=vetAccess(),directory=pairedDirectory(reader)
+    const cases=await repo.db.professionalCases.toArray()
+    const removed=new Set(cases.filter(c=>c.deletedAt&&c.shared?.reader===reader).map(c=>c.shared!.grantId))
+    const links=new Map<string,string>()
+    for(const {shared,deletedAt} of cases){
+     if(deletedAt)continue
      if(!shared||shared.reader!==reader||shared.expiresAt<=Date.now())continue
      const key=localStorage.getItem('clinic-link:'+reader+':'+shared.grantId)
-     if(!key)continue
+     if(key)links.set(shared.grantId,key)
+    }
+    if(directory){
+     for(const ref of await access.directoryEntries(directory))if(!removed.has(ref.id))links.set(ref.id,ref.key)
+    }
+    for(const [id,key] of links){
+     if(!active||document.hidden)return
      try{
-      const ref={id:shared.grantId,key},access=vetAccess()
-      const status=await access.status(ref)
-      if(!status.version||status.version===shared.version)continue
-      const data=await access.read(ref)
-      if(active&&!document.hidden)await refreshArchivedSnapshot(row.id,ref.id,shared.version,data.snapshot,data.version)
-     }catch{/* Se conserva la última copia recibida si falta conexión o permiso. */}
+      const previous=cases.find(c=>!c.deletedAt&&c.shared?.reader===reader&&c.shared.grantId===id)
+      const data=await access.read({id,key},previous?.shared?.version?{version:previous.shared.version,snapshot:previous.snapshot}:undefined)
+      if(!active||document.hidden||await access.uid()!==reader)return
+      localStorage.setItem('clinic-link:'+reader+':'+id,key)
+      await archiveSharedCase(data.snapshot,data.notes.map(n=>({...n,author:n.name})),{reader,grantId:id,expiresAt:data.expiresAt,version:data.version})
+     }catch{/* El acceso se vuelve a verificar al abrir la ficha. */}
     }
    }finally{running=false}
   }

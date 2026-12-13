@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "cap:sync": "npm run build && npx cap sync",
-    "test:e2e": "node tests/e2e-full.mjs"
+    "test:e2e": "node tests/e2e-full.mjs",
+    "build:clinic": "tsc --noEmit && vite build --config vite.clinic.ts",
+    "dev:clinic": "vite --config vite.clinic.ts"
   },
   "keywords": [],
   "author": "",

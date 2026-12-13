@@ -1,7 +1,10 @@
-import {describe,it,expect} from 'vitest'
+import {describe,it,expect,vi} from 'vitest'
 import {ClinicalAccess,grantCode,parseGrantCode} from '../src/clinic/access'
 import {clinicalSnapshot} from '../src/domain/clinicalSnapshot'
 import {freshRepo} from './helpers'
+vi.mock('../src/data/instance',async()=>({repo:(await import('./helpers')).freshRepo()}))
+import {repo as phone} from '../src/data/instance'
+import {receiveAppointments} from '../src/data/clinicalAppointments'
 const auth=process.env.FIREBASE_AUTH_EMULATOR_HOST,firestore=process.env.FIRESTORE_EMULATOR_HOST
 const local=/^(127\.0\.0\.1|localhost):\d+$/
 const run=auth&&firestore&&local.test(auth)&&local.test(firestore)&&process.env.MIMUKO_CLINIC_FIXTURES==='1'?describe:describe.skip
@@ -9,6 +12,38 @@ const config={apiKey:'demo-key',projectId:'demo-petlog',appId:'demo'}
 const create=(role:'owner'|'vet',name:string)=>new ClinicalAccess(role,config,{name,emulator:{auth:auth!,firestore:firestore!}})
 const password='demo-test-password-only'
 run('Acceso clínico real contra emuladores',()=>{
+ it('vincula el PC, sincroniza la agenda y rechaza conflictos y accesos revocados',async()=>{
+  const owner=create('owner','family'),mobile=create('vet','mobile'),pc=create('vet','desktop'),other=create('vet','outside')
+  try{
+   await owner.ownerLogin('owner@example.invalid',password)
+   const {uid}=await mobile.login('vet@example.invalid',password)
+   await pc.login('vet@example.invalid',password)
+   await other.login('other@example.invalid',password)
+   const pet=await phone.createPet({name:'Oso',species:'dog',sex:'male',vet:{},conditions:[],allergies:[]})
+   const grant=await owner.create(pet.id,uid,false,7)
+   await owner.publish(grant,clinicalSnapshot(await phone.exportAll(),pet.id))
+   const directory=await mobile.createDirectory()
+   await mobile.addDirectoryEntry(directory,parseGrantCode(grantCode(grant)))
+   await expect(other.directoryEntries(directory)).rejects.toThrow()
+   await expect(pc.directoryEntries({...directory,key:grant.key})).rejects.toThrow()
+   const [ref]=await pc.directoryEntries(directory)
+   const booking={booking:true,reason:'Vacuna',assessment:'',findings:'',plan:'',followup:'2031-02-01',followupTime:'13:00'}
+   const {id,iv}=await pc.saveConsultation(ref,booking)
+   const sync=async()=>receiveAppointments(grant,await owner.consultations(grant))
+   await sync();await sync()
+   expect(await phone.db.healthItems.toArray()).toMatchObject([{time:'13:00',title:'Vacuna'}])
+   const [note]=(await mobile.read(ref)).notes
+   const update=await mobile.saveConsultation(ref,{...booking,followupTime:'14:30'},id,note.revision)
+   await expect(pc.saveConsultation(ref,booking,id,iv)).rejects.toThrow()
+   await sync()
+   expect(await phone.db.healthItems.toArray()).toMatchObject([{time:'14:30'}])
+   await pc.saveConsultation(ref,{...booking,followup:'',followupTime:''},id,update.iv)
+   await sync()
+   expect((await phone.db.healthItems.toArray())[0].deletedAt).toBeTruthy()
+   await owner.revoke(ref)
+   await expect(pc.read(ref)).rejects.toThrow()
+  }finally{await Promise.all([owner,mobile,pc,other].map(a=>a.logout()))}
+ },60000)
  it('autentica, comparte, actualiza, conserva consulta acreditada, recupera permisos y revoca',async()=>{
   const owner=create('owner','owner-flow'),vet=create('vet','vet-flow'),other=create('vet','other-flow'),recovered=create('owner','owner-recovered'),unverified=create('owner','owner-unverified')
   try{

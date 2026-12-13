@@ -40,6 +40,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="petlog" android:host="consulta" />
+                <data android:scheme="petlog" android:host="inicio" />
             </intent-filter>
             <!-- Invitaciones para compartir una mascota: petlog://unirse/<código> (QR o enlace). -->
             <intent-filter>

@@ -151,3 +151,11 @@ export const sendClinicWhatsApp=onSchedule({region,schedule:'every 5 minutes',ti
   }catch{console.error('Resultado de envío desconocido',doc.id)}
  }
 })
+
+import {getAuth} from 'firebase-admin/auth'
+import {accountCounts} from './metrics.js'
+export const mimukoAccountCounts=onCall({region,timeoutSeconds:120,maxInstances:2},async request=>{
+ const counts=await accountCounts(request,getAuth(),db)
+ if(!counts)throw new HttpsError('permission-denied','Acceso restringido.')
+ return counts
+})

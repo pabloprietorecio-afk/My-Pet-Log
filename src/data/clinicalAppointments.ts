@@ -10,7 +10,11 @@ export async function receiveAppointments(grant:OwnerGrant,notes:ClinicalConsult
    if(!pet||pet.deletedAt)return
    for(const n of notes){
      const at=new Date(n.at)
-     if(Number.isFinite(at.getTime())){
+     if(n.booking){
+       // Las versiones antiguas también creaban una visita al reservar.
+       const legacy=await db.healthItems.get('vet-visit-'+grant.id+'-'+n.id)
+       if(legacy&&!legacy.deletedAt){await db.healthItems.update(legacy.id,{deletedAt:new Date().toISOString()});changed=true}
+     }else if(Number.isFinite(at.getTime())){
        const visitId='vet-visit-'+grant.id+'-'+n.id
        const sourceKey='source:'+visitId
        const detail=[n.name,n.clinic,n.findings,n.assessment,n.plan].filter(Boolean).join(' · ')
