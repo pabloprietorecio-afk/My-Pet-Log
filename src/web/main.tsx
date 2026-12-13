@@ -214,9 +214,18 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
     refs = useRef(new Map<string, GrantRef>()),
     generation = useRef(0)
   const [patientId, setPatientId] = useState('')
+  const [teamCode,setTeamCode]=useState('')
   const [invitation, setInvitation] = useState('')
   useEffect(() => {
     const check = () => {
+      const teamInvite = /^#equipo=([0-9]{6})$/.exec(location.hash)
+      if (teamInvite) {
+        history.replaceState(null, '', location.pathname)
+        setTeamCode(teamInvite[1])
+        setDialog(undefined)
+        setView('team')
+        return
+      }
       const code = invitationCode(location.hash.slice(1))
       if (code) {
         history.replaceState(null, '', location.pathname)
@@ -593,7 +602,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
             <IconDoc />
             PRESVET
           </button>
-          <button aria-pressed={view === 'team'} onClick={() => setView('team')}>
+          <button aria-pressed={view === 'team'} onClick={() => {setTeamCode('');setView('team')}}>
             <IconToday />
             Equipo
           </button>
@@ -622,7 +631,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
               <p>{status}</p>
             )
           ) : view === 'team' ? (
-            <Team uid={user.uid} />
+            <Team key={user.uid+teamCode} uid={user.uid} name={user.name} clinic={brand} initialCode={teamCode} />
           ) : view === 'management' ? (
             <>
               <h1>Gestión</h1>
@@ -659,7 +668,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
                     y sincronizar las citas.
                   </p>
                   <p>
-                    Tu identificador para las familias es <b>{user.alias ?? user.uid}</b>
+                    Las familias pueden buscarte por <b>{user.alias ? '@' + user.alias : user.name}</b>
                   </p>
                   <p>Guarda la clave de recuperación en Ajustes antes de restablecer tu contraseña.</p>
                   <div className="line">
@@ -1008,7 +1017,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
               <>
                 <Brand label={brand} />
                 <p>
-                  Identificador para los dueños · <b>{user.alias ?? user.uid}</b>
+                  Nombre o alias para las familias · <b>{user.alias ? '@' + user.alias : user.name}</b>
                 </p>
                 <details>
                   <summary>Clave de recuperación del archivo</summary>

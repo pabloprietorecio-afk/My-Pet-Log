@@ -122,7 +122,7 @@ function Detail({ k, c, close }: { k: Key; c: Counts; close: () => void }) {
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
   const matches = rows.filter((a) =>
-    normalize([a.name, a.email, a.alias, a.clinic, a.ref].join(' ')).includes(normalize(query.trim())),
+    normalize([a.name, a.email, a.alias, a.clinic].join(' ')).includes(normalize(query.trim())),
   )
   const parts = breakdown(c, k),
     total = parts[0][1] + parts[1][1]
@@ -194,7 +194,7 @@ function Detail({ k, c, close }: { k: Key; c: Counts; close: () => void }) {
               {rows.length > 0 &&
                 k !== 'anonymous' &&
                 (rows[0].email === undefined ? (
-                  <p>La actualización de Firebase está pendiente. Por ahora solo se muestran referencias.</p>
+                  <p>La actualización de Firebase está pendiente. Algunos datos de cuenta aún no están disponibles.</p>
                 ) : (
                   <label className="account-search">
                     Buscar en las cuentas cargadas
@@ -210,7 +210,7 @@ function Detail({ k, c, close }: { k: Key; c: Counts; close: () => void }) {
               {matches.map((a) => (
                 <div key={a.ref} className="account-row">
                   <b className="account-name">
-                    {a.name || a.email || (a.alias ? '@' + a.alias : '#' + a.ref)}
+                    {a.name || a.email || (a.alias ? '@' + a.alias : 'Cuenta sin nombre')}
                   </b>
                   {a.name && a.email && <div className="account-email">{a.email}</div>}
                   {a.alias && <small>@{a.alias}</small>}

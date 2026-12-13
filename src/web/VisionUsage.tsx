@@ -95,7 +95,7 @@ export function VisionUsage({ backend }: { backend: Functions }) {
               <tbody>
                 {report.accounts.map((r) => (
                   <tr key={r.uid}>
-                    <td>{r.email || r.uid}</td>
+                    <td>{r.email || 'Cuenta sin correo'}</td>
                     <td>{r.success || 0}</td>
                     <td>{r.failed || 0}</td>
                     <td>{r.input || 0}</td>

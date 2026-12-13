@@ -54,3 +54,11 @@ Verificar con plantilla original y entorno autorizado, contrastar códigos del c
 - [Información, manuales y canales autonómicos del MAPA](https://www.mapa.gob.es/es/ganaderia/temas/sanidad-animal-higiene-ganadera/higiene-de-la-produccion-primaria-ganadera/medicamentos-veterinarios/presvet)
 - [Manual veterinario, apartados de registro mediante archivo](https://www.mapa.gob.es/dam/mapa/contenido/ganaderia/temas/sanidad-animal-e-higiene-ganadera/higiene-ganadera/presvet/mu-veterinario_mar2025_1109.pdf)
 - [Real Decreto 666/2023, art. 39 y anexo IV](https://www.boe.es/eli/es/rd/2023/07/18/666/con)
+
+## Equipos profesionales
+
+Antes de publicar los clientes, desplegar desde la raíz con `firebase deploy --config firebase/firebase.json --only functions:clinicTeam` en el proyecto de Mimuko. Con credenciales administrativas del mismo proyecto ejecutar `node firebase/functions/index-teams.mjs` una vez para indexar los miembros antiguos. Se puede repetir. El índice solo sirve para localizar equipos. El acceso sigue dependiendo del documento de miembro y de la cuenta profesional verificada. Las reservas existentes conservan sus rutas.
+
+La web y Android comparten la agenda de salas. El equipo propio usa el nombre de la clínica hasta que el responsable lo personaliza. Cada invitación aparece en la cuenta destinataria y dura 24 horas. Crear otra para el mismo correo y equipo reemplaza la anterior. El correo y WhatsApp se abren para que el responsable confirme el envío. El enlace y el QR abren la web. En Android se puede aceptar desde Agenda del equipo sin escanear ni copiar nada. Para limpiar registros caducados se puede activar TTL sobre el campo expires de clinicTeamInvites.
+
+Para verificar la función con el emulador local de Firestore en 127.0.0.1:8080, ejecutar `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node --test firebase/functions/teams.integration.mjs`.
