@@ -136,8 +136,8 @@ export function AccessForm({
             <br /> en un solo lugar.
           </h1>
           <p>
-            Gestiona la clínica desde el navegador, sin instalar nada. Las citas de las fichas compartidas
-            también aparecen en la agenda de las familias.
+            Gestiona tu clínica desde la web o instala la app de Mimuko en tu móvil. Las fichas compartidas y
+            sus citas se sincronizan automáticamente entre la web y la app.
           </p>
           <Preview />
         </div>
