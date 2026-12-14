@@ -123,3 +123,55 @@ run('Acceso clínico real contra emuladores',()=>{
   }finally{await owner.logout();await vet.logout()}
  },60000)
 })
+
+run('Archivo profesional entre web y Android',()=>{
+ it('sincroniza fichas privadas, agenda, fotos grandes y ediciones offline sin cruzar cuentas',async()=>{
+   const {Archive}=await import('../src/web/archive')
+   const {syncPatients}=await import('../src/clinic/privateSync')
+   const {professionalCases,createProfessionalPatient,appendProfessionalNote,updateProfessionalPatient}=await import('../src/data/professional')
+   const session=new Map<string,string>()
+   vi.stubGlobal('sessionStorage',{getItem:(k:string)=>session.get(k),setItem:(k:string,v:string)=>session.set(k,v),removeItem:(k:string)=>session.delete(k)})
+   const vet=create('vet','mimuko-clinic-vet')
+   try{
+    const user=await vet.login('vet@example.invalid',password)
+    const web=await Archive.unlock(user,password)
+    const id=await web.addPatient({name:'Luna web',species:'dog',ownerName:'Test'})
+    const read=async()=> (await web.list()).patients.get(id)!
+    const visit={reason:'Consulta',findings:'',plan:'Revisión',assessment:'',followup:'2031-02-04',followupTime:'10:00'}
+    await web.save(await read(),visit)
+    Archive.clear(user.uid)
+    expect(await Archive.resume(user)).toBeNull()
+    await expect(Archive.unlock(user,'wrong')).rejects.toThrow('recovery')
+    const mobile=await Archive.unlock(user,password)
+    const sync=async()=>syncPatients(mobile,user,(await mobile.list(true)).patients,()=>true)
+    expect(await sync()).toEqual([])
+    const first=(await professionalCases(user.uid)).find(c=>c.snapshot.pet.id===id)!
+    expect(first.notes[0]).toMatchObject(visit)
+    expect(await professionalCases('other')).not.toContainEqual(first)
+    const fields={name:'Luna móvil',species:'cat' as const,sex:'female' as const,allergies:[],conditions:[]}
+    const local=await createProfessionalPatient(fields,[],user.uid)
+    await appendProfessionalNote(local,{...visit,author:user.name,clinic:user.clinic})
+    const row=(await phone.db.professionalCases.get(local))!
+    const photo='data:image/jpeg;base64,'+'a'.repeat(780000)
+    await phone.db.professionalCases.update(local,{snapshot:{...row.snapshot,pet:{...row.snapshot.pet,photo}}})
+    expect(await sync()).toEqual([])
+    expect(await sync()).toEqual([])
+    const online=(await web.list()).patients
+    expect(online.size).toBe(2)
+    expect(online.get(row.snapshot.pet.id)?.notes).toHaveLength(1)
+    expect(online.get(row.snapshot.pet.id)?.snapshot.pet.photo===photo).toBe(true)
+    const patient=await read()
+    await web.save(patient,{...visit,reason:'Cita cambiada'},patient.notes[0])
+    await updateProfessionalPatient(first.id,{...fields,name:'Cambio en móvil'})
+    expect(await sync()).toEqual([])
+    expect((await read()).snapshot.pet.name).toBe('Cambio en móvil')
+    expect((await phone.db.professionalCases.get(first.id))!.notes[0].reason).toBe('Cita cambiada')
+    await web.updatePortrait(await read(),'blue')
+    await updateProfessionalPatient(first.id,{...fields,name:'Sin conexión'})
+    expect(await sync()).toEqual([expect.stringContaining('ambos dispositivos')])
+    expect((await read()).snapshot.pet.name).toBe('Cambio en móvil')
+    expect((await phone.db.professionalCases.get(first.id))!.snapshot.pet.name).toBe('Sin conexión')
+    expect((await professionalCases(user.uid)).filter(c=>c.cloud)).toHaveLength(2)
+   }finally{await vet.logout();vi.unstubAllGlobals()}
+ },60000)
+})

@@ -62,3 +62,19 @@ Antes de publicar los clientes, desplegar desde la raíz con `firebase deploy --
 La web y Android comparten la agenda de salas. El equipo propio usa el nombre de la clínica hasta que el responsable lo personaliza. Cada invitación aparece en la cuenta destinataria y dura 24 horas. Crear otra para el mismo correo y equipo reemplaza la anterior. El correo y WhatsApp se abren para que el responsable confirme el envío. El enlace y el QR abren la web. En Android se puede aceptar desde Agenda del equipo sin escanear ni copiar nada. Para limpiar registros caducados se puede activar TTL sobre el campo expires de clinicTeamInvites.
 
 Para verificar la función con el emulador local de Firestore en 127.0.0.1:8080, ejecutar `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node --test firebase/functions/teams.integration.mjs`.
+
+## Sincronización de pacientes en Android
+
+Al entrar desde Acceso profesional, Android abre el archivo cifrado de esa misma cuenta. Una sesión de Firebase restaurada puede no tener la clave del archivo. En ese caso, usa «Desbloquear y sincronizar» en Pacientes. Si la contraseña cambió, se necesita la clave de recuperación de la web. El teléfono no guarda la contraseña.
+
+Con Pacientes abierto, la app comprueba los cambios cada 30 segundos, al recuperar la conexión y al volver al primer plano. Tras guardar en el móvil, programa el envío en aproximadamente un segundo. «Sincronizar ahora» fuerza una lectura completa. Las fichas descargadas permanecen en la base local de la aplicación para trabajar sin conexión. Cerrar sesión oculta las fichas de esa cuenta y limpia la clave de sesión. El borrado local no se ofrece para fichas de la clínica. Para exportarlas, usa la selección de pacientes y la exportación cifrada profesional.
+
+Las altas nuevas con cuenta se asignan a ese profesional. Las fichas locales anteriores y las copias importadas carecen de identidad verificable. Para incorporarlas, pulsa «Seleccionar fichas», marca solo copias locales de esa clínica, pulsa «Sincronizar seleccionadas» y comprueba la cuenta. Las compartidas conservan sus propios permisos. No se emparejan por nombre, raza o teléfono. Dos altas independientes del mismo animal pueden requerir revisión.
+
+Se conserva el identificador de paciente y de cada consulta. Cada escritura comprueba la revisión cifrada de Firestore en una transacción. Si ambos dispositivos cambian la misma consulta o la misma ficha, el aviso indica el paciente pendiente. Conserva una exportación antes de conciliar las dos versiones. No se impone la hora de un dispositivo sobre la del otro. Un archivo demasiado grande permanece local y se indica en el estado. Actualiza también la web para que pueda recomponer historiales y fotografías grandes divididos en partes.
+
+La prueba tests/clinic-phone.mjs utiliza dos contextos independientes de Chromium y los emuladores locales. Con las dependencias de las pruebas clínicas instaladas, ejecútala desde la raíz con los mismos valores de CHROME_PATH y MIMUKO_TEST_ADMIN_DIR y los emuladores vacíos.
+
+```sh
+firebase/test/node_modules/.bin/firebase emulators:exec --project demo-petlog --config firebase/firebase.json --only firestore,auth "node firebase/test/clinic-fixtures.mjs && node tests/clinic-phone.mjs"
+```

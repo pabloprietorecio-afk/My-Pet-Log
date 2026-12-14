@@ -59,7 +59,7 @@ const demo = import.meta.env.DEV && import.meta.env.VITE_CLINIC_EMULATOR === 'tr
 const access = new ClinicalAccess(
   'vet',
   demo ? { apiKey: 'demo-key', projectId: 'demo-petlog', appId: 'demo' } : undefined,
-  { session: true, emulator: demo ? { auth: '127.0.0.1:9099', firestore: '127.0.0.1:8080' } : undefined },
+  { session: !isNative(), emulator: demo ? { auth: '127.0.0.1:9099', firestore: '127.0.0.1:8080' } : undefined },
 )
 const today = () => toLocalDate(new Date())
 const pretty = (date: string) =>
@@ -80,7 +80,7 @@ function App() {
       } catch {
         /* La cuenta se volverá a validar al entrar. */
       }
-      await access.logout().catch(() => {})
+      if (!isNative()) await access.logout().catch(() => {})
       setSession(null)
     })()
   }, [])

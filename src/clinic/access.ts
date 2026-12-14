@@ -1,6 +1,6 @@
 import {professionalAlias} from './alias'
 import {initializeApp,getApps,type FirebaseApp,type FirebaseOptions} from 'firebase/app'
-import {initializeAuth,browserSessionPersistence,getAuth,signInAnonymously,EmailAuthProvider,linkWithCredential,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
+import {onAuthStateChanged,reauthenticateWithCredential,initializeAuth,browserSessionPersistence,getAuth,signInAnonymously,EmailAuthProvider,linkWithCredential,indexedDBLocalPersistence,browserLocalPersistence,inMemoryPersistence,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithEmailAndPassword,signOut,getIdTokenResult,connectAuthEmulator,type Auth} from 'firebase/auth'
 import {getFirestore,connectFirestoreEmulator,collection,doc,getDoc,getDocs,query,where,orderBy,startAt,endAt,limit,runTransaction,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,type Firestore,type DocumentReference} from 'firebase/firestore/lite'
 import {FIREBASE_CONFIG} from '../sync/config'
 import {importKeys,recordId,newRawKey,randomToken,seal,open} from '../sync/crypto'
@@ -176,6 +176,16 @@ export class ClinicalAccess {
   await signInWithEmailAndPassword(this.auth,email.trim(),password)
   try{return await this.identity()}catch(e){await signOut(this.auth);throw e}
  }
+ watchReader(callback:(uid?:string)=>void){
+  return onAuthStateChanged(this.auth,u=>callback(u?.uid))
+ }
+ currentReader(){return this.role==='vet'?this.auth.currentUser?.uid:undefined}
+ async verifyPassword(password:string){
+  const u=this.auth.currentUser
+  if(this.role!=='vet'||!u?.email)throw deny()
+  await reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,password))
+  return this.identity()
+ }
  async professionalSession(){
   await this.auth.authStateReady()
   return this.auth.currentUser?this.identity():null
@@ -313,4 +323,6 @@ export class ClinicalAccess {
 }
 let owner:ClinicalAccess|undefined,vet:ClinicalAccess|undefined
 export function ownerAccess(){if(!CLINIC_ENABLED)throw deny();return owner??=new ClinicalAccess('owner')}
-export function vetAccess(){if(!CLINIC_ENABLED)throw deny();return vet??=new ClinicalAccess('vet')}
+export function vetAccess(){if(!CLINIC_ENABLED)throw deny();if(import.meta.env.DEV && import.meta.env.VITE_CLINIC_EMULATOR==='true')
+  return vet??=new ClinicalAccess('vet',{apiKey:'demo-key',projectId:'demo-petlog',appId:'demo'},{emulator:{auth:'127.0.0.1:9099',firestore:'127.0.0.1:8080'}})
+ return vet??=new ClinicalAccess('vet')}

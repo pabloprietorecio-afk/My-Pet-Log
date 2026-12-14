@@ -200,7 +200,6 @@ try {
   await pc.getByText('Pacientes · 2', { exact: true }).waitFor()
   console.log('OK: invitación del dueño y cita compartida sin vincular móvil')
   await pc.close()
-  await deleteApp(app)
   console.log('OK: registro, correo verificado, ficha, cita, segundo navegador y recuperación sin móvil')
   const code = await page.evaluate(async () => {
     const { ClinicalAccess, grantCode } = await import('/src/clinic/access.ts')
@@ -456,7 +455,15 @@ try {
   await page.route('http://127.0.0.1:5001/**/clinicTeam', async route => {
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'}
     if(route.request().method()==='OPTIONS')return route.fulfill({headers,status:204})
-    const {action}=route.request().postDataJSON().data
+    const {action,team,date,staff,room,time}=route.request().postDataJSON().data
+    // The client reloads slots from Firestore after a successful reservation.
+    // Reproduce that side effect in the local emulator, not just the HTTP response.
+    if(action==='reserve'){
+      assert.equal(team,'mimuko-test-vet')
+      await require('firebase-admin/firestore').getFirestore(app)
+        .doc('clinicTeams/'+team+'/days/'+date+'/slots/'+room+'-'+time).set({staff,room,time})
+      return route.fulfill({headers,json:{result:{}}})
+    }
     const result=action==='invite'?{code:'432165'}:{teams:[{id:'mimuko-test-vet',name:'Clínica de prueba',owner:'Profesional vet'}],pending:[]}
     return route.fulfill({headers,json:{result}})
   })
@@ -474,6 +481,7 @@ try {
   await page.getByLabel('Inicio', { exact: true }).fill('13:30')
   await button('Reservar sala').click()
   await button('Liberar').waitFor()
+  await deleteApp(app)
   await button('Gestión').click()
   await button('Reabrir').waitFor()
   await button('Agenda').click()

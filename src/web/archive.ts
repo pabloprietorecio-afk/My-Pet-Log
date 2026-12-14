@@ -5,6 +5,9 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
+  where,
+  type Timestamp,
   getFirestore,
   runTransaction,
   serverTimestamp,
@@ -25,8 +28,14 @@ import type { ClinicalConsultation, ConsultationInput, GrantRef, VetIdentity } f
 import type { Pet } from '../domain/types'
 import type { Patient } from './agenda'
 
+import type { ClinicalSnapshot } from '../domain/clinicalSnapshot'
+
+// Kept inside the encrypted patient so older clients preserve it when changing a portrait.
+type Details = Omit<ClinicalSnapshot, 'pet'> & Pick<Pet, 'photo' | 'passport'>
+type Parts = { count: number; token: string }
+type ArchivedPet = Pet & { clinicalDetails?: Details | Parts }
 type Entry =
-  | { type: 'patient'; pet: Pet; linkedId?: string }
+  | { type: 'patient'; pet: ArchivedPet; linkedId?: string }
   | { type: 'note'; petId: string; note: ClinicalConsultation }
   | { type: 'invite' | 'directory'; ref: GrantRef }
 const enc = new TextEncoder()
@@ -209,27 +218,106 @@ export class Archive {
     const id = entry.type === 'patient' ? entry.pet.id : entry.type === 'note' ? entry.note.id : entry.ref.id
     return recordId(this.keys, entry.type, id)
   }
-  private async put(entry: Entry, revision?: string) {
+  private async put(entry: Entry, revision?: string, parts: { ref: DocumentReference; box: Box }[] = []) {
     const id = await this.rid(entry)
     const target = doc(this.root, 'records', id)
     const box = await seal(this.keys, { uid: this.user.uid, entry })
+    if (box.ct.length >= 1000000) throw Error('capacity')
     if (entry.type === 'note' || entry.type === 'patient') {
       await runTransaction(this.root.firestore, async (tx) => {
         const prev = await tx.get(target)
         if (prev.data()?.iv !== revision) throw Error('conflict')
+        for (const part of parts) tx.set(part.ref, write(this.user.uid, part.box))
         tx.set(target, write(this.user.uid, box))
       })
     } else await setDoc(target, write(this.user.uid, box))
     return box.iv
   }
+  get ownerId() {
+    return this.user.uid
+  }
+
+  private async partRefs(id: string, count: number) {
+    if (!Number.isInteger(count) || count < 1 || count > 40) throw Error('capacity')
+    const root = await space(this.user, 'history:')
+    await ensureOwner(root, this.user.uid)
+    const prefix = await recordId(this.keys, 'history', id)
+    return Array.from({ length: count }, (_, i) => doc(root, 'records', prefix + '-' + i))
+  }
+
+  private async unpack({ clinicalDetails, ...pet }: ArchivedPet): Promise<ClinicalSnapshot> {
+    let details: Details | undefined
+    if (clinicalDetails && 'token' in clinicalDetails) {
+      const { count, token } = clinicalDetails
+      const refs = await this.partRefs(pet.id, count)
+      const strings = await Promise.all(
+        refs.map(async (ref, index) => {
+          const snap = await getDoc(ref)
+          const part = await open<{ id: string; token: string; index: number; text: string }>(
+            this.keys,
+            snap.data() as Box,
+          )
+          if (part.id !== pet.id || part.index !== index || part.token !== token) throw Error('conflict')
+          return part.text
+        }),
+      )
+      details = JSON.parse(strings.join(''))
+    } else details = clinicalDetails
+    if (details) {
+      const { photo, passport, ...history } = details
+      return { ...history, pet: { ...pet, photo: photo ?? pet.photo, passport: passport ?? pet.passport } }
+    }
+    return {
+      format: 'mimuko-clinical-v1',
+      exportedAt: pet.updatedAt,
+      pet,
+      events: [],
+      types: [],
+      treatments: [],
+      doseLogs: [],
+      healthItems: [],
+    }
+  }
+
+  async writePatient(snapshot: ClinicalSnapshot, revision?: string, linkedId?: string) {
+    const { pet, ...history } = snapshot
+    const details: Details = { ...history, photo: pet.photo, passport: pet.passport }
+    const text = JSON.stringify(details)
+    const parts: { ref: DocumentReference; box: Box }[] = []
+    let stored: ArchivedPet = { ...pet, clinicalDetails: history }
+    // Avoid exceeding Firestore's encrypted document size. Publish all parts and
+    // the manifest atomically, guarded by the same revision as the profile.
+    if (enc.encode(JSON.stringify(stored)).length > 600000) {
+      const token = randomToken()
+      const count = Math.ceil(text.length / 150000)
+      const refs = await this.partRefs(pet.id, count)
+      stored = { ...pet, photo: undefined, passport: undefined, clinicalDetails: { count, token } }
+      for (const [index, ref] of refs.entries()) {
+        const box = await seal(this.keys, {
+          id: pet.id,
+          index,
+          token,
+          text: text.slice(index * 150000, (index + 1) * 150000),
+        })
+        if (box.ct.length >= 1000000) throw Error('capacity')
+        parts.push({ ref, box })
+      }
+      if (parts.reduce((n, x) => n + x.box.ct.length, 0) > 8500000) throw Error('capacity')
+    }
+    return this.put({ type: 'patient', pet: stored, linkedId }, revision, parts)
+  }
+
+  writeNote(petId: string, note: ClinicalConsultation, revision?: string) {
+    return this.put({ type: 'note', petId, note }, revision)
+  }
   async pair(patient: Patient, other?: Patient) {
     if (!patient.privateCase || other?.privateCase) throw Error('private')
-    await this.put({ type: 'patient', pet: patient.snapshot.pet, linkedId: other?.ref.id }, patient.version)
+    await this.writePatient(patient.snapshot, patient.version, other?.ref.id)
   }
   async updatePortrait(patient: Patient, avatarStyle?: string) {
     if (!patient.privateCase) throw Error('private')
     const pet = { ...patient.snapshot.pet, avatarStyle, updatedAt: new Date().toISOString() }
-    await this.put({ type: 'patient', pet, linkedId: patient.linkedId }, patient.version)
+    await this.writePatient({ ...patient.snapshot, pet }, patient.version, patient.linkedId)
   }
   async addPatient(
     fields: Pick<
@@ -274,17 +362,40 @@ export class Archive {
     )
     return { id, iv }
   }
-  async list() {
-    const rows = await getDocs(collection(this.root, 'records'))
+  // Archive records are never deleted (Firestore rules). Every write has a server
+  // timestamp. Keep the cursor in memory only, and include ties at the boundary.
+  private cursor?: Timestamp
+  private cache = new Map<string, { entry: Entry; iv: string; snapshot?: ClinicalSnapshot }>()
+  async list(incremental = false) {
+    const records = collection(this.root, 'records')
+    const since = incremental ? this.cursor : undefined
+    const rows = await getDocs(since ? query(records, where('u', '>=', since)) : records)
+    const cache = since
+      ? new Map(this.cache)
+      : new Map<string, { entry: Entry; iv: string; snapshot?: ClinicalSnapshot }>()
+    let cursor = since
     const patients = new Map<string, Patient>(),
       invites: GrantRef[] = [],
       directories: GrantRef[] = []
     const notes: { petId: string; note: ClinicalConsultation }[] = []
     for (const row of rows.docs) {
-      if (['archive-v1', 'proof-v1'].includes(row.id)) continue
-      const data = row.data() as Box
+      const data = row.data() as Box & { u: Timestamp }
+      if (data.u && (!cursor || data.u > cursor)) cursor = data.u
+      if (['archive-v1', 'proof-v1'].includes(row.id) || cache.get(row.id)?.iv === data.iv) continue
       const { uid, entry } = await open<{ uid: string; entry: Entry }>(this.keys, data)
       if (uid !== this.user.uid || row.id !== (await this.rid(entry))) throw Error('invalid')
+      cache.set(row.id, {
+        entry,
+        iv: data.iv,
+        snapshot: entry.type === 'patient' ? await this.unpack(entry.pet) : undefined,
+      })
+    }
+    if (incremental) {
+      this.cursor = cursor
+      this.cache = cache
+    }
+    for (const data of cache.values()) {
+      const { entry } = data
       if (entry.type === 'patient') {
         const { pet } = entry
         patients.set(pet.id, {
@@ -294,16 +405,7 @@ export class Archive {
           version: data.iv,
           expiresAt: Infinity,
           notes: [],
-          snapshot: {
-            format: 'mimuko-clinical-v1',
-            exportedAt: pet.updatedAt,
-            pet,
-            events: [],
-            types: [],
-            treatments: [],
-            doseLogs: [],
-            healthItems: [],
-          },
+          snapshot: data.snapshot!,
         })
       } else if (entry.type === 'note')
         notes.push({ petId: entry.petId, note: { ...entry.note, revision: data.iv } })
