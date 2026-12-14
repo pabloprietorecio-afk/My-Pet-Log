@@ -7,9 +7,9 @@ import {openExternal} from '../platform/files'
 import {IconChat,IconClose,IconRefresh} from './icons'
 
 export function WhatsAppClinic(){
- const [number,setNumber]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
+ const [number,setNumber]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[configured,setConfigured]=useState(true)
  async function update(){
-  try{const state=await whatsapp('status');setNumber(state.number??'');setMessage(!state.number||state.template==='APPROVED'?'':state.template==='REJECTED'?'Meta ha rechazado la plantilla. Revísala en WhatsApp Manager.':'Plantilla de recordatorio pendiente de aprobación en Meta.')
+  try{const state=await whatsapp('status');setNumber(state.number??'');setConfigured(state.configured!==false);setMessage(state.configured===false&&!state.number?'Los recordatorios automáticos por WhatsApp están pendientes de configuración.':!state.number||state.template==='APPROVED'?'':state.template==='REJECTED'?'Meta ha rechazado la plantilla. Revísala en WhatsApp Manager.':'Plantilla de recordatorio pendiente de aprobación en Meta.')
    await retryReminders()
   }catch{setMessage('No se pudo conectar con el servicio de recordatorios.')}
  }
@@ -24,7 +24,7 @@ export function WhatsAppClinic(){
   finally{setBusy(false)}
  }
  return <section className="health-card"><h2>WhatsApp de la clínica</h2>{number&&<p>{number}</p>}
- <button className="btn" disabled={busy} onClick={()=>void change()}>{number?<IconClose/>:<IconChat/>}{number?'Desconectar número':'Conectar WhatsApp Business'}</button>
+ <button className="btn" disabled={busy||(!number&&!configured)} onClick={()=>void change()}>{number?<IconClose/>:<IconChat/>}{number?'Desconectar número':configured?'Conectar WhatsApp Business':'WhatsApp automático pendiente'}</button>
  <button className="btn" onClick={()=>void update()}><IconRefresh/> Actualizar estado</button>{message&&<p role="status">{message}</p>}<ReminderHistory key={number}/></section>
 }
 export function ReminderChoice({caseId,phone,onChange}:{caseId:string;phone:string;onChange:(phone:string)=>void}){

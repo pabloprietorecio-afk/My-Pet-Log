@@ -12,7 +12,7 @@ Configura las variables de las funciones en Firebase:
 - META_GRAPH_VERSION selecciona la versión de Graph API. El valor predeterminado es v24.0.
 - WHATSAPP_SIGNUP_URL es la URL HTTPS pública de clinicWhatsAppSignup.
 - WHATSAPP_TEMPLATE y WHATSAPP_TEMPLATE_LANG identifican una plantilla con un parámetro de cuerpo. Los valores predeterminados son mimuko_recordatorio_cita y es. Texto propuesto para aprobar en Meta: «Te recordamos tu cita en nuestra clínica el {{1}}. Si necesitas cambiarla, responde a este mensaje.»
-- META_APP_SECRET debe instalarse en Secret Manager con firebase functions:secrets:set META_APP_SECRET.
+- META_APP_SECRET debe instalarse en Secret Manager con firebase functions:secrets:set META_APP_SECRET. De momento Meta no está dada de alta y el secreto no existe: clinicWhatsAppSignup no lo declara (declararlo impediría desplegar el resto de funciones) y responde «pendiente de configuración». Al dar de alta Meta, crear el secreto y volver a declararlo en esa función.
 
 Desde firebase/functions ejecuta npm ci y node --test reminders.test.js. Desde firebase despliega las funciones con firebase deploy --only functions --project petloj-72431. Requiere facturación de Cloud Functions y Cloud Scheduler. Configura TTL sobre expires en clinicWhatsAppTickets para limpiar enlaces caducados.
 
