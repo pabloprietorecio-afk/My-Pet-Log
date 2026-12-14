@@ -50,6 +50,8 @@ type Props = {
   draft: Scan
   onApply: (value: Scan) => void
   professional?: boolean
+  onPicking?: (active: boolean) => void
+  suspended?: boolean
 }
 export function PassportForm(props: Props) {
   const [open, setOpen] = useState(!!props.initial)
@@ -63,13 +65,13 @@ export function PassportForm(props: Props) {
       />
       {open &&
         createPortal(
-          <Reader
+          <div style={props.suspended ? {display:'none'} : undefined}><Reader
             {...props}
             close={() => {
               setOpen(false)
               props.onDismiss?.()
             }}
-          />,
+          /></div>,
           document.body,
         )}
     </>
@@ -78,7 +80,7 @@ export function PassportForm(props: Props) {
 type Page = { serial?: string; selected?: boolean; codes: string[]; file: Attachment; text: string; keep: boolean }
 const clinical: Key[] = ['product', 'manufacturer', 'lot', 'date', 'validUntil', 'nextDate']
 const identity = (Object.keys(labels) as Key[]).filter((k) => !clinical.includes(k))
-function Reader({ current, history = [], draft, onApply, close, professional }: Props & { close: () => void }) {
+function Reader({ current, history = [], draft, onApply, close, professional, onPicking }: Props & { close: () => void }) {
   const [pages, setPages] = useState<Page[]>([])
   const [ai, setAi] = useState<VisionResult>()
   const [consent, setConsent] = useState(false)
@@ -162,7 +164,8 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
   }, [])
 
   async function read(camera: boolean) {
-    const files = await openPhotos(camera)
+    onPicking?.(true)
+    const files = await openPhotos(camera).finally(() => onPicking?.(false))
     if (!files.length || !mounted.current) return
     resetVision()
     setBusy(true)

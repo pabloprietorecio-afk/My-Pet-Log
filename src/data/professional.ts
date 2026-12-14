@@ -1,11 +1,14 @@
-import {importEntries,type Entry} from '../domain/passport'
+import {importEntries,type Entry,type Scan} from '../domain/passport'
 import {repo} from './instance'
 import type {ClinicalSnapshot} from '../domain/clinicalSnapshot'
 import {seedEventTypes} from '../domain/eventTypes'
-import type {Entity,Pet} from '../domain/types'
+import type {Entity,Pet,HealthItem} from '../domain/types'
 import {newId} from '../domain/ids'
 export interface ProfessionalNote {reminderGrant?:string;booking?:boolean;followupTime?:string;reminderPhone?:string;id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
-export interface ProfessionalCase extends Entity {cloud?:import('../clinic/privateSync').ClinicState;snapshot:ClinicalSnapshot;notes:ProfessionalNote[];contact?:{name:string;phone:string};shared?:{reader:string;grantId:string;expiresAt:number;version?:string}}
+const passportProfile = ['name','species','breed','sex','birthDate','ownerName','ownerPhone'] as const
+type PassportProfile = Partial<Pick<Pet,(typeof passportProfile)[number] | 'passport'>>
+export type SharedPassport = {grantId:string; profile:PassportProfile; entries:HealthItem[]}
+export interface ProfessionalCase extends Entity {localPassport?:SharedPassport;cloud?:import('../clinic/privateSync').ClinicState;snapshot:ClinicalSnapshot;notes:ProfessionalNote[];contact?:{name:string;phone:string};shared?:{reader:string;grantId:string;expiresAt:number;version?:string}}
 /** Archivo local separado del diario. No se sincroniza como mascota ni se usa en widgets/voz. */
 export async function professionalCases(uid?:string):Promise<ProfessionalCase[]>{
  return (await repo.db.professionalCases.toArray()).filter(c=>!c.deletedAt&&(!c.cloud||c.cloud.uid===uid)&&(!c.shared||c.shared.reader===uid)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))
@@ -85,4 +88,38 @@ export async function refreshArchivedSnapshot(id:string, grantId:string, previou
   return true
  })
  if(changed)repo.touch()
+}
+
+/** Professional annotations stay local and separate from the owner's renewable snapshot. */
+export function sharedPassportFor(row: ProfessionalCase | undefined, reader: string, grantId: string, now = Date.now()) {
+ if(!row||row.deletedAt||row.shared?.reader!==reader||row.shared.grantId!==grantId||row.shared.expiresAt<=now) return undefined
+ return row.localPassport?.grantId===grantId ? row.localPassport : undefined
+}
+export function passportProfileFor(pet: Pet, local?: SharedPassport): Pet {
+ return local ? {...pet,...local.profile,passport:{...pet.passport,...local.profile.passport}} : pet
+}
+export async function saveSharedPassport(caseId:string,reader:string,grantId:string,scan:Scan){
+ const local=await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
+  const row=await repo.db.professionalCases.get(caseId)
+  if(!row||row.deletedAt||row.shared?.reader!==reader||row.shared.grantId!==grantId||row.shared.expiresAt<=Date.now())
+   throw Error('Share unavailable')
+  const last=sharedPassportFor(row,reader,grantId)
+  const base=row.snapshot.pet
+  const profile:PassportProfile={...last?.profile}
+  for(const key of passportProfile){
+   const next=scan.pet[key]
+   if(next!==undefined) Object.assign(profile,{[key]:next})
+  }
+  if(scan.pet.passport){
+   const changes=Object.fromEntries(Object.entries(scan.pet.passport).filter(([k,v])=>v!==base.passport?.[k as keyof NonNullable<Pet['passport']>]))
+   profile.passport=changes
+  }
+  const entries=[...(last?.entries??[])]
+  entries.push(...importEntries(base.id,[...row.snapshot.healthItems,...entries],scan.entries))
+  const localPassport={grantId,profile,entries}
+  await repo.db.professionalCases.update(caseId,{localPassport})
+  return localPassport
+ })
+ repo.touch()
+ return local
 }

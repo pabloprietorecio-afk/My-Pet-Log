@@ -1264,6 +1264,11 @@ const d: Record<string, string> = {
  "En gatos, el enrofloxacino no debe superar 5 mg/kg al día por riesgo para la retina.": "Nos gatos, a enrofloxacina não deve ultrapassar 5 mg/kg por dia pelo risco para a retina.",
  "El enrofloxacino se usa con cautela en animales en crecimiento; sigue la pauta veterinaria.": "A enrofloxacina usa-se com cautela em animais em crescimento; siga as indicações do veterinário.",
  "Rango orientativo habitual de «{0}» en {1}: {2}–{3} mg/kg por toma. Es solo orientativo; manda la pauta veterinaria.": "Intervalo orientativo habitual de «{0}» em {1}: {2}–{3} mg/kg por toma. É apenas orientativo; valem as indicações do veterinário.",
- "Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?": "Verifique a quantidade, a vírgula decimal e a unidade na receita. Os intervalos da Mimuko são apenas orientativos. Coincidem com as indicações do veterinário?"
+ "Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?": "Verifique a quantidade, a vírgula decimal e a unidade na receita. Os intervalos da Mimuko são apenas orientativos. Coincidem com as indicações do veterinário?",
+ "El pasaporte se guarda en este dispositivo. La ficha del propietario no cambia.": "O passaporte é guardado neste dispositivo. A ficha do tutor não é alterada.",
+ "Guardar pasaporte": "Guardar passaporte",
+ "Pasaporte guardado en este dispositivo.": "Passaporte guardado neste dispositivo.",
+ "Ficha compartida": "Ficha partilhada",
+ "Solo en este dispositivo": "Apenas neste dispositivo",
 }
 export default d
