@@ -24,7 +24,7 @@ try {
   const click = (s) => page.getByText(s, { exact: false }).first().click()
   await click('Soy dueño de una mascota')
   await page.locator('.passport').first().click()
-  const [file] = await Promise.all([page.waitForEvent('filechooser'), click('Galería')])
+  const [file] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Galería', exact: true }).click()])
   await file.setFiles({ name: 'demo.png', mimeType: 'image/png', buffer: await page.screenshot() })
   await click('Incluir en IA visual')
   const button = page.getByRole('button', { name: /Analizar con IA/ })
