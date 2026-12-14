@@ -14,3 +14,49 @@
 .patient-tools .patient-trash{background:#a52431;color:white;min-width:44px;min-height:44px}
 .professional-patient{user-select:none;touch-action:pan-y}
 .professional-patient[aria-pressed=true]{outline:3px solid var(--case-ink);outline-offset:-3px;background:var(--case-tint)}
+
+/* Professional directory: one scrolling surface below the account and title. */
+.clinical-app .patient-screen{padding:8px 10px 6px;gap:4px;overflow:hidden}
+.clinical-app .clinic-nav{padding:4px}
+.clinical-app .clinic-nav button{padding:6px 0;gap:3px}
+.directory-head,.directory-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.directory-head h2{font-size:1.13rem;margin:0}
+.directory-head h2 span,.directory-tabs b{display:inline-block;text-align:center;padding:2px 6px;border-radius:20px;background:var(--primary-soft);color:var(--primary)}
+.directory-head .btn,.directory-tools .btn,.directory-sync .btn{min-height:44px;font-size:.86rem;padding:6px 10px;white-space:normal}
+.directory-tools .btn{color:var(--primary);box-shadow:none;background:transparent}
+.directory-tools .btn.danger{color:#a52431}
+.directory-tools small{font-weight:700;color:var(--muted)}
+.directory-body,.directory-frame{display:flex;flex-direction:column;min-height:0;flex:1}
+.directory-sync{color:var(--primary);font-size:.875rem;overflow-wrap:anywhere;max-height:30%;overflow-y:auto;flex:none}
+.directory-sync summary,.directory-sync>a{cursor:pointer;padding:9px 2px;font-weight:650}
+.directory-sync>a{display:block;color:inherit}
+.directory-sync small{display:block;margin:4px 0}
+.directory-sync .btn{margin:2px 2px 4px 0}
+.directory-frame{position:relative}
+.directory-view{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;flex:1;min-height:0}
+.directory-view::-webkit-scrollbar{display:none}
+.directory-thumb{position:absolute;top:0;right:0;width:4px;border-radius:4px;background:#53929b;pointer-events:none}
+.directory-content{display:flex;flex-direction:column;gap:7px;padding:4px 8px 12px 1px}
+.directory-tabs{display:grid;grid-template-columns:minmax(72px,.8fr) 1.15fr 1.35fr;gap:3px;padding:3px;background:#dcebed;border-radius:14px}
+.directory-tabs button{display:flex;align-items:center;justify-content:center;gap:4px;border:none;border-radius:11px;background:transparent;color:var(--primary);min-height:44px;font-size:.8rem;padding:4px;font-weight:700;overflow-wrap:anywhere}
+.directory-tabs button[aria-pressed=true]{background:var(--primary);color:white}
+.directory-tabs b{background:#ffffffd9}
+.directory-content .professional-patient{padding:8px 10px;min-height:64px;gap:9px;border-radius:13px;border-inline-start-width:3px}
+.directory-content .professional-patient small{font-size:.8rem;line-height:1.4;margin-top:2px}
+.directory-content .shared-patient-actions{padding:0;gap:0;overflow:hidden;background:var(--surface)}
+.directory-content .shared-patient-actions .patient-tools{justify-content:flex-end;padding:0 6px;gap:4px}
+.directory-content .shared-patient-actions .btn{min-height:44px;font-size:.8rem;box-shadow:none;padding:4px 8px}
+.directory-more{flex:none;align-self:center;background:var(--primary);color:white;min-height:44px;padding:6px 18px;font-size:.86rem;border:2px solid white;border-radius:30px;font-weight:700;box-shadow:0 2px 10px #12313c33}
+@media(max-height:500px){
+ .clinical-app .patient-screen{overflow:auto}
+ .directory-body{min-height:210px}
+}
+
+.directory-sync .sheet-title span{white-space:normal;line-height:1.2}
+.directory-sync .sheet{font-size:1rem;color:var(--ink)}
+.directory-sync form{display:grid;gap:12px}
+.directory-sync input{margin-top:6px}
+.directory-content .shared-row{display:flex;align-items:center}
+.directory-content .shared-row .professional-patient{min-width:0;flex:1;border-block:0;border-right:none}
+.shared-options{flex:none;width:44px;min-height:44px;color:var(--primary);background:var(--surface-2);border:0;border-radius:12px;margin-right:5px}
+.shared-options[aria-expanded=true]{background:var(--primary-soft)}

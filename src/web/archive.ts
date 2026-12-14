@@ -176,6 +176,12 @@ export class Archive {
   static clear(uid: string) {
     sessionStorage.removeItem(keyId(uid))
   }
+  // Check only the current professional's encrypted header. Never provision an
+  // archive (ensureOwner/unlock) while deciding whether to show the invitation.
+  static async hasHeader(user: VetIdentity) {
+    const root = await space(user)
+    return (await getDoc(doc(root, 'records', 'archive-v1'))).exists()
+  }
   static async resume(user: VetIdentity) {
     const key = sessionStorage.getItem(keyId(user.uid))
     if (!key) return null

@@ -1,4 +1,5 @@
-import {UnlockArchive,useClinicArchive} from '../../clinic/useClinicArchive'
+import {DirectoryScroll,SyncInvitation} from '../PatientDirectory'
+import {useClinicArchive} from '../../clinic/useClinicArchive'
 import type {VetIdentity} from '../../clinic/access'
 import {Team} from '../../web/Team'
 import {PassportButton,PassportForm} from '../Passport'
@@ -58,7 +59,7 @@ export function Professional(){
  const [restoring,setRestoring]=useState(CLINIC_ENABLED)
  const reader=user?.uid??''
  const sync=useClinicArchive(user)
- const [section,setSection]=useState<'local'|'shared'>('local')
+ const [section,setSection]=useState<'all'|'local'|'shared'>('all')
  const [author,setAuthor]=useState<AuthorDetails>({author:'',clinic:''})
  useEffect(()=>{
    let active=true
@@ -79,7 +80,7 @@ export function Professional(){
    }
    const stop=access.watchReader(uid=>{
      if(!active)return
-     setUser(undefined);setCases(rows=>rows.filter(c=>!c.shared&&!c.cloud));setSelected('');setMarked([]);setNote(null);setNewPatient(false);setEdit(false);setPanel(null);setError('')
+     setUser(undefined);setSection('all');setQuery('');setSelecting(false);setCases(rows=>rows.filter(c=>!c.shared&&!c.cloud));setSelected('');setMarked([]);setNote(null);setNewPatient(false);setEdit(false);setPanel(null);setError('')
      setAuthor({author:'',clinic:''})
      setRestoring(!!uid)
      if(uid)void restore()
@@ -146,6 +147,13 @@ export function Professional(){
    return profile||hits.length?[{item,match:hits[0],historyQuery:profile?'':query}]:[]
   })
  },[cases,query])
+ const sharedCount=cases.filter(isShared).length
+ const sharedPatients:typeof patients=[], ownPatients:typeof patients=[]
+ for(const row of patients)(isShared(row.item)?sharedPatients:ownPatients).push(row)
+ const showShared=section!=='local'||!!query.trim()
+ const showOwn=section!=='shared'||!!query.trim()
+ const count=(showShared?sharedPatients.length:0)+(showOwn?ownPatients.length:0)
+ const [optionsFor,setOptionsFor]=useState('')
  const [marked,setMarked]=useState<string[]>([]),[selecting,setSelecting]=useState(false),[exporting,setExporting]=useState(false)
  function toggle(id:string){setSelecting(true);setMarked(ids=>ids.includes(id)?ids.filter(k=>k!==id):[...ids,id])}
  function leaveSelection(){setMarked([]);setSelecting(false)}
@@ -225,7 +233,7 @@ export function Professional(){
  return <div className="app clinical-app">
  <header className="topbar">{c?<button className="icon-btn" onClick={()=>{setSelected('');setError('')}} aria-label={tl('Volver')}><IconBack/></button>:<Link to="/perfiles" className="icon-btn" aria-label={tl('Cambiar de perfil')}><IconGear/></Link>}<h1>{tl('Mimuko Profesional')}</h1></header>
  {!c&&<nav className="clinic-nav" aria-label={tl('Mimuko Profesional')}>
-   <button aria-pressed={!panel} onClick={()=>{setPanel(null);setQuery('')}}><IconPaw/>{tl('Pacientes')}</button>
+   <button aria-pressed={!panel} onClick={()=>{setPanel(null);setSection('all');setQuery('')}}><IconPaw/>{tl('Pacientes')}</button>
    <button onClick={()=>{setPanel('Agenda');setFilter('')}}><IconToday/>{tl('Agenda')}</button>
    <button onClick={()=>{setPanel('Consultas');setFilter('')}}><IconDoc/>{tl('Consultas')}</button>
    <button onClick={()=>setPanel('Gestión')}><IconGear/>{tl('Gestión')}</button>
@@ -253,27 +261,50 @@ export function Professional(){
      })()}
    </>}
  </Sheet>}
- <main className="screen"><div className="health-scroll">
- <PassportButton onClick={()=>{setScanOpen(true);setNewPatient(true)}} detail={c?c.snapshot.pet.name:tl('Dar de alta con una foto')}/>
+ <main className={'screen'+(c?'':' patient-screen')}>
+ {!c&&<div className="directory-head">
+   <h2>{tl('Pacientes')} <span aria-live="polite">{cases.length}</span></h2>
+   <button className="btn primary" onClick={()=>setNewPatient(true)}><IconPlus/>{tl('Nuevo paciente')}</button>
+ </div>}
+ <div className={c?'health-scroll':'directory-body'}>
+ {c&&<> <PassportButton onClick={()=>{setScanOpen(true);setNewPatient(true)}} detail={c.snapshot.pet.name}/>
  <section className={"health-card clinical-hero" +(c?" case-card case-local":"")}>{c&&<Avatar pet={c.snapshot.pet}/>}<h2>{c?c.snapshot.pet.name:tl('Pacientes')}</h2>{c&&<p>{[speciesLabel(c.snapshot.pet.species,c.snapshot.pet.speciesName),c.snapshot.pet.breed].filter(Boolean).join(' · ')}</p>}<p className="hint">{c?c.cloud?'Archivo de la clínica':<><CaseBadge/> Solo en este dispositivo</>:'Busca por paciente, medicamento o cualquier palabra del historial.'}</p>{c&&<p>{tl('Datos recibidos el {0}',formatDateTime(c.snapshot.exportedAt))}</p>}</section>
  {c&&<OwnerContact caseId={c.id}/>}
  {c&&<ImportReport target={c.id} name={c.snapshot.pet.name} professional/>}
- {CLINIC_ENABLED&&(!c||c.cloud)&&<section className="pro-box"><b>Archivo de la clínica</b>
- {user?<><small role="status">{sync.status||'Comprobando archivo…'}</small>
- {sync.locked?<UnlockArchive user={user} done={sync.retry}/>:<button type="button" onClick={sync.retry}>Sincronizar ahora</button>}
- {!c&&cases.some(x=>!x.shared&&!x.cloud)&&<small>Para añadir fichas anteriores, usa «Seleccionar fichas» y «Sincronizar seleccionadas».</small>}</>:<Link to="/profesional/directo">Iniciar sesión para sincronizar</Link>}<button type="button" onClick={()=>location.assign('./clinica.html')}>Abrir clínica en la nube</button></section>}
+ </>}
+ {CLINIC_ENABLED&&(!c||c.cloud)&&<div className="directory-sync">
+ {user?<>{sync.locked?<><small role="status">{sync.status}</small>
+ <SyncInvitation key={reader} user={user} offer={sync.offerSync} done={sync.retry}/></>:
+ <details><summary><span role="status">{sync.status||'Comprobando archivo…'}</span></summary>
+ <button className="btn" type="button" onClick={sync.retry}>Sincronizar ahora</button>
+ <button className="btn" type="button" onClick={()=>location.assign('./clinica.html')}>Abrir clínica en la nube</button>
+ {!c&&cases.some(x=>!x.shared&&!x.cloud)&&<small>Para añadir fichas anteriores, usa «Seleccionar fichas» y «Sincronizar seleccionadas».</small>}</details>}</>:<Link to="/profesional/directo">Iniciar sesión para sincronizar</Link>}</div>}
+ {!c?<DirectoryScroll reset={JSON.stringify([section,query,reader])} count={count}>
  {!c&&!!due.length&&<details className="pro-box"><summary>Citas de hoy y anteriores · {due.length}</summary>{due.map(n=><div key={n.caseId+n.id} className="pro-row"><span>{n.followup} {n.followupTime} · {n.patient} · {n.reason}</span><button onClick={()=>{setSelected(n.caseId);setNote(cases.find(x=>x.id===n.caseId)?.notes.find(x=>x.id===n.id)??null)}}>Revisar</button></div>)}</details>}
- {!c?<><label className="field"><span className="lbl">{tl('Buscar pacientes o consultas')}</span><DictateField value={query} onChange={setQuery} placeholder={tl('Nombre, medicamento o palabra')}/></label>
- <div className="case-tabs" role="group" aria-label="Tipo de ficha">{(['local','shared'] as const).map(key=><button key={key} aria-pressed={section===key} className={'btn case-'+key} onClick={()=>{setSection(key);setQuery('')}}>{key==='local'&&user?'Mis pacientes':<CaseBadge shared={key==='shared'} plural/>}</button>)}</div>
- <div className="patient-tools"><button className="btn" onClick={()=>selecting?leaveSelection():setSelecting(true)}>{selecting?<Actions.IconClose/>:<Actions.IconCheck/>}{selecting?'Cancelar selección':'Seleccionar fichas'}</button>
+ <DictateField aria-label={tl('Buscar pacientes o consultas')} value={query} onChange={setQuery} placeholder={tl('Nombre, medicamento o palabra')}/>
+ <div className="directory-tabs" role="group" aria-label="Tipo de ficha">
+ {([['all','Todos',cases.length],['local',user?'Mis pacientes':'Fichas locales',cases.length-sharedCount],['shared','Fichas compartidas',sharedCount]] as const).map(([key,label,total])=>
+   <button key={key} aria-pressed={(query.trim()?'all':section)===key} onClick={()=>{setOptionsFor('');setSection(key);setQuery('')}}>
+     <span>{label}</span> <b>{total}</b>
+   </button>)}
+ </div>
+ <div className="patient-tools directory-tools">
+ <small role="status">{query.trim()?'Resultados · '+count+' de '+cases.length:count===1?'1 paciente':count+' pacientes'}</small>
+ <button className="btn" onClick={()=>selecting?leaveSelection():setSelecting(true)}>{selecting?<Actions.IconClose/>:<Actions.IconCheck/>}{selecting?'Cancelar selección':'Seleccionar fichas'}</button>
  {selecting&&<><b aria-live="polite">{marked.length} seleccionadas</b>{user&&!sync.locked&&marked.length>0&&cases.filter(x=>marked.includes(x.id)).every(x=>!x.cloud&&!x.shared)&&<button className="btn" disabled={busy} onClick={()=>void migrate()}>Sincronizar seleccionadas</button>}<button className="btn" disabled={!marked.length||busy} onClick={()=>{setExporting(true);setPassword('');setError('')}}><IconShare/> Exportar</button><button className="btn danger" disabled={!marked.length||busy||cases.some(x=>x.cloud&&marked.includes(x.id))} onClick={()=>void erase(cases.filter(x=>marked.includes(x.id)))}><Actions.IconTrash/> Eliminar</button></>}</div>
- {(section==='shared'||query.trim())&&patients.filter(({item})=>isShared(item)).map(({item,match,historyQuery})=><div key={item.id} className="shared-patient-actions"><PatientButton className="health-card professional-patient case-card case-shared" selecting={selecting} selected={marked.includes(item.id)} onSelect={()=>toggle(item.id)} onOpen={()=>{
+ {showShared&&sharedPatients.map(({item,match,historyQuery})=><div key={item.id} className="shared-patient-actions"><div className="shared-row"><PatientButton className="health-card professional-patient case-card case-shared" selecting={selecting} selected={marked.includes(item.id)} onSelect={()=>toggle(item.id)} onOpen={()=>{
  const grant=item.shared!,key=localStorage.getItem('clinic-link:'+reader+':'+grant.grantId)
  navigate('/profesional/directo',{state:key?{invitation:'MC1.'+grant.grantId+'.'+key}:null})
- }}><Avatar pet={item.snapshot.pet}/><span><b>{item.snapshot.pet.name}</b><small><CaseBadge shared/></small>{match&&<small>{match.title}</small>}</span>{marked.includes(item.id)?<Actions.IconCheck/>:<IconNext/>}</PatientButton>{!selecting&&<div className="patient-tools"><button className="btn" onClick={()=>{setInitialSearch(historyQuery);setSelected(item.id)}}><Actions.IconDevice/> Abrir copia local</button><button className="btn patient-trash" aria-label={'Eliminar copia local de '+item.snapshot.pet.name} onClick={()=>void erase([item])}><Actions.IconTrash/></button></div>}</div>)}
- {section==='shared'&&!query.trim()&&!patients.some(({item})=>isShared(item))&&<p>No hay fichas compartidas abiertas previamente con esta cuenta.</p>}
+ }}><Avatar pet={item.snapshot.pet}/><span><b>{item.snapshot.pet.name}</b><small><CaseBadge shared/></small>{match&&<small>{match.title}</small>}</span>{marked.includes(item.id)?<Actions.IconCheck/>:<IconNext/>}</PatientButton>
+ {!selecting&&section!=='shared'&&<button className="shared-options" aria-label={'Opciones de '+item.snapshot.pet.name} aria-expanded={optionsFor===item.id} onClick={()=>setOptionsFor(optionsFor===item.id?'':item.id)}>•••</button>}</div>
+ {!selecting&&(section==='shared'||optionsFor===item.id)&&<div className="patient-tools"><button className="btn" onClick={()=>{setInitialSearch(historyQuery);setSelected(item.id)}}><Actions.IconDevice/> Abrir copia local</button><button className="btn patient-trash" aria-label={'Eliminar copia local de '+item.snapshot.pet.name} onClick={()=>void erase([item])}><Actions.IconTrash/></button></div>}</div>)}
+ {section==='shared'&&!query.trim()&&!sharedPatients.length&&<p>No hay fichas compartidas abiertas previamente con esta cuenta.</p>}
  {query.trim()&&!patients.length&&<p role="status">{tl('Sin resultados')}</p>}
- {(section==='local'||query.trim())&&patients.filter(({item})=>!isShared(item)).map(({item:x,match,historyQuery})=><PatientButton className="health-card professional-patient case-card case-local" key={x.id} selecting={selecting} selected={marked.includes(x.id)} onSelect={()=>toggle(x.id)} onOpen={()=>{setInitialSearch(historyQuery);setSelected(x.id)}}><Avatar pet={x.snapshot.pet}/><span><b>{x.snapshot.pet.name}</b><small>{x.cloud?"Archivo de la clínica":<CaseBadge/>}</small><small>{match?formatDateTime(match.at)+' · '+match.title:formatDateTime(x.snapshot.exportedAt)}</small></span>{marked.includes(x.id)?<Actions.IconCheck/>:<IconNext/>}</PatientButton>)}<button className="btn primary block" onClick={()=>setNewPatient(true)}><IconPlus/>{tl('Nuevo paciente')}</button><button className="btn block" onClick={()=>void pick()}><Actions.IconDownload/> {tl('Importar copia clínica')}</button><Link className="btn block" to="/profesional/directo"><Actions.IconStethoscope/> {tl('Acceso profesional')}</Link><p className="hint">{tl('Pide al propietario una copia clínica cifrada desde el modo consulta. Los informes PDF y HTML no requieren instalar Mimuko.')}</p></>:<>
+ {showOwn&&ownPatients.map(({item:x,match,historyQuery})=><PatientButton className="health-card professional-patient case-card case-local" key={x.id} selecting={selecting} selected={marked.includes(x.id)} onSelect={()=>toggle(x.id)} onOpen={()=>{setInitialSearch(historyQuery);setSelected(x.id)}}><Avatar pet={x.snapshot.pet}/><span><b>{x.snapshot.pet.name}</b><small>{x.cloud?'Clínica':<CaseBadge/>} · {match?formatDateTime(match.at)+' · '+match.title:formatDateTime(x.snapshot.exportedAt)}</small></span>{marked.includes(x.id)?<Actions.IconCheck/>:<IconNext/>}</PatientButton>)}
+ <div data-patients-end=""/>
+ {!query.trim()&&!count&&section!=='shared'&&<p className="hint">{sync.locked?'Sincroniza con la web para ver las fichas de la clínica.':'No hay pacientes en esta lista.'}</p>}
+  <PassportButton onClick={()=>{setScanOpen(true);setNewPatient(true)}} detail={tl('Dar de alta con una foto')}/>
+ <button className="btn block" onClick={()=>void pick()}><Actions.IconDownload/> {tl('Importar copia clínica')}</button><Link className="btn block" to="/profesional/directo"><Actions.IconStethoscope/> {tl('Acceso profesional')}</Link><p className="hint">{tl('Pide al propietario una copia clínica cifrada desde el modo consulta. Los informes PDF y HTML no requieren instalar Mimuko.')}</p></DirectoryScroll>:<>
  <button className="btn block" onClick={()=>setNewPatient(true)}><Actions.IconEdit/> {tl('Editar ficha')}</button><section className="health-card"><h2>{tl('Alergias')}</h2><p>{c.snapshot.pet.allergies.join(' · ')||tl('Sin datos')}</p><h2>{tl('Patologías')}</h2><p>{c.snapshot.pet.conditions.join(' · ')||tl('Sin datos')}</p></section>
  <TreatmentReview snapshot={c.snapshot}/><Documents patient={c.snapshot.pet.name}/><section className="health-card"><h2>{tl('Consultas')}</h2><button className="btn primary block" onClick={()=>setEdit(true)}><IconPlus/>{tl('Nueva consulta')}</button>{c.notes.slice().reverse().map(n=><button className="list-item" key={n.id} onClick={()=>{setNote(n);setError('')}}><IconDoc/><span className="txt"><b>{n.reason||tl('Informe de consulta')}</b><small>{formatDateTime(n.at)} · {n.author}</small></span><IconNext/></button>)}</section>
  <HistoryView key={c.id} initialQuery={initialSearch} patient={c.snapshot.pet.name} entries={entries} now={now} onConsultation={id=>setNote(c.notes.find(n=>n.id===id)??null)}/>
