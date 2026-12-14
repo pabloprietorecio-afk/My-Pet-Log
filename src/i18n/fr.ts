@@ -1264,6 +1264,11 @@ const d: Record<string, string> = {
  "En gatos, el enrofloxacino no debe superar 5 mg/kg al día por riesgo para la retina.": "Chez le chat, l’enrofloxacine ne doit pas dépasser 5 mg/kg par jour en raison du risque pour la rétine.",
  "El enrofloxacino se usa con cautela en animales en crecimiento; sigue la pauta veterinaria.": "L’enrofloxacine s’utilise avec prudence chez les animaux en croissance ; suivez les indications du vétérinaire.",
  "Rango orientativo habitual de «{0}» en {1}: {2}–{3} mg/kg por toma. Es solo orientativo; manda la pauta veterinaria.": "Plage indicative habituelle de « {0} » chez {1} : {2}–{3} mg/kg par prise. Elle n’est qu’indicative ; les indications du vétérinaire prévalent.",
- "Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?": "Vérifiez la quantité, la virgule décimale et l’unité sur l’ordonnance. Les plages de Mimuko ne sont qu’indicatives. Correspondent-elles aux indications du vétérinaire ?"
+ "Comprueba la cantidad, la coma decimal y la unidad con la receta. Los rangos de Mimuko son solo orientativos. ¿Coinciden con la pauta veterinaria?": "Vérifiez la quantité, la virgule décimale et l’unité sur l’ordonnance. Les plages de Mimuko ne sont qu’indicatives. Correspondent-elles aux indications du vétérinaire ?",
+ "El pasaporte se guarda en este dispositivo. La ficha del propietario no cambia.": "Le passeport est enregistré sur cet appareil. Le dossier du propriétaire reste inchangé.",
+ "Guardar pasaporte": "Enregistrer le passeport",
+ "Pasaporte guardado en este dispositivo.": "Passeport enregistré sur cet appareil.",
+ "Ficha compartida": "Dossier partagé",
+ "Solo en este dispositivo": "Uniquement sur cet appareil",
 }
 export default d

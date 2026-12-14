@@ -22,19 +22,27 @@ try {
     const m=await import('/src/data/professional.ts')
     const vet={uid:'vet-test',name:'Ana',clinic:'Centro'}
     const access=vetAccess()
+    const grants=new Map()
     Object.assign(access,{
       currentReader:()=>vet.uid,watchReader:cb=>{cb(vet.uid);return ()=>{}},
-      professionalSession:async()=>vet,verifyPassword:async()=>vet,
+      professionalSession:async()=>vet,verifyPassword:async()=>vet,uid:async()=>vet.uid,
+      read:async({id})=>{if(window.revoked||!grants.has(id))throw Error('revoked');return grants.get(id)},
+      status:async()=>{if(window.revoked)throw Error('revoked')},
     })
     window.check='no'
     Archive.hasHeader=async()=>{if(window.check==='error') throw Error('unavailable');return window.check==='yes'}
-    Archive.resume=async()=>window.opened?{ownerId:vet.uid,list:async()=>({patients:new Map(),invites:[],directories:[]})}:null
+    Archive.resume=async()=>window.opened?{ownerId:vet.uid,addLink:async()=>{},list:async()=>({patients:new Map(),invites:[],directories:[]})}:null
     Archive.unlock=async()=>{window.opened=true}
     for (const name of ['Arya','Luna','Sol','Milo','Nube','Otra cuenta']){
       const id=await m.createProfessionalPatient({name,species:'dog',sex:'unknown',conditions:[],allergies:[]},[],name==='Otra cuenta'?'other':undefined)
       if (['Milo','Nube'].includes(name)){
         const c=await window.__petlog.repo.db.professionalCases.get(id)
-        await m.archiveSharedCase(c.snapshot,[],{reader:vet.uid,grantId:name,expiresAt:Date.now()+3600000})
+        const grantId=name.padEnd(22,'x')
+        const expiresAt=Date.now()+3600000
+        grants.set(grantId,{snapshot:c.snapshot,notes:[],expiresAt,version:'v1'})
+        await m.archiveSharedCase(c.snapshot,[],{reader:vet.uid,grantId,expiresAt})
+        localStorage.setItem('clinic-link:'+vet.uid+':'+grantId,'k'.repeat(43))
+        if(name==='Milo') await window.__petlog.repo.db.professionalCases.add({...c,id:'local-duplicate',shared:undefined})
       }
     }
     location.hash='/profesional'
@@ -67,8 +75,37 @@ try {
   await button('Desbloquear y sincronizar').click()
   await page.getByText(/Sincronizado ·/).first().waitFor()
   await page.screenshot({path:'/tmp/mimo-list.png'})
-  await button('Opciones de Milo').click()
-  await button('Abrir copia local').waitFor()
+  assert.equal(await button('Escanear pasaporte').count(),1)
+  assert.equal(await button('Abrir copia local').count(),0)
+  assert.equal(await button('Opciones de Milo').count(),0)
+  const milo=page.getByRole('button',{name:/Milo.*Ficha compartida/})
+  assert.equal(await milo.count(),1)
+  await milo.click()
+  await page.getByRole('heading',{name:'Milo',exact:true}).waitFor()
+  await button('Escanear pasaporte').click()
+  await page.getByRole('dialog',{name:'Pasaporte'}).waitFor()
+  assert.equal(await button('Hacer foto').count(),1)
+  assert.equal(await button('Galería').count(),1)
+  // Manual reviewed data exercises the same save step as the OCR; native camera is a separate test.
+  await page.locator('#scan-passportNumber').fill('ES123456789')
+  await page.getByText('He comprobado los datos y que corresponden a esta mascota.').click()
+  await button('Aplicar a la ficha').click()
+  await button('Guardar pasaporte').click()
+  await page.getByText('Pasaporte guardado en este dispositivo.').waitFor()
+  await button('Actualizar').click()
+  await page.getByRole('button',{name:/Escanear pasaporte.*ES123456789/}).waitFor()
+  assert.equal(await page.evaluate(async()=>{
+    const rows=await window.__petlog.repo.db.professionalCases.toArray()
+    const shared=rows.find(x=>x.shared&&x.snapshot.pet.name==='Milo')
+    return shared.localPassport.profile.passport.passportNumber==='ES123456789'&&!shared.snapshot.pet.passport?.passportNumber
+  }),true)
+  await page.evaluate(()=>{window.revoked=true})
+  await button('Actualizar').click()
+  await page.getByRole('heading',{name:'Abrir historia clínica',exact:true}).waitFor()
+  assert.equal(await button('Escanear pasaporte').count(),0)
+  await page.evaluate(()=>{window.revoked=false})
+  await page.getByRole('link',{name:'Volver'}).click()
+  await page.getByText('Sincronizado ·', {exact:false}).first().waitFor()
   await page.setViewportSize({width:360,height:640})
   await button('Ver más pacientes').click()
   assert.ok(await page.locator('.directory-view').evaluate(e=>e.scrollTop>0))
@@ -86,7 +123,7 @@ try {
   await page.screenshot({path:'/tmp/mimo-small.png'})
   assert.equal(await page.locator('.directory-view').evaluate(e=>e.scrollWidth<=e.clientWidth),true)
   assert.deepEqual(errors,[])
-  console.log('OK: 5 fichas, filtros, búsqueda, aviso y desbloqueo')
+  console.log('OK: 5 fichas únicas, filtros, desbloqueo y pasaporte local en ficha compartida')
 } catch(e) {
   console.log(errors,(await page.locator('body').innerText()).slice(0,600))
   throw e

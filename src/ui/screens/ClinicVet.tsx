@@ -6,7 +6,10 @@ import {queueReminder} from '../../clinic/whatsapp'
 import {OwnerContact} from '../OwnerContact'
 import * as Actions from '../icons'
 import {CaseBadge} from '../CaseBadge'
-import {archiveSharedCase} from '../../data/professional'
+import {archiveSharedCase,passportProfileFor,saveSharedPassport,sharedPassportFor,type SharedPassport} from '../../data/professional'
+import {repo} from '../../data/instance'
+import {PassportForm} from '../Passport'
+import type {Scan} from '../../domain/passport'
 import {invitationCode} from '../../clinic/invite'
 import {Assistant} from '../../pro/Assistant'
 import {TreatmentReview} from '../../pro/TreatmentReview'
@@ -46,8 +49,13 @@ export function ClinicVet(){
  const [restoring,setRestoring]=useState(CLINIC_ENABLED)
  const [pairing,setPairing]=useState('')
  const [caseId,setCaseId]=useState('')
+ const [localPassport,setLocalPassport]=useState<SharedPassport>()
+ const [passportDraft,setPassportDraft]=useState<Scan|null>(null)
+ const [passportSuspended,setPassportSuspended]=useState(false)
+ const [passportSaved,setPassportSaved]=useState(false)
+ const picking=useRef(false)
  const generation=useRef(0),working=useRef(false),mounted=useRef(true)
- function clear(){generation.current++;setGrant(null);setData(null);setEditor(false);setNote(null);setCode('');setPairing('')}
+ function clear(){generation.current++;setGrant(null);setData(null);setEditor(false);setNote(null);setCode('');setPairing('');setCaseId('');setLocalPassport(undefined);setPassportDraft(null);setPassportSaved(false);setPassportSuspended(false);picking.current=false}
  useEffect(()=>{
    mounted.current=true
    let active=true
@@ -71,7 +79,11 @@ export function ClinicVet(){
     const archiveId=await archiveSharedCase(next.snapshot,next.notes.map(n=>({...n,author:n.name})),{reader:identity.uid,grantId:g.id,expiresAt:next.expiresAt,version:next.version})
     localStorage.setItem('clinic-link:'+identity.uid+':'+g.id,g.key)
     if(!grant&&pairedDirectory(identity.uid))void publishLinks(identity.uid).catch(()=>setError('Abre Vincular PC para reintentar la sincronización.'))
-    if(mounted.current&&generation.current===n){setCaseId(archiveId);setGrant(g);setData(next)}
+    const archived=await repo.db.professionalCases.get(archiveId)
+    if(mounted.current&&generation.current===n&&document.visibilityState==='visible'){
+     setCaseId(archiveId);setLocalPassport(sharedPassportFor(archived,identity.uid,g.id))
+     setGrant(g);setData(next);setPassportSuspended(false)
+    }
    }
   }catch(e){if(mounted.current&&generation.current===n){clear();setError(tl('Acceso clínico no disponible o revocado.'))}throw e}
  }
@@ -82,15 +94,41 @@ export function ClinicVet(){
    if(!alive||working.current)return
    try{await load(grant)}catch{/* load clears the protected view */}
   }
-  const hide=()=>{if(document.visibilityState!=='visible'){clear()}else void verify()}
+  const hide=()=>{
+   if(document.visibilityState!=='visible'){
+    if(picking.current){generation.current++;setPassportSuspended(true)}
+    else clear()
+   }else void verify()
+  }
   const timer=setInterval(()=>void verify(),15000)
   document.addEventListener('visibilitychange',hide)
   window.addEventListener('offline',clear)
   return()=>{alive=false;clearInterval(timer);document.removeEventListener('visibilitychange',hide);window.removeEventListener('offline',clear)}
  },[grant,identity])
+ useEffect(()=>{
+  if(!identity)return
+  return vetAccess().watchReader(uid=>{
+   if(uid!==identity.uid){clear();setIdentity(null)}
+  })
+ },[identity])
  const current=data?.snapshot
+ const passportHistory=current?[...current.healthItems,...(localPassport?.entries??[])]:[]
+ async function savePassport(){
+   if(!grant||!current||!identity||!passportDraft||passportSuspended)return
+   const ref=grant,draft=passportDraft,reader=identity.uid,at=generation.current
+   await run(async()=>{
+    const access=vetAccess()
+    if(await access.uid()!==reader){clear();throw Error('Different account')}
+    try{await access.status(ref)}catch(error){clear();throw error}
+    if(!mounted.current||generation.current!==at||document.visibilityState!=='visible')return
+    try{
+     const saved=await saveSharedPassport(caseId,reader,ref.id,draft)
+     if(mounted.current&&generation.current===at){setLocalPassport(saved);setPassportDraft(null);setPassportSaved(true)}
+    }catch{if(mounted.current&&generation.current===at)setError(tl('No se pudo guardar.'))}
+   })
+ }
  const entries:ClinicalEntry[]=current?[
-  ...clinicalHistory(current.pet.id,current.types,current.events,current.treatments,current.doseLogs,current.healthItems,new Date()),
+  ...clinicalHistory(current.pet.id,current.types,current.events,current.treatments,current.doseLogs,passportHistory,new Date()),
   ...(data?.notes??[]).map(n=>({id:'verified:'+n.id,at:n.at,title:n.reason,detail:[n.name,n.clinic,n.findings,n.assessment,n.plan,n.followup].filter(Boolean).join(' · '),category:'clinical' as const,icon:'🩺',milestone:true,source:'accredited' as const}))
  ].sort((a,b)=>b.at.localeCompare(a.at)):[]
  useEffect(()=>{
@@ -121,7 +159,7 @@ export function ClinicVet(){
    else await shareFile(format==='pdf'?notePdf(name,p,author):noteHtml(name,p,author),'Mimuko-'+safeFileName(name)+'-consulta.'+format,tl('Informe de consulta'))
   })
  }
- return <div className="app clinical-app"><header className="topbar"><Link to="/profesional" className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><h1>{tl('Acceso profesional')}</h1></header><main className="screen"><div className="health-scroll">
+ return <div className="app clinical-app"><header className="topbar"><Link to="/profesional" className="icon-btn" aria-label={tl('Volver')}><IconBack/></Link><h1>{current?tl('Ficha compartida'):tl('Acceso profesional')}</h1></header>{passportSuspended&&<p role="status">{tl('Preparando…')}</p>}<main className="screen" style={passportSuspended?{display:'none'}:undefined}><div className="health-scroll">
  {!CLINIC_ENABLED?<section className="health-card"><p>{tl('El acceso en directo aún no está habilitado. Puedes compartir el PDF o una copia clínica cifrada.')}</p></section>:restoring?<p role="status">Comprobando sesión profesional…</p>:!identity?<section className="health-card"><h2>{tl('Identificación profesional')}</h2><p className="hint">{'Entra con tu correo. Tu alias permite al dueño encontrarte.'}</p><label className="field"><span className="lbl">{tl('Correo')}</span><input type="email" autoComplete="username" className="input" value={email} onChange={e=>setEmail(e.target.value)}/></label><label className="field"><span className="lbl">{tl('Contraseña')}</span><input type="password" autoComplete="current-password" className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="btn primary" disabled={busy||!email.trim()||!password} onClick={()=>void run(async()=>{try{const user=await vetAccess().login(email,password);const unlocked=await connectArchive(user,password);setIdentity(user);if(!unlocked)setError('Desbloquea el archivo en Pacientes para sincronizar.')}finally{setPassword('')}})}><Actions.IconLink/> {tl('Iniciar sesión')}</button>
  <button className="btn" onClick={()=>setSetup(!setup)}><Actions.IconPlus/> Alta profesional</button>
  {setup&&<><p className="hint">Para crear una cuenta nueva, introduce tu correo y una contraseña de al menos 8 caracteres.</p><button className="btn" disabled={busy||!email.trim()||password.length<8} onClick={()=>void run(async()=>{await vetAccess().registerProfessional(email,password);setMessage('Confirma el correo y después guarda tu perfil.')})}><Actions.IconMail/> Crear cuenta y verificar correo</button>
@@ -132,7 +170,7 @@ export function ClinicVet(){
  <label>Clínica<input className="input" value={clinic} maxLength={120} onChange={e=>setClinic(e.target.value)}/></label>
  <button className="btn primary" disabled={busy||!email.trim()||!password||!alias.trim()||!name.trim()||!clinic.trim()} onClick={()=>void run(async()=>{const user=await vetAccess().claimAlias(email,password,alias,name,clinic);const unlocked=await connectArchive(user,password);setIdentity(user);if(!unlocked)setError('Desbloquea el archivo en Pacientes para sincronizar.');setPassword('')})}><Actions.IconCheck/> Guardar perfil</button>
  </>}</section>:<>
- <section className="health-card clinical-hero"><h2>{identity.name}</h2><p>{identity.clinic}</p><small>{identity.alias?'Alias profesional':'Nombre profesional'}</small><p className="health-note">{identity.alias??identity.name}</p><div className="two"><button className="btn" onClick={()=>void copyText(identity.alias??identity.name)}><Actions.IconCopy/> {tl('Copiar texto')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{clear();Archive.clear(identity.uid);await vetAccess().logout();setIdentity(null)})}><Actions.IconClose/> {tl('Cerrar sesión')}</button></div></section>
+ {!current&&<section className="health-card clinical-hero"><h2>{identity.name}</h2><p>{identity.clinic}</p><small>{identity.alias?'Alias profesional':'Nombre profesional'}</small><p className="health-note">{identity.alias??identity.name}</p><div className="two"><button className="btn" onClick={()=>void copyText(identity.alias??identity.name)}><Actions.IconCopy/> {tl('Copiar texto')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{clear();Archive.clear(identity.uid);await vetAccess().logout();setIdentity(null)})}><Actions.IconClose/> {tl('Cerrar sesión')}</button></div></section>}
  {!current&&<section className="health-card"><h2>Mimuko en el ordenador</h2>
  <p>El archivo de la clínica se sincroniza con la misma cuenta. Para incluir fichas antiguas del móvil, selecciónalas en Pacientes. La vinculación manual de fichas compartidas sigue disponible.</p>
  <button className="btn" disabled={busy} onClick={()=>void run(async()=>setPairing(await publishLinks(identity.uid)))}><Actions.IconDevice/> Vincular PC</button>
@@ -141,8 +179,16 @@ export function ClinicVet(){
  <button className="btn" onClick={()=>setPairing('')}>Ocultar</button></>}</section>}
  {!current&&<WhatsAppClinic/>}
  {!current?<section className="health-card"><h2>{tl('Abrir historia clínica')}</h2><label className="field"><span className="lbl">{tl('Código clínico')}</span><textarea rows={3} className="input" value={code} onChange={e=>setCode(e.target.value)}/></label><button className="btn primary" disabled={busy||!code.trim()} onClick={()=>void run(async()=>{await load(parseGrantCode(invitationCode(code)??code));setCode('')})}><Actions.IconEyeOpen/> {tl('Abrir historia clínica')}</button><p className="hint">{'Al abrir la ficha se conserva una copia de la historia y las consultas en este dispositivo.'}</p></section>:<>
+ <section className="health-card"><div className="health-row"><Avatar pet={current.pet}/><h2>{current.pet.name}</h2></div>
+ <PassportForm key={grant?.id} professional current={{...passportProfileFor(current.pet,localPassport),...passportDraft?.pet}}
+   history={passportHistory} draft={passportDraft??{pet:{},entries:[]}}
+   suspended={passportSuspended} onPicking={active=>{picking.current=active}}
+   onApply={draft=>{setPassportDraft(draft);setPassportSaved(false)}}/>
+ <p className="hint">{tl('El pasaporte se guarda en este dispositivo. La ficha del propietario no cambia.')}</p>
+ {passportDraft&&<div className="two"><button className="btn primary" disabled={busy} onClick={()=>void savePassport()}>{tl('Guardar pasaporte')}</button><button className="btn" disabled={busy} onClick={()=>setPassportDraft(null)}>{tl('Cancelar')}</button></div>}
+ {passportSaved&&<small role="status">{tl('Pasaporte guardado en este dispositivo.')}</small>}</section>
  <div className="two"><button className="btn" disabled={busy} onClick={clear}><Actions.IconClose/> {tl('Cerrar historia clínica')}</button><button className="btn" disabled={busy} onClick={()=>grant&&void run(()=>load(grant))}><Actions.IconRefresh/> {tl('Actualizar')}</button></div>
- <section className="health-card case-card case-shared"><div className="health-row"><Avatar pet={current.pet}/><h2>{current.pet.name}</h2></div><CaseBadge shared/><p>{tl('Datos recibidos el {0}',formatDateTime(current.exportedAt))}</p><small>{tl('Caduca el {0}',formatDateTime(new Date(data?.expiresAt??0).toISOString()))}</small><h3>{tl('Alergias')}</h3><p>{current.pet.allergies.join(' · ')||tl('Sin datos')}</p><h3>{tl('Patologías')}</h3><p>{current.pet.conditions.join(' · ')||tl('Sin datos')}</p><h3>{tl('Tratamientos en curso')}</h3>{current.treatments.filter(t=>isTreatmentActive(t,new Date())).map(t=><p key={t.id}>{t.name} · {doseText(t)} · {scheduleText(t)}</p>)}</section>
+ <section className="health-card case-card case-shared"><CaseBadge shared/><p>{tl('Datos recibidos el {0}',formatDateTime(current.exportedAt))}</p><small>{tl('Caduca el {0}',formatDateTime(new Date(data?.expiresAt??0).toISOString()))}</small><h3>{tl('Alergias')}</h3><p>{current.pet.allergies.join(' · ')||tl('Sin datos')}</p><h3>{tl('Patologías')}</h3><p>{current.pet.conditions.join(' · ')||tl('Sin datos')}</p><h3>{tl('Tratamientos en curso')}</h3>{current.treatments.filter(t=>isTreatmentActive(t,new Date())).map(t=><p key={t.id}>{t.name} · {doseText(t)} · {scheduleText(t)}</p>)}</section>
  <OwnerContact caseId={caseId}/>
  <HistoryView key={grant?.id} patient={current.pet.name} entries={entries} now={new Date()} onConsultation={id=>setNote(data?.notes.find(n=>n.id===id)??null)}/>
  <TreatmentReview snapshot={current}/><Documents patient={current.pet.name}/><section className="health-card"><h2>{tl('Consultas')}</h2><button className="btn primary" disabled={busy} onClick={()=>setEditor(true)}><IconPlus/>{tl('Nueva consulta')}</button>{(data?.notes??[]).map(n=><button className="list-item" key={n.id} onClick={()=>setNote(n)}><Actions.IconDoc/><span className="txt"><b>{n.reason}</b><small>{n.booking?(n.followup?('Cita · '+n.followup+' '+(n.followupTime??'')):'Cita cancelada'):n.name+' · '+formatDateTime(n.at)}</small></span></button>)}</section>
