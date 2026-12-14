@@ -1,3 +1,4 @@
+import { ACCOUNT_DELETION_URL } from '../domain/accountDeletion'
 import { Presvet } from '../presvet/Presvet'
 import { IconDoc } from '../ui/icons'
 import { Team } from './Team'
@@ -611,6 +612,7 @@ function Desk({ user, archive, logout }: { user: VetIdentity; archive: Archive; 
           <button aria-label="Personalizar clínica" onClick={() => setDialog('settings')}>
             <IconGear />
           </button>
+          <a href={ACCOUNT_DELETION_URL} target="_blank" rel="noopener noreferrer">Solicitar la eliminación de mi cuenta</a>
           <button onClick={exit}>Cerrar sesión</button>
         </div>
       </header>

@@ -1,3 +1,4 @@
+import { AccountDeletionLink } from '../AccountDeletion'
 import {Archive} from '../../web/archive'
 import {connectArchive} from '../../clinic/useClinicArchive'
 import {pairedDirectory,publishLinks} from '../../clinic/directory'
@@ -170,7 +171,7 @@ export function ClinicVet(){
  <label>Clínica<input className="input" value={clinic} maxLength={120} onChange={e=>setClinic(e.target.value)}/></label>
  <button className="btn primary" disabled={busy||!email.trim()||!password||!alias.trim()||!name.trim()||!clinic.trim()} onClick={()=>void run(async()=>{const user=await vetAccess().claimAlias(email,password,alias,name,clinic);const unlocked=await connectArchive(user,password);setIdentity(user);if(!unlocked)setError('Desbloquea el archivo en Pacientes para sincronizar.');setPassword('')})}><Actions.IconCheck/> Guardar perfil</button>
  </>}</section>:<>
- {!current&&<section className="health-card clinical-hero"><h2>{identity.name}</h2><p>{identity.clinic}</p><small>{identity.alias?'Alias profesional':'Nombre profesional'}</small><p className="health-note">{identity.alias??identity.name}</p><div className="two"><button className="btn" onClick={()=>void copyText(identity.alias??identity.name)}><Actions.IconCopy/> {tl('Copiar texto')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{clear();Archive.clear(identity.uid);await vetAccess().logout();setIdentity(null)})}><Actions.IconClose/> {tl('Cerrar sesión')}</button></div></section>}
+ {!current&&<section className="health-card clinical-hero"><h2>{identity.name}</h2><p>{identity.clinic}</p><small>{identity.alias?'Alias profesional':'Nombre profesional'}</small><p className="health-note">{identity.alias??identity.name}</p><div className="two"><button className="btn" onClick={()=>void copyText(identity.alias??identity.name)}><Actions.IconCopy/> {tl('Copiar texto')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{clear();Archive.clear(identity.uid);await vetAccess().logout();setIdentity(null)})}><Actions.IconClose/> {tl('Cerrar sesión')}</button></div><p className="hint"><AccountDeletionLink /></p></section>}
  {!current&&<section className="health-card"><h2>Mimuko en el ordenador</h2>
  <p>El archivo de la clínica se sincroniza con la misma cuenta. Para incluir fichas antiguas del móvil, selecciónalas en Pacientes. La vinculación manual de fichas compartidas sigue disponible.</p>
  <button className="btn" disabled={busy} onClick={()=>void run(async()=>setPairing(await publishLinks(identity.uid)))}><Actions.IconDevice/> Vincular PC</button>
