@@ -49,6 +49,7 @@ const d: Record<string, string> = {
  "Fecha del chip": "Data do chip",
  "Lugar de implantación": "Local de implantação",
  "Color": "Cor",
+ "En Galería puedes elegir varias fotos del mismo pasaporte a la vez.": "Na Galeria podes escolher várias fotos do mesmo passaporte de uma só vez.",
  "Cifras perforadas": "Algarismos perfurados",
  "Usar estas cifras": "Usar estes algarismos",
  "Comprueba las cifras y añade el prefijo de la portada. El signo ? indica una cifra dudosa.": "Confirme os algarismos e adicione o prefixo da capa. O sinal ? indica um algarismo incerto.",

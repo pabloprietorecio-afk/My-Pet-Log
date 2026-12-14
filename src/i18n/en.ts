@@ -49,6 +49,7 @@ const d: Record<string, string> = {
  "Fecha del chip": "Chip date",
  "Lugar de implantación": "Implant site",
  "Color": "Colour",
+ "En Galería puedes elegir varias fotos del mismo pasaporte a la vez.": "In Gallery you can select several photos of the same passport at once.",
  "Cifras perforadas": "Perforated digits",
  "Usar estas cifras": "Use these digits",
  "Comprueba las cifras y añade el prefijo de la portada. El signo ? indica una cifra dudosa.": "Check the digits and add the prefix from the cover. A ? marks an uncertain digit.",

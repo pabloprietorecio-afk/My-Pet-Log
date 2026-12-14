@@ -1,9 +1,9 @@
 import type { VisionResult } from '../clinic/passportVision'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Sheet } from './components'
 import { IconNext } from './icons'
-import { openPicker } from '../platform/photo'
+import { openPhotos } from '../platform/photo'
 import { analyzePage, turnPage } from '../platform/passport'
 import { fileToAttachment } from '../platform/invoice'
 import { labels, parsePassport, isDate, today, type Key, type Values, type Scan, type Entry } from '../domain/passport'
@@ -154,22 +154,51 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
     setConfirm(false)
     setError('')
   }
+  const [progress, setProgress] = useState('')
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
   async function read(camera: boolean) {
-    const file = await openPicker(camera)
-    if (!file) return
+    const files = await openPhotos(camera)
+    if (!files.length || !mounted.current) return
     resetVision()
     setBusy(true)
     setError('')
-    setConfirm(false)
+    const seen = new Set(pages.map(p => p.file.data))
+    const duplicates: number[] = []
+    const failed: number[] = []
     try {
-      const image = await fileToAttachment(file)
-      if (pages.some((p) => p.file.data === image.data)) return setError(tl('Ya has añadido esta página.'))
-      const result = await analyzePage(image, file)
-      setPages([...pages, { file: image, ...result, keep: false }])
-    } catch {
-      setError(tl('No se pudo leer la imagen. Prueba otra foto.'))
+      // Decode only one full-resolution photo at a time on mobile.
+      for (const [i, file] of files.entries()) {
+        if (!mounted.current) return
+        if (files.length > 1) setProgress(`${i + 1}/${files.length}`)
+        try {
+          const image = await fileToAttachment(file)
+          if (!mounted.current) return
+          if (seen.has(image.data)) {
+            duplicates.push(i + 1)
+            continue
+          }
+          const result = await analyzePage(image, file)
+          if (!mounted.current) return
+          seen.add(image.data)
+          setPages(all => [...all, { file: image, ...result, keep: false }])
+        } catch {
+          failed.push(i + 1)
+        }
+      }
+      if (mounted.current) setError([
+        duplicates.length ? tl('Ya has añadido esta página.') + ' (#' + duplicates.join(', #') + ')' : '',
+        failed.length ? tl('No se pudo leer la imagen. Prueba otra foto.') + ' (#' + failed.join(', #') + ')' : '',
+      ].filter(Boolean).join(' '))
     } finally {
-      setBusy(false)
+      if (mounted.current) {
+        setProgress('')
+        setBusy(false)
+      }
     }
   }
   async function rotate(page: Page) {
@@ -339,7 +368,7 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
   return (
     <Sheet title={tl('Pasaporte')} onClose={() => !sending && (zoom ? setZoom('') : close())} full>
       <div className="scan-content">
-        <p>{tl('Fotografía una página cada vez, sin reflejos. Empieza por los datos del animal y el microchip.')}</p>
+        <p>{tl('Fotografía una página cada vez, sin reflejos. Empieza por los datos del animal y el microchip.')} {tl('En Galería puedes elegir varias fotos del mismo pasaporte a la vez.')}</p>
         <div className="two">
           <button className="btn primary" disabled={busy} onClick={() => void read(true)}>
             {tl('Hacer foto')}
@@ -348,7 +377,7 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
             {tl('Galería')}
           </button>
         </div>
-        {busy && !sending && <p role="status">{tl('Leyendo en el dispositivo…')}</p>}
+        {busy && !sending && <p role="status">{tl('Leyendo en el dispositivo…')} {progress}</p>}
         {pages.some(p=>!p.codes.length) && <p>{tl('Si falta el microchip, gira la página 90° y vuelve a escanear el código de barras.')}</p>}
         {pages.length>0 && <p>En la página V comprueba y completa a mano el producto, fabricante, lote y fechas de vacunación y validez. También puedes usar la IA opcional. No confundas la caducidad del producto con la validez de la vacuna.</p>}
         {pages.length > 0 && <b>{tl('IA visual opcional · Elige hasta 5 páginas del mismo pasaporte')}</b>}
@@ -527,7 +556,7 @@ function Reader({ current, history = [], draft, onApply, close, professional }: 
         )}
         {kind && !professional && value('nextDate') && <p>{tl('Se añadirá la próxima dosis a la agenda.')}</p>}
         <label>
-          <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{' '}
+          <input type="checkbox" disabled={busy} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{' '}
           {tl('He comprobado los datos y que corresponden a esta mascota.')}
         </label>
         {error && <p role="alert">{error}</p>}

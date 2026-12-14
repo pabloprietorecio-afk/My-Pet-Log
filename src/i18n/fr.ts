@@ -49,6 +49,7 @@ const d: Record<string, string> = {
  "Fecha del chip": "Date de la puce",
  "Lugar de implantación": "Lieu d’implantation",
  "Color": "Couleur",
+ "En Galería puedes elegir varias fotos del mismo pasaporte a la vez.": "Dans la galerie, vous pouvez sélectionner plusieurs photos du même passeport à la fois.",
  "Cifras perforadas": "Chiffres perforés",
  "Usar estas cifras": "Utiliser ces chiffres",
  "Comprueba las cifras y añade el prefijo de la portada. El signo ? indica una cifra dudosa.": "Vérifiez les chiffres et ajoutez le préfixe de la couverture. Un ? indique un chiffre incertain.",

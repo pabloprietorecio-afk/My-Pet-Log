@@ -16,15 +16,20 @@ export async function fileToSmallDataUrl(file: File, maxSide = 1024, quality = 0
   return canvas.toDataURL('image/jpeg', quality)
 }
 
-export function openPicker(camera: boolean, accept = 'image/*'): Promise<File | null> {
+export async function openPicker(camera: boolean, accept = 'image/*'): Promise<File | null> {
+  return (await openPhotos(camera, accept, false))[0] ?? null
+}
+
+export function openPhotos(camera: boolean, accept = 'image/*', multiple = true): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = accept
+    input.multiple = multiple && !camera
     // `capture` abre directamente la cámara del teléfono (en el ordenador se ignora y sale el selector de archivos).
     if (camera) input.setAttribute('capture', 'environment')
-    input.onchange = () => resolve(input.files?.[0] ?? null)
-    input.oncancel = () => resolve(null)
+    input.onchange = () => resolve(Array.from(input.files ?? []))
+    input.oncancel = () => resolve([])
     input.click()
   })
 }
