@@ -20,10 +20,29 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' })
   const dialog = (name) => page.getByRole('dialog', { name, exact: true })
   const dismiss = async () => button('Cerrar').tap()
-  await page.goto('http://127.0.0.1:5236/#/ajustes')
+  const base = 'http://127.0.0.1:5236/'
+  await page.goto(base)
+  await page.getByText('Soy dueño de una mascota').tap()
+  await page.getByText('Añadir mi mascota').waitFor()
+  await page.goto(base + '#/ajustes')
   await button('General').waitFor()
   await page.evaluate(() => document.fonts.ready)
   assert.equal(await page.locator('.settings-menu button').count(), 3)
+  await button('Datos y privacidad').tap()
+  const privacy = dialog('Datos y privacidad')
+  const deletion = privacy.getByRole('link', {name:'Solicitar la eliminación de mi cuenta', exact:true})
+  const url = 'https://pabloprietorecio-afk.github.io/My-Pet-Log/eliminar-cuenta/'
+  assert.equal(await deletion.getAttribute('href'), url)
+  assert.ok(await privacy.getByText('Solo en este dispositivo. No elimina tu cuenta.').isVisible())
+  // Capture navigation, do not open a mail app or contact anyone.
+  await page.evaluate(() => {
+    window.open = (url) => { window.__testedDeletionDestination = url; return { opener: null } }
+  })
+  await deletion.tap()
+  assert.equal(await page.evaluate(() => window.__testedDeletionDestination), url)
+  assert.ok(await privacy.isVisible())
+  await dismiss()
+
   for (const [width, height, size] of [
     [360, 740, 16],
     [320, 520, 21],
@@ -67,7 +86,7 @@ try {
   await confirmation.getByRole('button', { name: 'Guardar', exact: true }).waitFor()
   await confirmation.getByRole('button', { name: 'Cancelar' }).tap()
   await dismiss()
-  await button('Borrar todos los datos').tap()
+  await button(/^Borrar todos los datos/).tap()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).tap()
   await dialog('Datos y privacidad').waitFor()
   await dismiss()

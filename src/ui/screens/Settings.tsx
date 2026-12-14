@@ -18,6 +18,7 @@ import { LanguageList } from './Language'
 import { usePremium } from '../../monetize/hooks'
 import { DEFAULT_REMINDERS } from '../../domain/reminders'
 import { notificationPermission, remindersAvailable, refreshReminders } from '../../platform/reminders'
+import { AccountDeletionLink } from '../AccountDeletion'
 import { adsPrivacyRequired, showAdsPrivacyOptions } from '../../monetize/ads'
 
 type Panel = 'theme' | 'tap' | 'backup' | 'privacy' | 'icon' | 'lang' | 'reminders' | null
@@ -208,10 +209,15 @@ export function Settings() {
                   <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad')} sub="Firebase, WhatsApp, Anthropic y AdMob" onClick={() => setPanel('privacy')} />
                 </div>
                 <div className="list">
+                  <div className="list-item">
+                    <span className="ico" aria-hidden="true"><SettingIcon name="privacy" /></span>
+                    <div className="txt"><b><AccountDeletionLink /></b><small>{tl('Cuenta de Mimuko y datos asociados, incluidos los de la nube')}</small></div>
+                  </div>
                   <Item
                     danger
                     ico={<SettingIcon name="trash" />}
                     title={tl('Borrar todos los datos')}
+                    sub={tl('Solo en este dispositivo. No elimina tu cuenta.')}
                     onClick={async () => {
                       if (await confirmDialog(tl('Se borrarán TODAS las mascotas y registros de este dispositivo. Esta acción no se puede deshacer.'), { confirmLabel: tl('Borrar todo') })) {
                         await repo.wipeAll()

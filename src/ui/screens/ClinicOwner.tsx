@@ -1,3 +1,4 @@
+import { AccountDeletionLink } from '../AccountDeletion'
 import {getApp} from 'firebase/app'
 import {getFunctions,httpsCallable} from 'firebase/functions'
 import * as Actions from '../icons'
@@ -90,6 +91,7 @@ export function ClinicOwner(){
   {active&&<OwnerReminders key={r.id} grant={r.id}/>}
   {active&&<button className="btn danger block" disabled={busy} onClick={async()=>{if(await confirmDialog(tl('¿Revocar el acceso de {0}?',name)))await run(async()=>{await revokeGrant(r.id);await refresh(session.uid)})}}><Actions.IconClose/> {tl('Revocar acceso')}</button>}</article>
  })}</section></>}
+ {CLINIC_ENABLED&&<p className="hint"><AccountDeletionLink /></p>}
  {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status">{message}</p>}
  </div></main>
  {code&&<Sheet title={tl('Invitar')} onClose={()=>setCode('')}><p className="hint">{tl('Envía este código al profesional que has autorizado. Necesitará iniciar sesión con su propia cuenta.')}</p><input className="input" aria-label="Enlace de invitación" readOnly value={invitationLink(code)}/><button className="btn primary block" onClick={()=>void run(async()=>{const text=invitationText(subject.name,code);if(!await openExternal(whatsappUrl(text)))await shareText(tl('Invitación de Mimuko'),text)})}><Actions.IconChat/> Enviar por WhatsApp</button><button className="btn primary block" onClick={()=>void shareText(tl('Invitación de Mimuko'),invitationText(subject.name,code))}><IconShare/>{tl('Compartir')}</button><button className="btn" onClick={()=>void copyText(invitationText(subject.name,code))}><Actions.IconCopy/> {tl('Copiar texto')}</button></Sheet>}

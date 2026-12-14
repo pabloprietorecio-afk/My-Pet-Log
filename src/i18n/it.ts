@@ -1270,5 +1270,9 @@ const d: Record<string, string> = {
  "Pasaporte guardado en este dispositivo.": "Passaporto salvato su questo dispositivo.",
  "Ficha compartida": "Scheda condivisa",
  "Solo en este dispositivo": "Solo su questo dispositivo",
+ "Solicitar la eliminación de mi cuenta": "Richiedi l’eliminazione del mio account",
+ "Cuenta de Mimuko y datos asociados, incluidos los de la nube": "Account Mimuko e dati associati, anche nel cloud",
+ "Solo en este dispositivo. No elimina tu cuenta.": "Solo su questo dispositivo. Non elimina il tuo account.",
+ "Si no se abre el navegador, copia esta dirección:": "Se il browser non si apre, copia questo indirizzo:",
 }
 export default d
