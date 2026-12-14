@@ -80,14 +80,15 @@ export const clinicWhatsApp=onCall({region},async req=>{
   }).sort((a,b)=>b.scheduled-a.scheduled)}
  }
  if(input.action==='status'){
+  const configured=!!(process.env.META_APP_ID&&process.env.META_CONFIG_ID&&process.env.WHATSAPP_SIGNUP_URL)
   const snapshot=await sender.get(),c=snapshot.data()
-  if(!c)return {number:null}
+  if(!c)return {number:null,configured}
   if(c.template!=='APPROVED'&&Date.now()-(c.checked||0)>60000){
    const template=await templateStatus(c.waba,c.token,true)
    await sender.update({template,checked:Date.now()},{lastUpdateTime:snapshot.updateTime}).catch(()=>{})
-   return {number:c.number,template}
+   return {number:c.number,template,configured}
   }
-  return {number:c.number,template:c.template}
+  return {number:c.number,template:c.template,configured}
  }
  if(input.action==='disconnect'){await sender.delete();return {}}
  if(input.action==='connect'){
@@ -154,8 +155,13 @@ export const clinicWhatsApp=onCall({region},async req=>{
  })
  return {}
 })
-export const clinicWhatsAppSignup=onRequest({region,secrets:['META_APP_SECRET']},async(req,res)=>{
+// Sin declarar META_APP_SECRET: el secreto aún no existe (Meta sin dar de
+// alta) y declararlo impediría desplegar el resto de funciones. Cuando se
+// dé de alta Meta, crear el secreto y volver a declararlo aquí.
+export const clinicWhatsAppSignup=onRequest({region},async(req,res)=>{
  res.set('Cache-Control','no-store').set('Referrer-Policy','no-referrer')
+ if(!process.env.META_APP_ID||!process.env.META_CONFIG_ID||!process.env.META_APP_SECRET)
+  return res.status(503).type('text').send('Conexión de Meta pendiente de configuración.')
  if(req.method==='GET'){
   const page=readFileSync(new URL('./signup.html',import.meta.url),'utf8')
   return res.type('html').send(page.replace('__CONFIG__',JSON.stringify({appId:process.env.META_APP_ID,config:process.env.META_CONFIG_ID,version:process.env.META_GRAPH_VERSION||'v24.0'}).replace(/</g,'\\u003c')))

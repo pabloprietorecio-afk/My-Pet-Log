@@ -9,7 +9,7 @@ type Job={id:string;legacy?:boolean;grant?:string;iv?:string;date?:string;time?:
 type Pending={uid:string;revision:string|number;zone:string;job:Job}
 export async function whatsapp(action:string,data:Record<string,unknown>={}){
  const service=getFunctions(getApp('mimuko-clinic-vet'),'europe-west1')
- const call=httpsCallable<Record<string,unknown>,{url?:string;number?:string;template?:string;items?:ReminderStatus[]}>(service,'clinicWhatsApp')
+ const call=httpsCallable<Record<string,unknown>,{url?:string;number?:string;template?:string;configured?:boolean;items?:ReminderStatus[]}>(service,'clinicWhatsApp')
  return (await call({action,...data})).data
 }
 const prefix='wa-reminder:'
