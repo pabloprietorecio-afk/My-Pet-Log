@@ -15,18 +15,21 @@ export async function connectArchive(user: VetIdentity, password: string) {
 
 export function useClinicArchive(user?: VetIdentity) {
   const [status, setStatus] = useState('')
-  const [locked, setLocked] = useState(false)
+  const [lockedFor, setLockedFor] = useState<string>()
+  const [verifiedFor, setVerifiedFor] = useState<string>()
   const [attempt, retry] = useState(0)
   const [links, setLinks] = useState(new Map<string, string>())
   useEffect(() => {
     if (!CLINIC_ENABLED || !user) {
       setLinks(new Map())
       setStatus('')
-      setLocked(false)
+      setLockedFor(undefined)
+      setVerifiedFor(undefined)
       return
     }
     const access = vetAccess()
     let archive: Archive | null = null
+    let checked = false
     let alive = true,
       busy = false,
       pending = false,
@@ -49,9 +52,23 @@ export function useClinicArchive(user?: VetIdentity) {
       try {
         archive ??= await Archive.resume(user)
         if (!current()) return
-        setLocked(!archive)
+        setLockedFor(archive ? undefined : user.uid)
+        if (archive) setVerifiedFor(undefined)
         if (!archive) {
-          display('Desbloquea el archivo cifrado para sincronizar.')
+          if (!checked) {
+            try {
+              const exists = await Archive.hasHeader(user)
+              if (!current()) return
+              setVerifiedFor(exists ? user.uid : undefined)
+              checked = exists
+            } catch {
+              if (!current()) return
+              setVerifiedFor(undefined)
+              display('No se pudo comprobar el archivo web.')
+              return
+            }
+          }
+          display(checked ? 'Archivo web bloqueado' : 'Sin archivo web configurado')
           return
         }
         display('Sincronizando…')
@@ -130,7 +147,8 @@ export function useClinicArchive(user?: VetIdentity) {
       document.removeEventListener('visibilitychange', run)
     }
   }, [user, attempt])
-  return { status, locked, links, retry: () => retry((n) => n + 1) }
+  const locked = !!user && user.uid === lockedFor
+  return { status, locked, offerSync: locked && user.uid === verifiedFor, links, retry: () => retry((n) => n + 1) }
 }
 
 export function UnlockArchive({ user, done }: { user: VetIdentity; done: () => void }) {
