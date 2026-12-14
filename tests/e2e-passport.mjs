@@ -24,7 +24,16 @@ try {
   await p.getByText('Soy dueño de una mascota').click()
   await p.locator('.passport').first().click()
   const [f] = await Promise.all([p.waitForEvent('filechooser'), p.getByText('Galería', { exact: true }).click()])
-  await f.setFiles({ name: 'demo.png', mimeType: 'image/png', buffer: await p.screenshot() })
+  if (!f.isMultiple()) throw Error('Gallery must accept multiple pages')
+  const first = { name: 'first.png', mimeType: 'image/png', buffer: await p.screenshot() }
+  const last = { ...first, name: 'last.png', buffer: await p.screenshot({clip:{x:0,y:0,width:350,height:640}}) }
+  await f.setFiles([first, first, { ...first, name: 'bad.png', buffer: Buffer.from('broken') }, last])
+  const remove = p.getByText('Quitar página', { exact: true })
+  await remove.nth(1).waitFor()
+  await p.getByText(/Ya has añadido esta página.*#2.*No se pudo leer la imagen.*#3/).waitFor()
+  if (await remove.count() !== 2 || await p.locator('.scan-content input:checked').count()) throw Error('Unexpected batch selection')
+  await remove.last().click()
+  if (await remove.count() !== 1) throw Error('Page removal failed')
   await p.waitForFunction(() => document.querySelector('#scan-name')?.value === 'Luna')
   await p.getByText('He comprobado', { exact: false }).click()
   await p.getByText('Aplicar a la ficha').click()

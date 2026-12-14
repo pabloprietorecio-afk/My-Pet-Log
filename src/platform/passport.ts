@@ -51,15 +51,41 @@ export async function turnPage(file: Attachment) {
   ctx.drawImage(image, 0, 0)
   return { ...file, data: canvas.toDataURL('image/jpeg', 0.9) }
 }
+// Blue ink interferes less in the blue channel. The worker receives only
+// one intensity plane and never needs the original file or any network API.
+async function readSerial(image: HTMLImageElement): Promise<string | undefined> {
+  const scale = Math.min(1, 1600 / Math.max(image.width, image.height))
+  const canvas = document.createElement('canvas')
+  const width = canvas.width = Math.round(image.width * scale)
+  const height = canvas.height = Math.round(image.height * scale)
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(image, 0, 0, width, height)
+  const pixels = ctx.getImageData(0, 0, width, height).data
+  const gray = new Uint8Array(width * height)
+  for (let i = 0; i < gray.length; i++) gray[i] = pixels[4 * i + 2]
+  const worker = new Worker(new URL('./perforations.worker.ts', import.meta.url), { type: 'module' })
+  return new Promise<string | undefined>((resolve) => {
+    const finish = (value?: string) => {
+      clearTimeout(timer)
+      worker.terminate()
+      resolve(value)
+    }
+    const timer = setTimeout(() => finish(), 8000)
+    worker.onmessage = e => finish(e.data)
+    worker.onerror = () => finish()
+    worker.postMessage({ gray, width, height }, [gray.buffer])
+  })
+}
 export async function analyzePage(file: Attachment, original?: File) {
   const image = new Image()
   image.src = original ? URL.createObjectURL(original) : file.data
   try {
     await image.decode()
+    const reading = readSerial(image).catch(() => undefined)
     let codes = await readChip(image).catch(() => [])
     if(!codes.length)codes=await readChip(image,true).catch(()=>[])
     const text = await recognizeText(file)
-    return { text, codes }
+    return { text, codes, serial: await reading }
   } finally {
     if (original) URL.revokeObjectURL(image.src)
   }
