@@ -107,6 +107,8 @@ export function Settings() {
     setBackupBusy(true);setMsg(null)
     try {
       const file = await createBackup(repo)
+      // Account-bound records belong in the authenticated professional export.
+      file.data.professionalCases = file.data.professionalCases?.filter(c => !c.cloud && !c.shared)
       const blob = new Blob([protect?await encryptBackup(file,password):serializeBackup(file)], { type: 'application/json' })
       const result=await saveFile(blob, protect?backupFileName().replace('.json','-cifrada.json'):backupFileName(), tl('Copia de seguridad de Mimuko'))
       if(result!=='cancelled')setMsg({ ok: true, text: tl('Copia generada. Guárdala en un lugar seguro: contiene datos privados.') })
@@ -275,6 +277,7 @@ export function Settings() {
       </Sheet>}
       {panel === 'backup' && (
         <Sheet title={tl('Copia de seguridad')} onClose={()=>{if(!backupBusy)closeBackup()}}>
+          <p className="hint">Las fichas vinculadas a una cuenta profesional se exportan por separado desde Pacientes → Seleccionar fichas → Exportar.</p>
           <p className="muted">{tl('Guarda una copia protegida. Si pierdes la contraseña, no podrás recuperarla.')}</p>
           {!pendingRestore&&<label className="health-check"><input type="checkbox" checked={protect} onChange={e=>setProtect(e.target.checked)}/>{tl('Cifrar con contraseña')}</label>}
           {(protect||pendingRestore)&&<label className="field"><span className="lbl">{tl('Contraseña')}</span><input type="password" autoComplete={pendingRestore?'current-password':'new-password'} className="input" value={password} onChange={e=>setPassword(e.target.value)}/></label>}

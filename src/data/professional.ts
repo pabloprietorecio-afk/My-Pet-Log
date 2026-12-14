@@ -5,17 +5,17 @@ import {seedEventTypes} from '../domain/eventTypes'
 import type {Entity,Pet} from '../domain/types'
 import {newId} from '../domain/ids'
 export interface ProfessionalNote {reminderGrant?:string;booking?:boolean;followupTime?:string;reminderPhone?:string;id:string;at:string;author:string;clinic:string;reason:string;findings:string;assessment:string;plan:string;followup?:string}
-export interface ProfessionalCase extends Entity {snapshot:ClinicalSnapshot;notes:ProfessionalNote[];contact?:{name:string;phone:string};shared?:{reader:string;grantId:string;expiresAt:number;version?:string}}
+export interface ProfessionalCase extends Entity {cloud?:import('../clinic/privateSync').ClinicState;snapshot:ClinicalSnapshot;notes:ProfessionalNote[];contact?:{name:string;phone:string};shared?:{reader:string;grantId:string;expiresAt:number;version?:string}}
 /** Archivo local separado del diario. No se sincroniza como mascota ni se usa en widgets/voz. */
-export async function professionalCases():Promise<ProfessionalCase[]>{
- return (await repo.db.professionalCases.toArray()).filter(c=>!c.deletedAt).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))
+export async function professionalCases(uid?:string):Promise<ProfessionalCase[]>{
+ return (await repo.db.professionalCases.toArray()).filter(c=>!c.deletedAt&&(!c.cloud||c.cloud.uid===uid)&&(!c.shared||c.shared.reader===uid)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))
 }
-export async function importClinicalCase(snapshot:ClinicalSnapshot):Promise<string>{
+export async function importClinicalCase(snapshot:ClinicalSnapshot,uid?:string):Promise<string>{
  return repo.db.transaction('rw',repo.db.professionalCases,async()=>{
-  const rows=await repo.db.professionalCases.toArray(),old=rows.find(c=>!c.deletedAt&&c.snapshot.pet.id===snapshot.pet.id)
+  const rows=await repo.db.professionalCases.toArray(),old=rows.find(c=>!c.deletedAt&&!c.shared&&c.cloud?.uid===uid&&c.snapshot.pet.id===snapshot.pet.id)
   const now=new Date().toISOString()
   if(old&&!old.deletedAt){if(old.snapshot.exportedAt<=snapshot.exportedAt)await repo.db.professionalCases.put({...old,snapshot,updatedAt:now});return old.id}
-  const id=newId();await repo.db.professionalCases.add({id,snapshot,notes:[],createdAt:now,updatedAt:now});return id
+  const id=newId();await repo.db.professionalCases.add({id,snapshot,cloud:uid?{uid}:undefined,notes:[],createdAt:now,updatedAt:now});return id
  }).then(id=>{repo.touch();return id})
 }
 type PatientFields = Pick<Pet,'name'|'species'|'speciesName'|'avatarStyle'|'sex'|'breed'|'birthDate'|'conditions'|'allergies'|'passport'|'ownerName'|'ownerPhone'>
@@ -29,12 +29,12 @@ export async function updateProfessionalPatient(id:string,fields:PatientFields,e
  repo.touch()
  return id
 }
-export async function createProfessionalPatient(input:PatientFields,entries:Entry[]=[]){
+export async function createProfessionalPatient(input:PatientFields,entries:Entry[]=[],uid?:string){
  const now=new Date().toISOString()
  const pet:Pet={...input,name:input.name.trim(),id:newId(),createdAt:now,updatedAt:now,vet:{}}
  if(!pet.name)throw Error('Missing patient')
  const snapshot:ClinicalSnapshot={format:'mimuko-clinical-v1',exportedAt:now,pet,types:seedEventTypes(pet.id,now,pet.species),events:[],treatments:[],doseLogs:[],healthItems:importEntries(pet.id,[],entries)}
- return importClinicalCase(snapshot)
+ return importClinicalCase(snapshot,uid)
 }
 export async function appendProfessionalNote(caseId:string,data:Omit<ProfessionalNote,'id'|'at'>,at=new Date().toISOString()):Promise<ProfessionalNote>{
  const note={...data,id:newId(),at}
@@ -63,7 +63,7 @@ export async function archiveSharedCase(snapshot:ClinicalSnapshot, notes:Profess
  const stored=await repo.db.transaction('rw',repo.db.professionalCases,async()=>{
   const rows=await repo.db.professionalCases.toArray()
   const old=rows.find(c=>!c.deletedAt&&c.snapshot.pet.id===snapshot.pet.id&&c.shared?.reader===shared.reader)
-   ??rows.find(c=>!c.deletedAt&&!c.shared&&c.snapshot.pet.id===snapshot.pet.id)
+   ??rows.find(c=>!c.deletedAt&&!c.shared&&!c.cloud&&c.snapshot.pet.id===snapshot.pet.id)
   const merged=new Map(old?.notes.map(note=>[note.id,note]))
   for(const note of notes)merged.set(note.id,{...note,reminderGrant:shared.grantId})
   const updates={snapshot,notes:Array.from(merged.values()),shared}

@@ -17,7 +17,7 @@ export async function publishLinks(uid: string) {
   const directory = pairedDirectory(uid) ?? (await access.createDirectory())
   localStorage.setItem(storageKey(uid), directoryCode(directory))
   const known = new Set((await access.directoryEntries(directory)).map((r) => r.id))
-  for (const { shared } of await professionalCases()) {
+  for (const { shared } of await professionalCases(uid)) {
     if (!shared || shared.reader !== uid || shared.expiresAt <= Date.now() || known.has(shared.grantId))
       continue
     const key = localStorage.getItem('clinic-link:' + uid + ':' + shared.grantId)
