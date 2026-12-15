@@ -4,7 +4,7 @@ import { invitationCode, invitationLink, invitationText } from '../src/clinic/in
 const code = 'MC1.' + 'a'.repeat(22) + '.' + 'b'.repeat(43)
 it('abre la web profesional sin enviar la clave en la ruta ni en Google Play', () => {
   const link = invitationLink(code)
-  expect(link).toBe('https://mimukoapp.github.io/#' + code)
+  expect(link).toBe('https://mimuko.es/#' + code)
   const text = invitationText('Oso', code)
   expect(text).toContain('Oso')
   expect(text).toContain(link)
@@ -13,7 +13,8 @@ it('abre la web profesional sin enviar la clave en la ruta ni en Google Play', (
   expect(invitationCode(link)).toBe(code)
 })
 it('admite invitaciones anteriores y rechaza enlaces ajenos o incompletos', () => {
-  for (const prefix of ['', 'petlog://consulta/', 'https://mimukoapp.github.io/invitacion/#',
+  for (const prefix of ['', 'petlog://consulta/', 'https://mimuko.es/invitacion/#',
+    'https://mimukoapp.github.io/#', 'https://mimukoapp.github.io/invitacion/#',
     'https://pabloprietorecio-afk.github.io/My-Pet-Log/invitacion/#'])
     expect(invitationCode(prefix + code)).toBe(code)
   expect(invitationCode('https://example.org/#' + code)).toBeNull()
