@@ -1,5 +1,5 @@
 import type { Attachment } from '../domain/types'
-import { recognizeText } from './invoice'
+import { canRecognize, recognizeText } from './invoice'
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
 
 // Bundle the decoder with the application. No CDN or network OCR.
@@ -53,13 +53,15 @@ export async function turnPage(file: Attachment) {
 }
 // Blue ink interferes less in the blue channel. The worker receives only
 // one intensity plane and never needs the original file or any network API.
-async function readSerial(image: HTMLImageElement): Promise<string | undefined> {
-  const scale = Math.min(1, 1600 / Math.max(image.width, image.height))
+async function readSerial(image: HTMLImageElement, footer = false): Promise<string | undefined> {
+  const top = footer ? Math.floor(image.height * 0.72) : 0
+  const sourceHeight = image.height - top
+  const scale = Math.min(1, (footer ? 2600 : 1600) / Math.max(image.width, sourceHeight))
   const canvas = document.createElement('canvas')
   const width = canvas.width = Math.round(image.width * scale)
-  const height = canvas.height = Math.round(image.height * scale)
+  const height = canvas.height = Math.max(1, Math.round(sourceHeight * scale))
   const ctx = canvas.getContext('2d')!
-  ctx.drawImage(image, 0, 0, width, height)
+  ctx.drawImage(image, 0, top, image.width, sourceHeight, 0, 0, width, height)
   const pixels = ctx.getImageData(0, 0, width, height).data
   const gray = new Uint8Array(width * height)
   for (let i = 0; i < gray.length; i++) gray[i] = pixels[4 * i + 2]
@@ -84,8 +86,29 @@ export async function analyzePage(file: Attachment, original?: File) {
     const reading = readSerial(image).catch(() => undefined)
     let codes = await readChip(image).catch(() => [])
     if(!codes.length)codes=await readChip(image,true).catch(()=>[])
-    const text = await recognizeText(file)
-    return { text, codes, serial: await reading }
+    let text = ''
+    if (original && canRecognize()) {
+      // The archived attachment is compressed for sync. Keep fine handwriting
+      // and small print in a separate, bounded image just for on-device OCR.
+      const scale = Math.min(1, 3000 / Math.max(image.width, image.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(image.width * scale))
+      canvas.height = Math.max(1, Math.round(image.height * scale))
+      try {
+        const ctx = canvas.getContext('2d')!
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+        text = await recognizeText({ ...file, mime: 'image/jpeg', data: canvas.toDataURL('image/jpeg', 0.94) })
+      } catch {
+        // Fall back to the smaller attachment on low-memory devices.
+      } finally {
+        canvas.width = canvas.height = 0
+      }
+    }
+    if (!text.trim()) text = await recognizeText(file)
+    const serial = await reading ?? await readSerial(image, true).catch(() => undefined)
+    return { text, codes, serial }
   } finally {
     if (original) URL.revokeObjectURL(image.src)
   }
