@@ -131,3 +131,29 @@ describe('gastos en la base de datos', () => {
     expect(await repo.listExpenses(pet.id)).toHaveLength(0)
   })
 })
+
+describe('PDF veterinario compartido', () => {
+  const invoice = `CLÍNICA VETERINARIA DE EJEMPLO
+Fecha Impresión: 28/11/26
+Núm Factura: S123
+Fecha Factura: 26/11/2026 17:45
+Cód.Barras  Concepto  Cantidad  Precio  IVA  Dto  Importe
+406  Vacuna traqueobronquitis  1,00  26,62  21,00  0,00  26,62
+2376  Fipronilo pipeta  1,00  12,50  10,00  0,00  12,50
+Fecha  Forma pago  Cobrado  BI  IVA  IVA €  Total
+26/11/26  TARJETA  39,12 €  11,36  10,00%  1,14  12,50
+22,00  21,00%  4,62  26,62
+33,36 €  5,76 €  39,12 €`
+  it('reconcilia base e IVA e importa fecha de factura y conceptos', () => {
+    expect(guessInvoice(invoice, TODAY)).toMatchObject({
+      amount: 39.12, currency: 'EUR', date: '2026-11-26', category: 'vet',
+      vendor: 'CLÍNICA VETERINARIA DE EJEMPLO', note: '#S123 · Vacuna traqueobronquitis · Fipronilo pipeta',
+    })
+  })
+  it('lee el recuadro de total aunque comparta fila con el IVA', () => {
+    expect(guessInvoice('BI IVA Total  Total 39,12 €\n11,36 10% 12,50', TODAY).amount).toBe(39.12)
+  })
+  it('deja el importe en blanco si solo hay líneas de productos', () => {
+    expect(guessInvoice('Vacuna 26,62\nPipeta 12,50', TODAY).amount).toBeUndefined()
+  })
+})

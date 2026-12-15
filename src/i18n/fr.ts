@@ -2,6 +2,8 @@
 const d: Record<string, string> = {
  "Con Premium tienes hasta {0} análisis al mes.": "Premium inclut jusqu’à {0} analyses par mois.",
  "¿Quieres hacerte Premium?": "Voulez-vous passer à Premium ?",
+ "Volver a leer la factura": "Relire la facture",
+ "¿Volver a leer la factura y sustituir los campos reconocidos?": "Relire la facture et remplacer les champs reconnus ?",
  "Límite de IA alcanzado. Puedes continuar en el dispositivo.": "Limite IA atteinte. Continuez sur votre appareil.",
  "IA no disponible. Puedes continuar en el dispositivo.": "IA indisponible. Continuez sur votre appareil.",
  "IA visual opcional · Elige hasta 5 páginas del mismo pasaporte": "IA visuelle facultative · Jusqu’à 5 pages du même passeport",
