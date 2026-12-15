@@ -1,4 +1,4 @@
-import { ACCOUNT_DELETION_URL } from '../domain/accountDeletion'
+import { ACCOUNT_DELETION_URL, PRIVACY_URL } from '../domain/accountDeletion'
 import { useRef, useState } from 'react'
 import type { ClinicalAccess, VetIdentity } from '../clinic/access'
 import { professionalAlias } from '../clinic/alias'
@@ -24,7 +24,15 @@ export function AccessForm({
   access: ClinicalAccess
   enter: (user: VetIdentity, archive: Archive) => void
 }) {
-  const [step, setStep] = useState<Step>('login'),
+  // Con código de invitación o de equipo en el fragmento, o dentro de la app,
+  // se muestra directamente el acceso de siempre: la portada es para la web.
+  // En la portada, el formulario nace en registro: quien llega de «Únete
+  // gratis» ve crear la cuenta como acción principal, no iniciar sesión.
+  const directAccess =
+    isNative() ||
+    /^#equipo=[0-9]{6}$/.test(location.hash) ||
+    !!invitationCode(location.hash.slice(1))
+  const [step, setStep] = useState<Step>(directAccess ? 'login' : 'signup'),
     [email, setEmail] = useState(''),
     [busy, setBusy] = useState(false)
   const [error, setError] = useState(''),
@@ -41,12 +49,6 @@ export function AccessForm({
       formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
     )
   }
-  // Con código de invitación o de equipo en el fragmento, o dentro de la app,
-  // se muestra directamente el acceso de siempre: la portada es para la web.
-  const directAccess =
-    isNative() ||
-    /^#equipo=[0-9]{6}$/.test(location.hash) ||
-    !!invitationCode(location.hash.slice(1))
   async function submit(form: HTMLFormElement, resend = false) {
     if (busy) return
     const values = new FormData(form),
@@ -141,7 +143,7 @@ export function AccessForm({
           }}
         >
           <h2>{titles[step]}</h2>
-          <small>Firebase gestiona tu cuenta, el equipo y las fichas compartidas. <a href="https://pabloprietorecio-afk.github.io/My-Pet-Log/privacidad/" target="_blank" rel="noreferrer">Privacidad y servicios opcionales</a> · <a href={ACCOUNT_DELETION_URL} target="_blank" rel="noopener noreferrer">Solicitar la eliminación de mi cuenta</a></small>
+          <small>Firebase gestiona tu cuenta, el equipo y las fichas compartidas. <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">Privacidad y servicios opcionales</a> · <a href={ACCOUNT_DELETION_URL} target="_blank" rel="noopener noreferrer">Solicitar la eliminación de mi cuenta</a></small>
           {step === 'login' && <p>Usa tu cuenta de Mimuko o registra tu clínica aquí.</p>}
           {step === 'signup' && (
             <p>1 de 2 · Regístrate con tu correo profesional. Te enviaremos un enlace de verificación.</p>
@@ -232,7 +234,7 @@ export function AccessForm({
               </button>
               <div className="access-links">
                 <button type="button" disabled={busy} onClick={() => go('profile')}>
-                  Completar perfil
+                  ¿Ya verificaste tu correo? Completa tu perfil
                 </button>
                 <button type="button" disabled={busy} onClick={() => go('reset')}>
                   Olvidé mi contraseña
@@ -251,7 +253,7 @@ export function AccessForm({
                 </button>
               )}
               <button type="button" disabled={busy} onClick={() => go('login')}>
-                Volver al acceso
+                {step === 'signup' ? 'Ya tengo cuenta: iniciar sesión' : 'Volver al acceso'}
               </button>
             </>
           )}
