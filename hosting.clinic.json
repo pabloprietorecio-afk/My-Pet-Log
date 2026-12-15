@@ -4,7 +4,9 @@
     "ignore": ["**/.*", "**/node_modules/**"],
     "rewrites": [
       { "source": "/", "destination": "/clinica.html" },
-      { "source": "/admin", "destination": "/administrador.html" }
+      { "source": "/admin", "destination": "/administrador.html" },
+      { "source": "/privacidad", "destination": "/privacidad.html" },
+      { "source": "/eliminar-cuenta", "destination": "/eliminar-cuenta.html" }
     ],
     "headers": [
       { "source": "**", "headers": [

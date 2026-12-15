@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ACCOUNT_DELETION_URL } from '../domain/accountDeletion'
+import { ACCOUNT_DELETION_URL, PLAY_STORE_URL, PRIVACY_URL } from '../domain/accountDeletion'
 import { IconDoc, IconPaw, IconToday } from '../ui/icons'
 // Fotos de ejemplo en base64: el conector de GitHub solo sube texto UTF-8.
 import lunaB64 from './assets/perro-luna.jpg.b64?raw'
@@ -75,6 +75,12 @@ export function Landing({
             <div className="lp-free-note">✓ Gratis para clínicas durante el lanzamiento</div>
             <p className="lp-micro">
               Sin tarjeta. Crea tu cuenta profesional y empieza con tu primer paciente.
+            </p>
+            <p className="lp-micro lp-owner">
+              ¿Eres dueño de una mascota?{' '}
+              <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
+                Descarga la app Mimuko en Google Play →
+              </a>
             </p>
           </div>
 
@@ -454,11 +460,10 @@ export function Landing({
           </span>
           <span>Un toque para registrar. Cinco segundos para enseñárselo al veterinario.</span>
           <span className="lp-foot-links">
-            <a
-              href="https://pabloprietorecio-afk.github.io/My-Pet-Log/privacidad/"
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
+              App para dueños
+            </a>
+            <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
               Privacidad
             </a>
             <a href={ACCOUNT_DELETION_URL} target="_blank" rel="noopener noreferrer">

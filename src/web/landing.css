@@ -148,3 +148,4 @@
   .lp-join{display:none}
   .lp-access form{padding:22px}
 }
+.lp-owner a{color:var(--teal);font-weight:700}
