@@ -1,5 +1,9 @@
 // Traducción generada desde las claves tl() (i18ntool/build.py). La clave es el texto en español.
 const d: Record<string, string> = {
+ "Activa los avisos de cita": "Attiva gli avvisi degli appuntamenti",
+ "Te avisaremos una semana antes y un día antes de tu cita en el veterinario, a las 10:00.": "Ti avviseremo una settimana e un giorno prima dell'appuntamento dal veterinario, alle 10:00.",
+ "Activar avisos": "Attiva gli avvisi",
+ "Ahora no": "Non ora",
  "Con Premium tienes hasta {0} análisis al mes.": "Premium include fino a {0} analisi al mese.",
  "¿Quieres hacerte Premium?": "Vuoi passare a Premium?",
  "Volver a leer la factura": "Rileggi fattura",

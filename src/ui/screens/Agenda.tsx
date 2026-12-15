@@ -2,7 +2,9 @@ import {syncPetAppointments} from '../../clinic/grants'
 import { DictateField } from '../DictateField'
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { useHealthItems, useTreatments, useDoseLogs } from '../../data/hooks'
+import { useHealthItems, useTreatments, useDoseLogs, useSettings } from '../../data/hooks'
+import { DEFAULT_REMINDERS } from '../../domain/reminders'
+import { notificationPermission, refreshReminders, remindersAvailable } from '../../platform/reminders'
 import { repo } from '../../data/instance'
 import { HEALTH_KINDS, healthEmoji, healthLabel, preventionDetail } from '../../domain/health'
 import type { Attachment, HealthItem, HealthKind, Pet } from '../../domain/types'
@@ -88,6 +90,19 @@ export function Agenda(){
     return ()=>{clearInterval(timer);window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',refresh)}
   },[pet.id])
   const items=useHealthItems(pet.id)
+  const settings=useSettings()
+  const reminders=settings?.reminders??DEFAULT_REMINDERS
+  const [dismissed,setDismissed]=useState(()=>{try{return localStorage.getItem('mimuko-avisos-cita-descartado')==='1'}catch{return false}})
+  const [notifyError,setNotifyError]=useState(false)
+  const upcomingVisit=(items??[]).some(i=>i.kind==='visit'&&!i.completedAt&&!i.deletedAt&&i.date>=toLocalDate(new Date()))
+  const showNotice=remindersAvailable()&&upcomingVisit&&(!reminders.enabled||!reminders.agenda)&&!dismissed
+  const activateNotices=async()=>{
+    setNotifyError(false)
+    const ok=await notificationPermission(true)
+    if(!ok){setNotifyError(true);return}
+    try{await repo.saveSettings({reminders:{...reminders,enabled:true,agenda:true}});await refreshReminders()}catch{setNotifyError(true)}
+  }
+  const dismissNotice=()=>{setDismissed(true);try{localStorage.setItem('mimuko-avisos-cita-descartado','1')}catch{}}
   const [tab,setTab]=useState<'planned'|'completed'|'calendar'>('planned')
   const [kind,setKind]=useState<HealthKind|'all'>('all')
   const [editor,setEditor]=useState<{item?:HealthItem}|null>(null)
@@ -96,6 +111,7 @@ export function Agenda(){
   const rows=(items??[]).filter(i=>(tab==='completed')===!!i.completedAt && (kind==='all'||i.kind===kind))
   if(tab==='completed')rows.reverse()
   return <>
+    {showNotice&&<div className="health-card"><h3>{tl('Activa los avisos de cita')}</h3><p className="muted">{tl('Te avisaremos una semana antes y un día antes de tu cita en el veterinario, a las 10:00.')}</p>{notifyError&&<p role="alert" className="error">{tl('No se pudieron activar los avisos. Revisa los permisos de notificación en Android.')}</p>}<div className="two"><button className="btn primary" onClick={()=>void activateNotices()}>{tl('Activar avisos')}</button><button className="btn" onClick={dismissNotice}>{tl('Ahora no')}</button></div></div>}
     <Seg<'planned'|'completed'|'calendar'> label={tl('Agenda')} value={tab} onChange={setTab} options={[{value:'planned',label:tl('Pendientes')},{value:'completed',label:tl('Realizados y documentos')},{value:'calendar',label:tl('Calendario')}]}/>
     {tab==='calendar'?<AgendaCalendar pet={pet} items={items??[]} onEdit={item=>setEditor({item})}/>:<><label className="field"><span className="lbl">{tl('Categoría')}</span><select className="input" value={kind} onChange={e=>setKind(e.target.value as HealthKind|'all')}><option value="all">{tl('Todas las categorías')}</option>{HEALTH_KINDS.map(k=><option key={k} value={k}>{healthLabel(k)}</option>)}</select></label>
     <div className="health-scroll">
