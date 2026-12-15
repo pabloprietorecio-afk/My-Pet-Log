@@ -130,6 +130,7 @@ run('Archivo profesional entre web y Android',()=>{
    const {syncPatients}=await import('../src/clinic/privateSync')
    const {professionalCases,createProfessionalPatient,appendProfessionalNote,updateProfessionalPatient}=await import('../src/data/professional')
    const session=new Map<string,string>()
+   vi.stubGlobal('localStorage',{getItem:(k:string)=>session.get(k),setItem:(k:string,v:string)=>session.set(k,v),removeItem:(k:string)=>session.delete(k)})
    vi.stubGlobal('sessionStorage',{getItem:(k:string)=>session.get(k),setItem:(k:string,v:string)=>session.set(k,v),removeItem:(k:string)=>session.delete(k)})
    const vet=create('vet','mimuko-clinic-vet')
    try{
