@@ -158,10 +158,13 @@ async function verifyPremium(token) {
     throw new HttpsError('unavailable', 'purchase-verification')
   }
 }
-export function checkQuota(limit, total, user, pro, premiumMonthlyScans = 3) {
+const freeMonthlyScans = 3
+const premiumMonthlyScans = 10
+
+export function checkQuota(limit, total, user, exemptFromFreeLimit) {
   if ((total.spent || 0) + (total.reserved || 0) + hold > limit) throw new HttpsError('resource-exhausted', 'budget')
   if ((user.pending || 0) > 0 && Date.now() - user.last < 100000) throw new HttpsError('resource-exhausted', 'busy')
-  if (!pro && (user.scans || 0) >= 3) throw new HttpsError('resource-exhausted', 'quota', { premiumMonthlyScans })
+  if (!exemptFromFreeLimit && (user.scans || 0) >= freeMonthlyScans) throw new HttpsError('resource-exhausted', 'quota', { premiumMonthlyScans })
 }
 export async function runVision(req, db, key, send = fetch) {
   const uid = req.auth?.uid
@@ -178,13 +181,11 @@ export async function runVision(req, db, key, send = fetch) {
   const allowance = paid ? total.collection('purchases').doc(hash(token)) : null
   const usedExtra = await db.runTransaction(async (tx) => {
     const [cfg, t, u] = await tx.getAll(config(db), total, user)
-    const configured = cfg.data()?.premiumMonthlyScans
-    const monthlyScans = Number.isSafeInteger(configured) && configured > 3 ? configured : 3
-    checkQuota(cfg.data()?.limit ?? defaultLimit, t.data() ?? {}, u.data() ?? {}, pro || paid, monthlyScans)
-    const extra = allowance && (u.data()?.scans ?? 0) >= 3
+    checkQuota(cfg.data()?.limit ?? defaultLimit, t.data() ?? {}, u.data() ?? {}, pro || paid)
+    const extra = allowance && (u.data()?.scans ?? 0) >= freeMonthlyScans
     if (extra) {
       const usage = await tx.get(allowance)
-      if ((usage.data()?.scans ?? 0) >= monthlyScans - 3) throw new HttpsError('resource-exhausted', 'premium-quota')
+      if ((usage.data()?.scans ?? 0) >= premiumMonthlyScans - freeMonthlyScans) throw new HttpsError('resource-exhausted', 'premium-quota')
       tx.set(allowance, { scans: FieldValue.increment(1) }, { merge: true })
     }
     const reserve = { reserved: FieldValue.increment(hold), pending: FieldValue.increment(1), last: Date.now() }
