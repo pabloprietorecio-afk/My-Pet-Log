@@ -32,7 +32,9 @@ public class RemindersPlugin extends Plugin {
         try {
             JSArray a=c.getArray("times",new JSArray());JSONArray times=new JSONArray();
             for(int i=0;i<Math.min(512,a.length());i++){long t=a.getLong(i);if(t>System.currentTimeMillis())times.put(t);}
-            ReminderReceiver.replace(getContext(),times,c.getString("title","Mimuko"),c.getString("body","Mimuko"),c.getString("channel","Mimuko"),c.getString("timezoneBody","Mimuko"));
+            JSArray al=c.getArray("alerts",new JSArray());JSONArray alerts=new JSONArray();
+            for(int i=0;i<Math.min(256,al.length());i++){org.json.JSONObject o=al.getJSONObject(i);if(o.optLong("at",0)>System.currentTimeMillis())alerts.put(o);}
+            ReminderReceiver.replace(getContext(),times,alerts,c.getString("title","Mimuko"),c.getString("body","Mimuko"),c.getString("channel","Mimuko"),c.getString("timezoneBody","Mimuko"),c.getString("actionLabel","Mimuko"));
             c.resolve();
         }catch(Exception e){c.reject("Reminder scheduling failed",e);}
     }

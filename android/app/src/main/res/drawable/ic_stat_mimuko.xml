@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- M de Mimuko en silueta: Android tiñe el icono pequeño de la notificación. -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M2.5,21 L2.5,4.5 L7,4.5 L12,11.5 L17,4.5 L21.5,4.5 L21.5,21 L17.2,21 L17.2,10.2 L12,17.4 L6.8,10.2 L6.8,21 Z"/>
+</vector>

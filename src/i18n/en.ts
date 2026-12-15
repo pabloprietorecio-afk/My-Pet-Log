@@ -1274,5 +1274,10 @@ const d: Record<string, string> = {
  "Cuenta de Mimuko y datos asociados, incluidos los de la nube": "Mimuko account and associated data, including cloud data",
  "Solo en este dispositivo. No elimina tu cuenta.": "This device only. Does not delete your account.",
  "Si no se abre el navegador, copia esta dirección:": "If the browser does not open, copy this address:",
+ "Cita de {0} en una semana": "{0} has a vet appointment in a week",
+ "Cita de {0} mañana": "{0} has a vet appointment tomorrow",
+ "{0} a las {1}": "{0} at {1}",
+ "Ver agenda": "View schedule",
+ "Las citas del veterinario avisan una semana antes y un día antes, a las 10:00.": "Vet appointments notify you one week and one day before, at 10:00.",
 }
 export default d
