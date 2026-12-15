@@ -82,6 +82,7 @@ async function ensureOwner(root: DocumentReference, uid: string) {
   if (existing.data()?.owner !== uid) throw Error('access')
 }
 import { type Board, emptyBoard } from './operations'
+import { clearArchiveKey, readArchiveKey, writeArchiveKey } from './archiveKey'
 export class Archive {
   private async rxSpace() {
     const root = await space(this.user, 'presvet:')
@@ -174,7 +175,7 @@ export class Archive {
     readonly recovery: string,
   ) {}
   static clear(uid: string) {
-    sessionStorage.removeItem(keyId(uid))
+    clearArchiveKey(uid)
   }
   // Check only the current professional's encrypted header. Never provision an
   // archive (ensureOwner/unlock) while deciding whether to show the invitation.
@@ -183,7 +184,7 @@ export class Archive {
     return (await getDoc(doc(root, 'records', 'archive-v1'))).exists()
   }
   static async resume(user: VetIdentity) {
-    const key = sessionStorage.getItem(keyId(user.uid))
+    const key = readArchiveKey(user.uid)
     if (!key) return null
     return new Archive(user, await space(user), await importKeys(key), key)
   }
@@ -217,7 +218,7 @@ export class Archive {
       tx.set(doc(root, 'records', 'proof-v1'), write(uid, await seal(await importKeys(key), { uid })))
       return key
     })
-    sessionStorage.setItem(keyId(uid), raw)
+    writeArchiveKey(uid, raw)
     return new Archive(user, root, await importKeys(raw), raw)
   }
   private async rid(entry: Entry) {
