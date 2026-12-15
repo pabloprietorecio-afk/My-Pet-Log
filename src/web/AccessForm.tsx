@@ -1,10 +1,13 @@
 import { ACCOUNT_DELETION_URL } from '../domain/accountDeletion'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ClinicalAccess, VetIdentity } from '../clinic/access'
 import { professionalAlias } from '../clinic/alias'
 import { Archive } from './archive'
 import { Brand } from './shared'
 import { Preview } from './Preview'
+import { Landing } from './Landing'
+import { isNative } from '../platform/files'
+import { invitationCode } from '../clinic/invite'
 
 const titles = {
   login: 'Acceso profesional',
@@ -31,6 +34,19 @@ export function AccessForm({
     setMessage(notice)
     setError('')
   }
+  const formRef = useRef<HTMLDivElement>(null)
+  function openForm(next: Step) {
+    go(next)
+    requestAnimationFrame(() =>
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    )
+  }
+  // Con código de invitación o de equipo en el fragmento, o dentro de la app,
+  // se muestra directamente el acceso de siempre: la portada es para la web.
+  const directAccess =
+    isNative() ||
+    /^#equipo=[0-9]{6}$/.test(location.hash) ||
+    !!invitationCode(location.hash.slice(1))
   async function submit(form: HTMLFormElement, resend = false) {
     if (busy) return
     const values = new FormData(form),
@@ -116,32 +132,7 @@ export function AccessForm({
       setBusy(false)
     }
   }
-  return (
-    <main className="portal">
-      <header>
-        <Brand label="Profesional" />
-        <button
-          disabled={busy}
-          onClick={() => {
-            go('login')
-            document.querySelector('form')?.scrollIntoView({ block: 'center' })
-          }}
-        >
-          Acceso a la clínica
-        </button>
-      </header>
-      <div className="landing">
-        <div className="intro">
-          <h1>
-            Tu consulta veterinaria,
-            <br /> en un solo lugar.
-          </h1>
-          <p>
-            Gestiona tu clínica desde la web o instala la app de Mimuko en tu móvil. Las fichas compartidas y
-            sus citas se sincronizan automáticamente entre la web y la app.
-          </p>
-          <Preview />
-        </div>
+  const form = (
         <form
           key={step}
           onSubmit={(e) => {
@@ -265,6 +256,42 @@ export function AccessForm({
             </>
           )}
         </form>
+  )
+  if (!directAccess)
+    return (
+      <Landing join={() => openForm('signup')} login={() => openForm('login')}>
+        <div className="lp-access" ref={formRef}>
+          {form}
+        </div>
+      </Landing>
+    )
+  return (
+    <main className="portal">
+      <header>
+        <Brand label="Profesional" />
+        <button
+          disabled={busy}
+          onClick={() => {
+            go('login')
+            document.querySelector('form')?.scrollIntoView({ block: 'center' })
+          }}
+        >
+          Acceso a la clínica
+        </button>
+      </header>
+      <div className="landing">
+        <div className="intro">
+          <h1>
+            Tu consulta veterinaria,
+            <br /> en un solo lugar.
+          </h1>
+          <p>
+            Gestiona tu clínica desde la web o instala la app de Mimuko en tu móvil. Las fichas compartidas y
+            sus citas se sincronizan automáticamente entre la web y la app.
+          </p>
+          <Preview />
+        </div>
+        {form}
       </div>
     </main>
   )
