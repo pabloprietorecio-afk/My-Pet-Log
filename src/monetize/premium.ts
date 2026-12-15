@@ -79,6 +79,11 @@ function refresh() {
   emit({ premium: !!p.owned, price: p.pricing?.price, canBuy: !!p.canPurchase || !!p.owned })
 }
 
+export function premiumPurchaseToken(): string | undefined {
+  const product = store?.get(PREMIUM_PRODUCT)
+  if (product?.owned) return store.findInLocalReceipts(product)?.nativePurchase?.purchaseToken
+}
+
 export async function buyPremium(): Promise<void> {
   if (import.meta.env.DEV && Capacitor.getPlatform() === 'web') {
     localStorage.setItem('petlog-dev-premium', '1')
@@ -94,6 +99,8 @@ export async function buyPremium(): Promise<void> {
   try {
     const err = await offer.order()
     if (err && err.code !== 6777006 /* cancelado por el usuario */) emit({ error: err.message })
+  } catch (error) {
+    emit({ error: (error as Error).message || 'unavailable' })
   } finally {
     emit({ busy: false })
   }

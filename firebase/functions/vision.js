@@ -1,6 +1,7 @@
 import { HttpsError } from 'firebase-functions/v2/https'
 import { FieldValue, FieldPath } from 'firebase-admin/firestore'
 import { createHash } from 'node:crypto'
+import { GoogleAuth } from 'google-auth-library'
 import sharp from 'sharp'
 
 // Integer millionths of a dollar. Reserve more than the maximum cost of five
@@ -142,10 +143,25 @@ export async function invoke(pages, key, send = fetch) {
 }
 const month = () => new Date().toISOString().slice(0, 7)
 const config = (db) => db.doc('passportVision/config')
-export function checkQuota(limit, total, user, pro) {
+const playAuth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/androidpublisher'] })
+async function verifyPremium(token) {
+  if (typeof token !== 'string' || !token || token.length > 4096) return false
+  try {
+    const client = await playAuth.getClient()
+    const { data } = await client.request({
+      url: 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/app.petlog.diario/purchases/products/petlog_premium/tokens/' + encodeURIComponent(token),
+      timeout: 8000,
+    })
+    return data.purchaseState === 0 && data.consumptionState === 0
+  } catch (error) {
+    if ([400, 404, 410].includes(error.response?.status)) return false
+    throw new HttpsError('unavailable', 'purchase-verification')
+  }
+}
+export function checkQuota(limit, total, user, pro, premiumMonthlyScans = 3) {
   if ((total.spent || 0) + (total.reserved || 0) + hold > limit) throw new HttpsError('resource-exhausted', 'budget')
   if ((user.pending || 0) > 0 && Date.now() - user.last < 100000) throw new HttpsError('resource-exhausted', 'busy')
-  if (!pro && (user.scans || 0) >= 3) throw new HttpsError('resource-exhausted', 'quota')
+  if (!pro && (user.scans || 0) >= 3) throw new HttpsError('resource-exhausted', 'quota', { premiumMonthlyScans })
 }
 export async function runVision(req, db, key, send = fetch) {
   const uid = req.auth?.uid
@@ -155,14 +171,26 @@ export async function runVision(req, db, key, send = fetch) {
   if (pro && (!req.auth.token.email_verified || !(await db.doc('professionalProfiles/' + uid).get()).exists))
     throw new HttpsError('permission-denied', 'professional')
   const pages = await pagesOf(req.data)
+  const token = req.data?.purchaseToken
+  const paid = !pro && token && await verifyPremium(token)
   const total = db.doc('passportVision/' + month()),
     user = total.collection('accounts').doc(hash(uid))
-  await db.runTransaction(async (tx) => {
+  const allowance = paid ? total.collection('purchases').doc(hash(token)) : null
+  const usedExtra = await db.runTransaction(async (tx) => {
     const [cfg, t, u] = await tx.getAll(config(db), total, user)
-    checkQuota(cfg.data()?.limit ?? defaultLimit, t.data() ?? {}, u.data() ?? {}, pro)
+    const configured = cfg.data()?.premiumMonthlyScans
+    const monthlyScans = Number.isSafeInteger(configured) && configured > 3 ? configured : 3
+    checkQuota(cfg.data()?.limit ?? defaultLimit, t.data() ?? {}, u.data() ?? {}, pro || paid, monthlyScans)
+    const extra = allowance && (u.data()?.scans ?? 0) >= 3
+    if (extra) {
+      const usage = await tx.get(allowance)
+      if ((usage.data()?.scans ?? 0) >= monthlyScans - 3) throw new HttpsError('resource-exhausted', 'premium-quota')
+      tx.set(allowance, { scans: FieldValue.increment(1) }, { merge: true })
+    }
     const reserve = { reserved: FieldValue.increment(hold), pending: FieldValue.increment(1), last: Date.now() }
     tx.set(total, reserve, { merge: true })
     tx.set(user, { ...reserve, uid, scans: FieldValue.increment(pro ? 0 : 1) }, { merge: true })
+    return extra
   })
   // Unknown network outcome: retain the full budget hold, never retry automatically.
   const out = await invoke(pages, key, send).catch(() => ({}))
@@ -180,6 +208,7 @@ export async function runVision(req, db, key, send = fetch) {
     failed: inc(ok ? 0 : 1),
   }
   const batch = db.batch()
+  if (!ok && usedExtra) batch.update(allowance, { scans: inc(-1) })
   batch.update(total, delta)
   batch.update(user, { ...delta, scans: inc(!ok && !pro ? -1 : 0) })
   await batch.commit()
