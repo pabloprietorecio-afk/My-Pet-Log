@@ -151,6 +151,14 @@ export function Settings() {
         <h1>{tl('Ajustes')}</h1>
       </header>
       <main className="screen settings-menu" inert={!!group}>
+        <div className="list">
+          <Item
+            ico={<SettingIcon name="premium" />}
+            title={premium.premium ? tl('Mimuko Premium') : tl('Conseguir Premium')}
+            sub={premium.premium ? tl('Activado. ¡Gracias!') : [tl('Sin anuncios'), tl('Un solo pago'), premium.price].filter(Boolean).join(' · ')}
+            onClick={() => nav('/premium')}
+          />
+        </div>
         {groups.map(g => (
           <div className="list" key={g.id}>
             <Item popup ico={<SettingIcon name={g.icon} />} title={g.title} onClick={() => setGroup(g)} />
@@ -190,12 +198,6 @@ export function Settings() {
             {group.id === 'mimuko' && (
               <div className="list">
                 <Item ico={<SettingIcon name="card" />} title={tl('Cambiar de perfil')} sub={tl('Mimuko Profesional')} onClick={()=>nav('/perfiles')}/>
-                <Item
-                  ico={<SettingIcon name="premium" />}
-                  title={tl('Mimuko Premium')}
-                  sub={premium.premium ? tl('Activado. ¡Gracias!') : tl('Sin anuncios')}
-                  onClick={() => nav('/premium')}
-                />
                 {adsPrivacyRequired() && (
                   <Item ico={<SettingIcon name="privacy" />} title={tl('Privacidad de los anuncios')} sub={tl('Cambiar tu consentimiento')} onClick={() => void showAdsPrivacyOptions()} />
                 )}
