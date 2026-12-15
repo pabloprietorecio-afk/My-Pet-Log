@@ -278,6 +278,7 @@ export function Settings() {
         <label className="health-check"><input type="checkbox" checked={reminders.medication} onChange={e=>void updateReminders({medication:e.target.checked})}/>{tl('Medicación')}</label>
         <label className="health-check"><input type="checkbox" checked={reminders.agenda} onChange={e=>void updateReminders({agenda:e.target.checked})}/>{tl('Agenda')}</label>
         <label className="field"><span className="lbl">{tl('Antelación del aviso')}</span><select className="input" value={reminders.leadMinutes} onChange={e=>void updateReminders({leadMinutes:Number(e.target.value)})}><option value={0}>{tl('A la hora prevista')}</option>{[15,30,60,1440].map(n=><option key={n} value={n}>{tl('{0} minutos antes',n)}</option>)}</select></label>
+        <p className="hint">{tl('Las citas del veterinario avisan una semana antes y un día antes, a las 10:00.')}</p>
         <p className="hint">{tl('Android puede retrasar los avisos. Abre Mimuko regularmente para actualizar los próximos 60 días. Los avisos no sustituyen la pauta veterinaria.')}</p>
         {(!permission&&reminders.enabled||notifyError)&&<p role="alert" className="error">{tl('No se pudieron activar los avisos. Revisa los permisos de notificación en Android.')}</p>}
       </Sheet>}
