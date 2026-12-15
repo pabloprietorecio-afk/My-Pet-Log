@@ -25,7 +25,7 @@ public class NativeCareTest {
         try {
             long now=System.currentTimeMillis();
             JSONArray times=new JSONArray().put(now-1000).put(now+3600000);
-            ReminderReceiver.replace(c,times,"Mimuko test","Review pending care","Care test","Refresh schedules");
+            ReminderReceiver.replace(c,times,new JSONArray(),"Mimuko test","Review pending care","Care test","Refresh schedules","View schedule");
             // Invocar el receptor con un aviso vencido: no se altera el reloj ni se espera una alarma inexacta.
             new ReminderReceiver().onReceive(c,new Intent("app.petlog.diario.REMINDER"));
             JSONArray pending=new JSONArray(c.getSharedPreferences("mimuko-reminders",Context.MODE_PRIVATE).getString("times","[]"));
@@ -46,7 +46,7 @@ public class NativeCareTest {
             new ReminderReceiver().onReceive(c,new Intent(Intent.ACTION_TIMEZONE_CHANGED));
             assertEquals("[]",c.getSharedPreferences("mimuko-reminders",Context.MODE_PRIVATE).getString("times","[]"));
         } finally {
-            ReminderReceiver.replace(c,new JSONArray(),"Mimuko","Care","Care","Refresh");
+            ReminderReceiver.replace(c,new JSONArray(),new JSONArray(),"Mimuko","Care","Care","Refresh","View");
             manager.cancelAll();
         }
     }
