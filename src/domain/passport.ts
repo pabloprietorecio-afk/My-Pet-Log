@@ -98,13 +98,13 @@ export function parsePassport(text: string) {
     .map((x) =>
       x
         .trim()
-        .replace(/^\d{1,2}[.,)]\s+/, '')
+        .replace(/^\d{1,2}[.,)](?:\s+|(?=\p{L}))/u, '')
         .replace(/\*/g, '')
         .replace(
-          /\s*\/\s*(?:name of authori[sz]ed veterinarian|location of the transponder|date of application or reading of the transponder|date of birth|name|breed|sex|specie[s]?|colour|color|coat|date of issue|expedition date|passport number|telephone|country|surname)\b/i,
+          /\s*\/\s*(?:name of authori[sz]ed veterinarian|location of the transponder|date of application or reading of the transponder|date of birth|name|breed|sex|specie[s]?|colour|color|coat|date of issue|expedition date|passport (?:number|no\.?)|telephone|country|surname)\b/i,
           '',
         )
-        .replace(/\s*\(Color y tipo.*$/i, '')
+        .replace(/\s*\(Color y tipo[^)]*\)/i, '')
         .replace(/\.{2,}/g, ' ')
         .replace(/\s+/g, ' ')
         .trim(),
@@ -118,7 +118,8 @@ export function parsePassport(text: string) {
         : '',
     pending: Key | undefined
   function add(k: Key, s: string) {
-    let v = s.trim()
+    let v = s.replace(/^[:：]\s*/, '').trim()
+    if (isDate(k)) v = v.replace(/\s*([./-])\s*/g, '$1')
     if (k === 'ownerPhone' && !/^\+?[0-9 ()-]{7,24}$/.test(v)) return
     if (['name', 'breed', 'color', 'issuer', 'ownerName'].includes(k) && (!/\p{L}/u.test(v) || /[{}|/<>@]/.test(v)))
       return
@@ -482,9 +483,10 @@ export function parsePassport(text: string) {
   }
   for (const line of lines) {
     const norm = fold(line)
+    const sectionTitle = norm.split(/\s*\/\s*(?=(?:[ivx]+[. ]+)?(?:details of ownership|description of (?:the )?animal|passport expedition))/)[0]
     if (
-      /^(?:[ivx]+[. ]+)?(?:datos del propietario(?:\/a)?|details of ownership|datos del titular|datos relativos al propietario|datos relativos al titular|owner details|descripcion del animal|description of animal|expedicion del pasaporte|passport expedition|datos del animal|veterinario autorizado)$/.test(
-        norm,
+      /^(?:[ivx]+[. ]+)?(?:datos del propietario(?:\/a)?|details of ownership|datos del titular|datos relativos al propietario|datos relativos al titular|owner details|descripcion del animal|description of (?:the )?animal|expedicion del pasaporte|passport expedition|datos del animal|veterinario autorizado)$/.test(
+        sectionTitle,
       )
     ) {
       section = /propietario|titular|owner/.test(norm) ? 'owner' : /animal/.test(norm) ? 'animal' : 'issuer'

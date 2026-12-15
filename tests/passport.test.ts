@@ -263,3 +263,21 @@ it('separa fechas rotuladas en líneas distintas de la página V',()=>{
  expect(page('Fecha de vacunación\n02/04/26\nVálida desde\n03/04/26\nVálida hasta\n02/04/26')).toEqual({})
  expect(page('Fecha de vacunación\n01/02/25\nVálida desde\n21/02/25\nVálida hasta\n01/02/26')).toEqual({date:['2025-02-01'],validUntil:['2026-02-01']})
 })
+
+it('lee datos del animal en una doble página bilingüe con rótulos pegados y fechas espaciadas', () => {
+  expect(parsePassport(`I. Datos del propietario / Details of ownership
+Nombre: Eva
+II. Descripción del animal / Description of the animal
+1.Nombre / Name: Nube
+2.Especie / Species: Canina
+4.Sexo / Sex: Hembra
+5.Fecha de nacimiento / Date of birth
+02 . 04 . 2022
+6.Capa / Coat (Color y tipo / Colour and Type): Canela
+Pasaporte / Passport number: ES 0001234
+Microchip: 001234567890123`)).toEqual({
+    ownerName: ['Eva'], name: ['Nube'], species: ['dog'], sex: ['female'],
+    birthDate: ['2022-04-02'], color: ['Canela'], passportNumber: ['ES 0001234'],
+    microchip: ['001234567890123'],
+  })
+})
