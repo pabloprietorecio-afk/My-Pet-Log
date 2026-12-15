@@ -1,1 +1,1 @@
-export const clinicWeb = 'https://mimukoapp.github.io/'
+export const clinicWeb = 'https://mimuko.es/'
