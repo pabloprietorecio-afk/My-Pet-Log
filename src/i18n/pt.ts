@@ -1,5 +1,7 @@
 // Traducción generada desde las claves tl() (i18ntool/build.py). La clave es el texto en español.
 const d: Record<string, string> = {
+ "Con Premium tienes hasta {0} análisis al mes.": "O Premium inclui até {0} análises por mês.",
+ "¿Quieres hacerte Premium?": "Quer aderir ao Premium?",
  "Volver a leer la factura": "Voltar a ler a fatura",
  "¿Volver a leer la factura y sustituir los campos reconocidos?": "Voltar a ler a fatura e substituir os campos reconhecidos?",
  "Límite de IA alcanzado. Puedes continuar en el dispositivo.": "Limite de IA atingido. Continue no dispositivo.",

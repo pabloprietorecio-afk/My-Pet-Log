@@ -10,6 +10,8 @@ import { labels, parsePassport, isDate, today, type Key, type Values, type Scan,
 import type { Attachment, Pet, HealthItem } from '../domain/types'
 import { SPECIES_ORDER, speciesLabel } from '../domain/eventTypes'
 import { tl } from '../i18n'
+import { usePremium } from '../monetize/hooks'
+import { buyPremium } from '../monetize/premium'
 import './passport.css'
 
 export function PassportButton({ onClick, detail }: { onClick: () => void; detail?: string }) {
@@ -85,14 +87,23 @@ function Reader({ current, history = [], draft, onApply, close, professional, on
   const [ai, setAi] = useState<VisionResult>()
   const [consent, setConsent] = useState(false)
   const [sending, setSending] = useState(false)
+  const premium = usePremium()
+  const [offerPremium, setOfferPremium] = useState(0)
   const [aiError, setAiError] = useState('')
   const [queued, setQueued] = useState<Entry[]>([])
   const chosen = pages.filter((p) => p.selected)
+  useEffect(() => {
+    if (offerPremium && premium.premium) {
+      setOfferPremium(0)
+      setAiError('')
+    }
+  }, [offerPremium, premium.premium])
   function resetVision() {
     setConsent(false)
     setAi(undefined)
     setConfirm(false)
     setAiError('')
+    setOfferPremium(0)
   }
   async function analyze() {
     if (!consent || busy || !chosen.length || chosen.length > 5) return
@@ -108,8 +119,11 @@ function Reader({ current, history = [], draft, onApply, close, professional, on
       setAi(result)
     } catch (err) {
       const code = (err as { code?: string })?.code
+      const personalLimit = code === 'functions/resource-exhausted' && (err as Error).message === 'quota'
+      const limit = (err as { details?: { premiumMonthlyScans?: number } })?.details?.premiumMonthlyScans
+      if (personalLimit && !professional && !premium.premium && limit && limit > 3) setOfferPremium(limit)
       setAiError(
-        code === 'functions/resource-exhausted'
+        (personalLimit || (err as Error)?.message === 'premium-quota')
           ? tl('Límite de IA alcanzado. Puedes continuar en el dispositivo.')
           : tl('IA no disponible. Puedes continuar en el dispositivo.'),
       )
@@ -467,11 +481,23 @@ function Reader({ current, history = [], draft, onApply, close, professional, on
               <input type="checkbox" disabled={busy} checked={consent} onChange={(e) => setConsent(e.target.checked)} />{' '}
               {tl('Tengo permiso y autorizo el envío de estas fotos a Anthropic (Claude) para completar la ficha.')}
             </label>
-            {!professional && <p>{tl('Hasta 3 análisis al mes. Cada envío cuenta como uno.')}</p>}
+            {!professional && !premium.premium && <p>{tl('Hasta 3 análisis al mes. Cada envío cuenta como uno.')}</p>}
             <button className="btn primary block" disabled={busy || !consent} onClick={() => void analyze()}>
               {sending ? tl('Analizando…') : tl('Analizar con IA')} · {chosen.length}
             </button>
             {aiError && <p role="alert">{aiError}</p>}
+            {offerPremium > 0 && !premium.premium && (
+              <div>
+                <h3>{tl('¿Quieres hacerte Premium?')}</h3>
+                <p>{tl('Con Premium tienes hasta {0} análisis al mes.', offerPremium)}</p>
+                <p>{tl('Un solo pago')} · {tl('Sin anuncios')}</p>
+                <button type="button" className="btn primary block" disabled={premium.busy || !premium.canBuy} onClick={() => void buyPremium()}>
+                  {premium.busy ? tl('Conectando con Google Play…') : premium.price ? tl('Conseguir Premium · {0}', premium.price) : tl('Conseguir Premium')}
+                </button>
+                {!premium.canBuy && <p className="hint">{tl('La compra solo está disponible en la app instalada desde Google Play.')}</p>}
+                {premium.error && <p role="alert">{tl('No se pudo completar la compra: {0}', premium.error)}</p>}
+              </div>
+            )}
             {ai && (
               <p role="status">
                 {tl('IA visual')} · {tl('Campos detectados')} {Object.keys(ai.pet).length} · {tl('Historial sanitario')}{' '}

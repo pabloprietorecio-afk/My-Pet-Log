@@ -29,3 +29,13 @@ test('no reintenta si hay un corte de red',async()=>{
  await assert.rejects(invoke([],'demo',async()=>{count++;throw Error('offline')}))
  assert.equal(count,1)
 })
+
+test('solo la cuota individual ofrece la ampliación Premium configurada', async () => {
+  const { checkQuota, hold } = await import('./vision.js')
+  const exhausted = { scans: 3 }
+  assert.throws(() => checkQuota(hold, {}, exhausted, false, 10), (error) =>
+    error.message === 'quota' && error.details.premiumMonthlyScans === 10)
+  assert.throws(() => checkQuota(0, {}, exhausted, false, 10), { message: 'budget' })
+  assert.throws(() => checkQuota(hold, {}, { ...exhausted, pending: 1, last: Date.now() }, false, 10), { message: 'busy' })
+  assert.doesNotThrow(() => checkQuota(hold, {}, exhausted, true))
+})
