@@ -53,7 +53,7 @@ export function attachmentBlob(a: Attachment): Blob {
 
 interface InvoicePlugin {
   /** Texto reconocido (ML Kit, en el teléfono). Para PDF, de las primeras páginas. */
-  recognize(o: { data: string; mime: string }): Promise<{ text: string }>
+  recognize(o: { data: string; mime: string; invoiceRows?: boolean }): Promise<{ text: string }>
   /** Primera página de un PDF como imagen, para la vista previa. */
   renderPdf(o: { data: string; width?: number }): Promise<{ image: string; pages: number }>
 }
@@ -61,10 +61,10 @@ const Native = registerPlugin<InvoicePlugin>('Invoice')
 const available = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Invoice')
 
 /** Devuelve el texto de la factura, o '' si en este dispositivo no se puede leer. Nunca sale del teléfono. */
-export async function recognizeText(a: Attachment): Promise<string> {
+export async function recognizeText(a: Attachment, invoiceRows = false): Promise<string> {
   if (!available()) return ''
   try {
-    return (await Native.recognize({ data: a.data, mime: a.mime })).text ?? ''
+    return (await Native.recognize({ data: a.data, mime: a.mime, invoiceRows })).text ?? ''
   } catch {
     return ''
   }
@@ -82,3 +82,15 @@ export async function pdfPreview(a: Attachment, width = 900): Promise<string | n
 
 /** Para pruebas en el navegador: permite simular la lectura. */
 export const canRecognize = available
+
+/** En facturas digitales, lee las celdas originales. En fotos y escaneos utiliza el OCR local. */
+export async function readInvoiceText(a: Attachment): Promise<string> {
+  if (isPdf(a)) {
+    try {
+      const { invoicePdfText } = await import('./invoicePdf')
+      const text = await invoicePdfText(await attachmentBlob(a).arrayBuffer())
+      if (/\d[.,]\d{2}\b/.test(text)) return text
+    } catch { /* PDF protegido o sin texto utilizable. */ }
+  }
+  return recognizeText(a, true)
+}

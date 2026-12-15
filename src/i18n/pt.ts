@@ -1,5 +1,7 @@
 // Traducción generada desde las claves tl() (i18ntool/build.py). La clave es el texto en español.
 const d: Record<string, string> = {
+ "Volver a leer la factura": "Voltar a ler a fatura",
+ "¿Volver a leer la factura y sustituir los campos reconocidos?": "Voltar a ler a fatura e substituir os campos reconhecidos?",
  "Límite de IA alcanzado. Puedes continuar en el dispositivo.": "Limite de IA atingido. Continue no dispositivo.",
  "IA no disponible. Puedes continuar en el dispositivo.": "IA indisponível. Continue no dispositivo.",
  "IA visual opcional · Elige hasta 5 páginas del mismo pasaporte": "IA visual opcional · Escolha até 5 páginas do mesmo passaporte",

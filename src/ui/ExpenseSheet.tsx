@@ -12,15 +12,16 @@ import {
   todayLocal,
 } from '../domain/expenses'
 import type { Attachment, Expense } from '../domain/types'
-import { formatNumber } from '../domain/time'
-import { AttachmentError, attachmentBlob, fileToAttachment, isPdf, pdfPreview, recognizeText } from '../platform/invoice'
+import { AttachmentError, attachmentBlob, fileToAttachment, isPdf, pdfPreview, readInvoiceText } from '../platform/invoice'
 import { shareFile } from '../platform/files'
 import { openPicker } from '../platform/photo'
 import { Field, Sheet, confirmDialog } from './components'
 import { CategoryIcon } from './CategoryIcon'
 import { IconPlus, IconTrash } from './icons'
 import { DictateField } from './DictateField'
-import { tl } from '../i18n'
+import { locale, tl } from '../i18n'
+
+const editableAmount = (n: number) => n.toLocaleString(locale(), { useGrouping: false, maximumFractionDigits: 2 })
 
 type Reading = 'idle' | 'reading' | 'filled' | 'nothing'
 
@@ -39,7 +40,7 @@ export function ExpenseSheet({
   onClose: () => void
 }) {
   const last = all[0]
-  const [amount, setAmount] = useState(expense ? formatNumber(expense.amount, 2).replace(/\./g, '') : '')
+  const [amount, setAmount] = useState(expense ? editableAmount(expense.amount) : '')
   const [currency, setCurrency] = useState(expense?.currency ?? last?.currency ?? defaultCurrency())
   const [date, setDate] = useState(expense?.date ?? todayLocal())
   const [category, setCategory] = useState(expense?.category ?? '')
@@ -52,7 +53,8 @@ export function ExpenseSheet({
   const [viewing, setViewing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const touched = useRef({ amount: !!expense, date: !!expense, vendor: !!expense, category: !!expense })
+  const touched = useRef({ amount: !!expense, date: !!expense, vendor: !!expense, category: !!expense, currency: !!expense, note: !!expense })
+  const readId = useRef(0)
   const customs = customCategories(all)
 
   // Vista previa del adjunto: la imagen tal cual; del PDF, su primera página (en la app instalada).
@@ -67,17 +69,27 @@ export function ExpenseSheet({
   }, [att])
 
   const attach = async (a: Attachment) => {
+    const id = ++readId.current
     setAtt(a)
     setError('')
     setReading('reading')
-    const text = await recognizeText(a)
+    const text = await readInvoiceText(a)
+    if (id !== readId.current) return
     const g = guessInvoice(text)
+    if (!expense) {
+      if (!touched.current.amount && g.amount === undefined) setAmount('')
+      if (!touched.current.vendor && !g.vendor) setVendor('')
+      if (!touched.current.note && !g.note) setNote('')
+      if (!touched.current.category && !g.category) setCategory('')
+      if (!touched.current.date && !g.date) setDate(todayLocal())
+      if (!touched.current.currency && !g.currency) setCurrency(last?.currency ?? defaultCurrency())
+    }
     let filled = false
     if (g.amount !== undefined && !touched.current.amount) {
-      setAmount(formatNumber(g.amount, 2).replace(/\./g, ''))
+      setAmount(editableAmount(g.amount))
       filled = true
     }
-    if (g.currency && !touched.current.amount) setCurrency(g.currency)
+    if (g.currency && !touched.current.currency) setCurrency(g.currency)
     if (g.date && !touched.current.date) {
       setDate(g.date)
       filled = true
@@ -86,6 +98,7 @@ export function ExpenseSheet({
       setVendor(g.vendor)
       filled = true
     }
+    if (g.note && !touched.current.note) setNote(g.note)
     if (g.category && !touched.current.category) setCategory(g.category)
     setReading(filled ? 'filled' : text ? 'nothing' : 'idle')
   }
@@ -133,6 +146,7 @@ export function ExpenseSheet({
 
   const removeAtt = async () => {
     if (await confirmDialog(tl('¿Quitar la factura de este gasto?'), { confirmLabel: tl('Quitar') })) {
+      ++readId.current
       setAtt(undefined)
       setReading('idle')
     }
@@ -151,7 +165,7 @@ export function ExpenseSheet({
               <IconTrash />
             </button>
           )}
-          <button className="btn primary" onClick={save} disabled={busy}>
+          <button className="btn primary" onClick={save} disabled={busy || reading === 'reading'}>
             {n ? tl('Guardar · {0}', formatMoney(n, currency)) : tl('Guardar')}
           </button>
         </>
@@ -200,6 +214,12 @@ export function ExpenseSheet({
             </button>
           </div>
         )}
+        {expense && att && <button type="button" className="btn tonal" disabled={reading === 'reading'} onClick={async () => {
+          if (await confirmDialog(tl('¿Volver a leer la factura y sustituir los campos reconocidos?'))) {
+            touched.current = { amount: false, date: false, vendor: false, category: false, currency: false, note: false }
+            await attach(att)
+          }
+        }}>{tl('Volver a leer la factura')}</button>}
       </Field>
 
       <div className="inv-row">
@@ -223,7 +243,7 @@ export function ExpenseSheet({
           <label htmlFor="ex-cur" className="lbl">
             {tl('Moneda')}
           </label>
-          <select id="ex-cur" className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <select id="ex-cur" className="input" value={currency} onChange={(e) => { touched.current.currency = true; setCurrency(e.target.value) }}>
             {[...new Set([currency, ...CURRENCIES])].map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -294,7 +314,7 @@ export function ExpenseSheet({
         <label htmlFor="ex-note" className="lbl">
           {tl('Nota (opcional)')}
         </label>
-        <DictateField id="ex-note" value={note} maxLength={200} placeholder={tl('p. ej. Vacuna anual')} onChange={setNote} />
+        <DictateField id="ex-note" value={note} maxLength={200} placeholder={tl('p. ej. Vacuna anual')} onChange={value => { touched.current.note = true; setNote(value) }} />
       </div>
       {error && (
         <p className="error" role="alert">

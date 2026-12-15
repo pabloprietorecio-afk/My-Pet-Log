@@ -149,6 +149,7 @@ export function inRange(e: Pick<Expense, 'date'>, from?: LocalDate, to?: LocalDa
 // ── Lectura de facturas (texto reconocido → propuesta) ───────────────────
 
 export interface InvoiceGuess {
+  note?: string
   amount?: number
   date?: LocalDate
   vendor?: string
@@ -159,6 +160,8 @@ export interface InvoiceGuess {
 const TOTAL_WORDS = /\b(total(?:\s+a\s+pagar|\s+factura|\s+eur|\s+€)?|importe\s+total|a\s+pagar|amount\s+due|grand\s+total|total\s+due|montant|gesamt(?:betrag)?|summe|totale|importo|valor\s+total)\b/i
 const SUBTOTAL_WORDS = /\b(subtotal|base\s+imponible|neto|iva|vat|tva|mwst|ust|i\.v\.a|imposto|cambio|entregado|efectivo|tarjeta|change|cash)\b/i
 const AMOUNT_RE = /(?:€|EUR|\$|£|USD|GBP|CHF)?\s*(-?\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d{2})|-?\d+(?:[.,]\d{2}))\s*(?:€|EUR|\$|£|USD|GBP|CHF)?/g
+
+const leadingAmount = /^(?:[:·=–]\s*)?(?:(?:EUR|USD|GBP|CHF|[€$£])\s*)?\d[\d.,]*(?:[ \u00a0]\d{3})*[.,]\d{2}(?!\d)/
 
 function currencyIn(s: string): string | undefined {
   if (/€|\bEUR\b/i.test(s)) return 'EUR'
@@ -217,22 +220,57 @@ export function guessInvoice(text: string, today = new Date()): InvoiceGuess {
     .filter(Boolean)
   const g: InvoiceGuess = {}
 
-  // Importe: primero las líneas con «total» (y no «subtotal»/«IVA»); si no hay, el mayor importe del documento.
-  let best: number | undefined
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i]
-    if (!TOTAL_WORDS.test(l) || SUBTOTAL_WORDS.test(l)) continue
-    const here = amountsIn(l)
-    const next = here.length ? here : amountsIn(lines[i + 1] ?? '')
-    if (next.length) best = Math.max(best ?? 0, ...next)
+  // Una misma fila puede contener el desglose de IVA y, a la derecha, el recuadro «Total 39,12 €».
+  const direct: number[] = []
+  const below: number[] = []
+  for (const [i, line] of lines.entries()) {
+    for (const label of line.matchAll(new RegExp(TOTAL_WORDS.source, 'gi'))) {
+      const rest = line.slice(label.index + label[0].length).trim()
+      if (/^(?:iva|vat|tva|neto|descuento|parcial)\b/i.test(rest)) continue
+      const match = rest.match(leadingAmount)
+      if (match) direct.push(...amountsIn(match[0]))
+      else if (!rest && !SUBTOTAL_WORDS.test(line)) {
+        const next = lines[i + 1] ?? ''
+        if (amountsIn(next).length === 1 && leadingAmount.test(next)) below.push(...amountsIn(next))
+      }
+    }
   }
-  if (best === undefined) {
-    const all = lines.filter((l) => !SUBTOTAL_WORDS.test(l)).flatMap(amountsIn)
-    if (all.length) best = Math.max(...all)
+  // Un pie de IVA puede tener solo cabeceras en una fila y las sumas en otra.
+  const taxHeader = lines.findIndex(line => /\b(?:iva|vat|tva)\b/i.test(line) && TOTAL_WORDS.test(line))
+  let taxTotal: number | undefined
+  if (taxHeader >= 0) {
+    for (const line of lines.slice(taxHeader + 1)) {
+      if (line.includes('%')) continue
+      const amounts = amountsIn(line)
+      if (amounts.length !== 3) continue
+      const [net, tax, gross] = amounts.map(value => Math.round(value * 100))
+      if (net + tax === gross) taxTotal = gross / 100
+    }
   }
-  g.amount = best
+  g.amount = direct.at(-1) ?? taxTotal ?? below.at(-1)
+  if (g.amount === undefined && !lines.some(l => TOTAL_WORDS.test(l))) {
+    const all = lines.filter(l => !SUBTOTAL_WORDS.test(l)).flatMap(amountsIn)
+    if (new Set(all).size === 1) g.amount = all[0]
+  }
   g.currency = currencyIn(text)
-  g.date = dateIn(text, today)
+  const issueLine = lines.find(l => /\b(fecha\s+(?:de\s+)?(?:la\s+)?factura|invoice\s+date|fecha\s+(?:de\s+)?emisi[oó]n)\b/i.test(l))
+  g.date = (issueLine && dateIn(issueLine, today)) || dateIn(text, today)
+
+  // En las tablas de conceptos solo incorporamos descripciones de líneas facturadas.
+  const table = lines.findIndex(l => /\b(concepto|descripci[oó]n|description)\b/i.test(l))
+  if (table >= 0) {
+    const items: string[] = []
+    for (const line of lines.slice(table + 1)) {
+      if (/^(?:fecha\s+forma|forma\s+(?:de\s+)?pago|base\s+imponible|subtotal|total\b)/i.test(line)) break
+      const match = line.match(/^(?:\d+\s+)?(.+?)\s+(?=(?:\d+\s+)?\d+[.,]\d{2}(?:\s|€|$))/)
+      if (match && /\p{L}{2}/u.test(match[1]) && !/\b(chip|nif|iva|atendido|tarjeta|cobrado)\b/i.test(line)) {
+        items.push(match[1].trim())
+      }
+    }
+    const invoice = text.match(/\b(?:n[uú]m(?:ero)?\.?\s*(?:de\s+)?factura|factura\s*(?:n[º°]|n[uú]m\.?))\s*[:#]?\s*([\w/-]*\d[\w/-]*)/i)
+    const details = [invoice?.[1] && '#' + invoice[1], ...items].filter(Boolean).join(' · ')
+    if (details) g.note = details.slice(0, 200)
+  }
 
   // Comercio: la primera línea con letras que no sea un dato (fecha, NIF, teléfono, «factura»…).
   g.vendor = lines
@@ -241,7 +279,7 @@ export function guessInvoice(text: string, today = new Date()): InvoiceGuess {
       (l) =>
         /[a-záéíóúñü]{3,}/i.test(l) &&
         !/factura|invoice|facture|rechnung|fattura|ticket|recibo|receipt|fecha|date|nif|cif|tel|www\.|@|\d{5,}/i.test(l) &&
-        l.length <= 40,
+        l.length <= 60,
     )
     ?.replace(/\s{2,}/g, ' ')
 
