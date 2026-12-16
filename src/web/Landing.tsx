@@ -43,10 +43,10 @@ export function Landing({
             <button type="button" onClick={() => go('comunidad')}>
               Comunidad
             </button>
-            <button type="button" onClick={login}>
-              Acceso a la clínica
-            </button>
           </nav>
+          <button type="button" className="lp-btn lp-btn-ghost lp-btn-small" onClick={login}>
+            Entrar
+          </button>
           <button type="button" className="lp-btn lp-btn-primary lp-btn-small" onClick={join}>
             Únete gratis
           </button>

@@ -89,7 +89,7 @@ export function ClinicOwner(){
   {g&&active&&<div className="two"><button className="btn" disabled={busy||!r.version} onClick={()=>setCode(grantCode(g))}><Actions.IconShare/> {tl('Invitar')}</button><button className="btn" disabled={busy} onClick={()=>void run(async()=>{await refreshGrant(g);await refresh(session.uid)})}><Actions.IconRefresh/> {tl('Actualizar')}</button></div>}
   {g&&<button className="btn block" disabled={busy} onClick={()=>void run(async()=>setNotes(await ownerAccess().consultations(g)))}><Actions.IconDoc/> {tl('Consultas')}</button>}
   {active&&<OwnerReminders key={r.id} grant={r.id}/>}
-  {active&&<button className="btn danger block" disabled={busy} onClick={async()=>{if(await confirmDialog(tl('¿Revocar el acceso de {0}?',name)))await run(async()=>{await revokeGrant(r.id);await refresh(session.uid)})}}><Actions.IconClose/> {tl('Revocar acceso')}</button>}</article>
+  {active&&<button className="btn danger block" disabled={busy} onClick={async()=>{if(await confirmDialog(tl('¿Revocar el acceso de {0}? Dejará de recibir actualizaciones y conservará la copia que ya haya recibido.',name), {confirmLabel: tl('Revocar acceso')}))await run(async()=>{await revokeGrant(r.id);await refresh(session.uid)})}}><Actions.IconClose/> {tl('Revocar acceso')}</button>}</article>
  })}</section></>}
  {CLINIC_ENABLED&&<p className="hint"><AccountDeletionLink /></p>}
  {error&&<p role="alert" className="error">{error}</p>}{message&&<p role="status">{message}</p>}
