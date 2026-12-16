@@ -120,7 +120,8 @@
 .lp-foot-links a{border:0;padding:0;background:transparent;color:var(--teal);font-weight:700}
 @media (max-width:900px){
   .lp-nav nav{display:none}
-  .lp-nav .lp-btn{margin-left:auto}
+  .lp-nav{gap:8px;flex-wrap:wrap}
+  .lp-nav .lp-brand{margin-right:auto}
   .lp-hero-grid{grid-template-columns:1fr;gap:28px;padding:48px 0 64px}
   .lp-visual{min-height:500px}
   .lp-grid3,.lp-community-grid{grid-template-columns:1fr}
@@ -134,7 +135,7 @@
 @media (max-width:520px){
   .lp-wrap{width:calc(100% - 32px)}
   .lp-brand{font-size:1.42rem}.lp-brand img{width:40px;height:40px}
-  .lp-nav .lp-btn{padding:10px 15px;font-size:.9rem}
+  .lp-nav .lp-btn{padding:10px;font-size:.9rem}
   .lp h1{font-size:2.65rem}
   .lp-cta-row .lp-btn{width:100%}
   .lp-visual{min-height:545px}

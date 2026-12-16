@@ -74,7 +74,7 @@ try {
   async function revoke() {
     await route(ownerRoute)
     await button('Revocar acceso').click()
-    await button('Eliminar').click()
+    await page.getByRole('alertdialog').getByRole('button',{name:'Revocar acceso',exact:true}).click()
     await button('Revocar acceso').waitFor({state:'hidden'})
   }
   let revoked = false

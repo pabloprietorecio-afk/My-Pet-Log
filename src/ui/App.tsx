@@ -108,7 +108,7 @@ function OwnerHome() {
               </span>
             </div>
             <h2>{tl('El diario de salud de tu mascota')}</h2>
-            <p>{tl('Un toque para anotar lo que pasa. Un informe claro para el veterinario. Todo se queda en tu teléfono.')}</p>
+            <p>{tl('Tu diario es privado. Tú eliges qué compartir con tu veterinario.')}</p>
             <Link to="/nueva" className="btn pill-cta" style={{ marginTop: 'var(--s3)' }}>
               <IconPlus />
               {tl('Añadir mi mascota')}
