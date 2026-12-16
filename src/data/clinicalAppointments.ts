@@ -37,14 +37,20 @@ export async function receiveAppointments(grant:OwnerGrant,notes:ClinicalConsult
      const time=date?n.followupTime||undefined:undefined
      if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))continue
      const signature=JSON.stringify([date,time,n.reason,n.name,n.clinic])
-     if(previous?.value===signature||(!date&&!previous))continue
+     if(!date&&!previous)continue
      const row=await db.healthItems.get(id)
+     const note=[n.name,n.clinic].filter(Boolean).join(' · ')
+     if(previous?.value===signature){
+       if(!date && (!row || row.deletedAt))continue
+       if(date && row && !row.deletedAt && row.kind==='visit' &&
+          row.date===date && row.time===time && row.title===n.reason && row.note===note)continue
+     }
      const now=new Date().toISOString()
      if(date){
        await db.healthItems.put({...row,id,petId:grant.petId,kind:'visit',title:n.reason,date,time,
-         note:[n.name,n.clinic].filter(Boolean).join(' · '),source:'document',
+         note,source:'document',
          createdAt:row?.createdAt??now,updatedAt:now,deletedAt:null})
-     }else if(row&&!row.completedAt){
+     }else if(row&&!row.deletedAt){
        await db.healthItems.update(id,{deletedAt:now,updatedAt:now})
      }
      await db.meta.put({key,value:signature})

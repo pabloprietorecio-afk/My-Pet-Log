@@ -1,5 +1,7 @@
 // Traducción generada desde las claves tl() (i18ntool/build.py). La clave es el texto en español.
 const d: Record<string, string> = {
+ "Cita de la clínica · Solo lectura": "Appuntamento della clinica · Sola lettura",
+ "Cita anotada por ti": "Appuntamento inserito da te",
  "Activa los avisos de cita": "Attiva gli avvisi degli appuntamenti",
  "Te avisaremos una semana antes y un día antes de tu cita en el veterinario, a las 10:00.": "Ti avviseremo una settimana e un giorno prima dell'appuntamento dal veterinario, alle 10:00.",
  "Activar avisos": "Attiva gli avvisi",
