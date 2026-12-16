@@ -6,7 +6,7 @@ import { useHealthItems, useTreatments, useDoseLogs, useSettings } from '../../d
 import { DEFAULT_REMINDERS } from '../../domain/reminders'
 import { notificationPermission, refreshReminders, remindersAvailable } from '../../platform/reminders'
 import { repo } from '../../data/instance'
-import { HEALTH_KINDS, healthEmoji, healthLabel, preventionDetail } from '../../domain/health'
+import { HEALTH_KINDS, isClinicAppointment, healthEmoji, healthLabel, preventionDetail } from '../../domain/health'
 import type { Attachment, HealthItem, HealthKind, Pet } from '../../domain/types'
 import { formatDateShort, formatDateTime, toLocalDate, parseLocalDate, formatTime } from '../../domain/time'
 import { slotsInRange, indexLogs, slotKey, doseState, doseStateLabel, doseText } from '../../domain/schedule'
@@ -16,6 +16,12 @@ import { openPicker } from '../../platform/photo'
 import { Seg, Sheet, confirmDialog } from '../components'
 import { IconPlus } from '../icons'
 import { tl } from '../../i18n'
+
+function agendaLabel(item: HealthItem) {
+  if (isClinicAppointment(item.id)) return tl('Cita de la clínica · Solo lectura')
+  if (item.kind === 'visit' && !item.id.startsWith('vet-visit-')) return tl('Cita anotada por ti')
+  return healthLabel(item.kind)
+}
 
 function HealthEditor({pet,item,onClose}:{pet:Pet;item?:HealthItem;onClose:()=>void}) {
   const [kind,setKind]=useState<HealthKind>(item?.kind ?? 'vaccine')
@@ -117,10 +123,10 @@ export function Agenda(){
     <div className="health-scroll">
       {items && !rows.length && <div className="health-card"><h2>{tl('Nada todavía')}</h2><p className="muted">{tl('Anota vacunas, citas, cuidados y documentos de tu mascota.')}</p></div>}
       {rows.map(i=><article className="health-card" key={i.id}>
-        <div className="health-row"><span aria-hidden="true" className="health-glyph">{healthEmoji(i.kind)}</span><div className="health-grow"><small>{healthLabel(i.kind)}</small><h3>{i.title}</h3><span className="muted">{formatDateShort(i.date)} {i.time??''}</span>{i.completedAt&&<small>{tl('Ya realizado')} · {formatDateTime(i.completedAt)}</small>}</div>
+        <div className="health-row"><span aria-hidden="true" className="health-glyph">{healthEmoji(i.kind)}</span><div className="health-grow"><small>{agendaLabel(i)}</small><h3>{i.title}</h3><span className="muted">{formatDateShort(i.date)} {i.time??''}</span>{i.completedAt&&<small>{tl('Ya realizado')} · {formatDateTime(i.completedAt)}</small>}</div>
         {!i.completedAt && i.date<today && <span className="badge bad">{tl('Pendiente')}</span>}</div>
         {preventionDetail(i)&&<p className="health-note">{preventionDetail(i)}</p>}{i.note&&<p className="health-note">{i.note}</p>}{i.attachment&&<small>📎 {i.attachment.name}</small>}
-        <div className="two"><button className="btn" onClick={()=>setEditor({item:i})}>{tl('Editar')}</button>{!i.completedAt&&<button className="btn primary" onClick={async()=>{try{await repo.completeHealthItem(i.id)}catch{setError(tl('No se pudo guardar.'))}}}>{tl('Marcar realizado')}</button>}</div>
+        {!isClinicAppointment(i.id) && <div className="two"><button className="btn" onClick={()=>setEditor({item:i})}>{tl('Editar')}</button>{!i.completedAt&&<button className="btn primary" onClick={async()=>{try{await repo.completeHealthItem(i.id)}catch{setError(tl('No se pudo guardar.'))}}}>{tl('Marcar realizado')}</button>}</div>}
       </article>)}
     </div></>}
     {error&&<p role="alert" className="error">{error}</p>}
@@ -151,7 +157,12 @@ function AgendaCalendar({pet,items,onEdit}:{pet:Pet;items:HealthItem[];onEdit:(i
  <div className="health-card"><div className="cal-nav"><button className="btn sm" aria-label={tl('Anterior')} onClick={()=>go(-1)}>‹</button><h3>{new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}).format(first)}</h3><button className="btn sm" aria-label={tl('Siguiente')} onClick={()=>go(1)}>›</button></div>
  <div className="cal-grid">{labels.map((v,i)=><small key={'w'+i}>{v}</small>)}{Array.from({length:offset},(_,i)=><span key={'e'+i}/>)}{Array.from({length:days},(_,i)=>{const day=month+'-'+String(i+1).padStart(2,'0'),n=byDay.get(day)??0;return <button key={day} aria-label={formatDateShort(day)+' · '+n} aria-pressed={selected===day} className={day===today?'cal-today':''} onClick={()=>setSelected(day)}>{i+1}{n>0&&<small>{n}</small>}</button>})}</div>
  </div><div className="health-card"><h3>{formatDateShort(selected)}</h3>{!rows.length&&!doses.length&&<p className="muted">{tl('Nada todavía')}</p>}
- {rows.map(h=><button key={h.id} className="patient-row" onClick={()=>onEdit(h)}><span>{healthEmoji(h.kind)} {h.title}</span><small>{h.completedAt?tl('Ya realizado'):h.time??tl('Pendiente')}</small></button>)}
+ {rows.map(h=>{
+   const label=<><span>{healthEmoji(h.kind)} {h.title}</span><small>{agendaLabel(h)} · {h.completedAt?tl('Ya realizado'):h.time??tl('Pendiente')}</small></>
+   return isClinicAppointment(h.id)
+     ? <div key={h.id} className="patient-row">{label}{h.note&&<small>{h.note}</small>}</div>
+     : <button key={h.id} className="patient-row" onClick={()=>onEdit(h)}>{label}</button>
+ })}
  {doses.map(({t,s})=><div key={slotKey(t.id,s.scheduledAt)} className="patient-row"><span>{formatTime(s.at)} · {t.name} · {doseText(t)}</span><small>{doseStateLabel(doseState(s,map.get(slotKey(t.id,s.scheduledAt)),t.graceMinutes,new Date()),s.scheduledAt,new Date())}</small></div>)}
  <button className="btn" onClick={()=>{setMonth(today.slice(0,7));setSelected(today)}}>{tl('Hoy')}</button></div></div>
 }

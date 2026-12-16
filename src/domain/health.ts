@@ -1,6 +1,11 @@
 import type { HealthItem, HealthKind } from './types'
 import { tl } from '../i18n'
 export const HEALTH_KINDS: HealthKind[] = ['vaccine','deworming','visit','lab','document','surgery','routine','insurance','microchip','condition']
+// Las citas sincronizadas ya usan este identificador en copias y versiones anteriores.
+export function isClinicAppointment(id: string): boolean {
+  return id.startsWith('vet-appointment-')
+}
+
 export function healthLabel(k: HealthKind): string {
   const labels: Record<HealthKind,string> = {
     vaccine:tl('Vacuna'), deworming:tl('Desparasitación'), visit:tl('Consulta veterinaria'),

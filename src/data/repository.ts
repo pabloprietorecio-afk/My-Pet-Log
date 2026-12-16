@@ -1,3 +1,4 @@
+import { isClinicAppointment } from '../domain/health'
 import {importEntries,type Entry} from '../domain/passport'
 import Dexie, { type DexieOptions, type Table } from 'dexie'
 import type { ProfessionalCase } from './professional'
@@ -553,6 +554,7 @@ export class LocalRepository {
   }
 
   async updateHealthItem(id: string, patch: Partial<NewEntity<HealthItem>>): Promise<HealthItem> {
+    if (isClinicAppointment(id)) throw new Error(tl('Cita de la clínica · Solo lectura'))
     return this.mutate(() => this.db.transaction('rw', this.db.healthItems, async () => {
       const row = await this.db.healthItems.get(id)
       if (!row || !live(row)) throw new Error(tl('No se pudo guardar.'))
@@ -566,6 +568,7 @@ export class LocalRepository {
 
   /** Completar no equivale a prescribir. Solo crea la siguiente cita si el usuario indicó fecha. */
   async completeHealthItem(id: string): Promise<void> {
+    if (isClinicAppointment(id)) throw new Error(tl('Cita de la clínica · Solo lectura'))
     await this.mutate(() => this.db.transaction('rw', this.db.healthItems, async () => {
       const row = await this.db.healthItems.get(id)
       if (!row || !live(row) || row.completedAt) return
@@ -583,6 +586,7 @@ export class LocalRepository {
   }
 
   async deleteHealthItem(id: string): Promise<void> {
+    if (isClinicAppointment(id)) throw new Error(tl('Cita de la clínica · Solo lectura'))
     await this.mutate(async () => {
       const now = new Date().toISOString()
       await this.db.healthItems.update(id,{deletedAt:now,updatedAt:now})
